@@ -34,7 +34,7 @@ export const actions: Actions = {
 	ajouter: async ({ locals, request }) => {
 		const f = await request.formData();
 		const valeurs = { debut: champ(f, 'debut'), fin: champ(f, 'fin') };
-		return agir(locals, 'Période ajoutée.', (m) => etRecalculer(locals, ajouterMesVacances(locals.base, locals.acteur!, Number(champ(f, 'annee')), valeurs, m), jours(valeurs.debut, valeurs.fin)), valeurs);
+		return agir(locals, 'Période ajoutée.', (m) => etRecalculer(locals, ajouterMesVacances(locals.base, locals.acteur!, Number(champ(f, 'annee')), valeurs, m), () => jours(valeurs.debut, valeurs.fin)), valeurs);
 	},
 	retirer: async ({ locals, request }) => {
 		const id = Number(champ(await request.formData(), 'id'));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import centre from '$centre';
-import { recalculerGardes } from '@gyro-caserne/socle';
+import { journal, recalculerGardes } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { actions, load } from './+page.server';
 import { actions as actionsAccueil, load as accueil } from '../+page.server';
@@ -11,7 +11,8 @@ type Besoin = { debut: string; chef: boolean; peutVenir: boolean; mien: { id: nu
 describe('gardes à armer, dans Remplacements et sur l’accueil', () => {
 	it('Alice propose de venir depuis l’accueil ; le chef de centre confirme dans Remplacements ; un geste refusé le dit sur la carte', async () => {
 		const jeu = await preparer();
-		// Une personne par équipe : aucune garde n'est armée.
+		// Une personne par équipe : aucune garde n'est armée. L'armement est en service (premier réveil passé).
+		await jeu.base.insert(journal).values({ quand: maintenantParis().slice(0, 16), acteur: 'planning', action: 'armement_en_service', cibleType: 'garde', cibleId: null, details: '{}' });
 		await recalculerGardes(jeu.base, maintenantParis(), centre.astreinte);
 		const pourAlice = (await charger(load, locaux(jeu.base, jeu.alice), '/remplacements')).besoins as Besoin[];
 		const venir = pourAlice.find((b) => b.peutVenir)!;
