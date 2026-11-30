@@ -8,6 +8,7 @@
 	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import Bouton from './Bouton.svelte';
+	import Compteur from './Compteur.svelte';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -63,6 +64,8 @@
 	// « J'aime » devient « Applaudir » sur un bravo : même donnée.
 	const aimer = $derived(bravo ? 'Applaudir' : 'J’aime');
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
+	// svelte-ignore state_referenced_locally
+	let texteModifie = $state(p.texte);
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
@@ -241,7 +244,8 @@
 						<form method="POST" action="?/modifier" class="formulaire">
 							<input type="hidden" name="id" value={p.id} />
 							<label for="modifier-{p.id}">Texte</label>
-							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required value={p.texte}></textarea>
+							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
+							<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
 							<Bouton type="submit">Enregistrer</Bouton>
 						</form>
 					</details>

@@ -14,6 +14,7 @@
 	import Retour from '#lib/ui/Retour.svelte';
 	import Panneau from '#lib/planning/Panneau.svelte';
 	import Pastille from '#lib/ui/Pastille.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	type Reponse = { cible?: string; zone?: number | null; zoneFaite?: number; succes?: string; message?: string; motif?: string } | null;
 	let { data, form }: { data: VuePrise & { moi?: number | null }; form: Reponse } = $props();
@@ -140,6 +141,8 @@
 			} else if (zone) document.getElementById('titre-zone')?.focus({ preventScroll: true });
 		};
 	};
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -220,7 +223,8 @@
 						<p>Un chef sera prévenu.</p>
 						<div class="champ">
 							<label for="motif-demande">Motif</label>
-							<textarea id="motif-demande" name="motif" maxlength="200" rows="2" required>{pour('demander')?.motif ?? ''}</textarea>
+							<textarea id="motif-demande" name="motif" maxlength="200" rows="2" required aria-describedby="motif-demande-compteur" bind:value={() => saisies['motif-demande'] ?? pour('demander')?.motif ?? '', (t) => (saisies['motif-demande'] = t)}></textarea>
+							<Compteur id="motif-demande-compteur" valeur={saisies['motif-demande'] ?? pour('demander')?.motif ?? ''} max={200} />
 						</div>
 						{@render message('demander')}
 						<div><Bouton type="submit">Envoyer la demande</Bouton></div>
@@ -236,7 +240,8 @@
 						<p>La prise repasse en cours. Les zones vues restent, les écarts se corrigent, puis elle se valide de nouveau.</p>
 						<div class="champ">
 							<label for="motif-rouvrir">Motif</label>
-							<textarea id="motif-rouvrir" name="motif" maxlength="200" rows="2" required>{pour('rouvrir')?.motif ?? ''}</textarea>
+							<textarea id="motif-rouvrir" name="motif" maxlength="200" rows="2" required aria-describedby="motif-rouvrir-compteur" bind:value={() => saisies['motif-rouvrir'] ?? pour('rouvrir')?.motif ?? '', (t) => (saisies['motif-rouvrir'] = t)}></textarea>
+							<Compteur id="motif-rouvrir-compteur" valeur={saisies['motif-rouvrir'] ?? pour('rouvrir')?.motif ?? ''} max={200} />
 						</div>
 						<label class="choix"><input type="checkbox" name="confirmation" value="oui" /> Je confirme</label>
 						{@render message('rouvrir')}
@@ -354,7 +359,8 @@
 												{/if}
 												<div class="champ">
 													<label for="note-{el.ref}">Note <span class="doux">(facultative)</span></label>
-													<textarea id="note-{el.ref}" name="note" maxlength="300" rows="2">{ecart?.note ?? ''}</textarea>
+													<textarea id="note-{el.ref}" name="note" maxlength="300" rows="2" aria-describedby="note-{el.ref}-compteur" bind:value={() => saisies[`note-${el.ref}`] ?? ecart?.note ?? '', (t) => (saisies[`note-${el.ref}`] = t)}></textarea>
+													<Compteur id="note-{el.ref}-compteur" valeur={saisies[`note-${el.ref}`] ?? ecart?.note ?? ''} max={300} />
 												</div>
 												<ChampPhoto id="photo-{el.ref}" name="photo" libelle={ecart?.photo ? 'Remplacer la photo' : 'Photo'} precision="(facultative)" appel={ecart?.photo ? 'Choisir une autre photo' : undefined} capture="environment" />
 												{#if ecart?.photo}<label class="choix"><input type="checkbox" name="retirer_photo" value="1" /> Retirer la photo</label>{/if}

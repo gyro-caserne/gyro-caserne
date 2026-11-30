@@ -3,6 +3,7 @@
 	import { texteDemande } from '@gyro-caserne/socle';
 	import { enhance } from '$app/forms';
 	import Pastille from '../ui/Pastille.svelte';
+	import Compteur from '../ui/Compteur.svelte';
 	import { ETATS, majuscule, suite, titreDemande } from './textes.ts';
 
 	// Une demande : qui, quoi, son état écrit, ce qui reste à faire, et les gestes permis à l'agent.
@@ -18,6 +19,8 @@
 	);
 	const reste = $derived(suite(v));
 	const qui = $derived(v.demandeur.prenom ? `${v.demandeur.prenom} ${v.demandeur.nom}` : v.demandeur.nom);
+	// Le motif d'un refus, pour son compteur.
+	let motif = $state('');
 </script>
 
 <article class="carte" class:ligne id="demande-{v.id}" aria-labelledby="demande-{v.id}-titre">
@@ -61,7 +64,8 @@
 					<form method="POST" action="?/refuserValidation" use:enhance>
 						<input type="hidden" name="id" value={v.id} />
 						<label for="motif-{v.id}">Motif (facultatif), envoyé aux deux agents</label>
-						<textarea id="motif-{v.id}" name="motif" maxlength="200" rows="2"></textarea>
+						<textarea id="motif-{v.id}" name="motif" maxlength="200" rows="2" aria-describedby="motif-{v.id}-compteur" bind:value={motif}></textarea>
+						<Compteur id="motif-{v.id}-compteur" valeur={motif} max={200} />
 						<button type="submit" class="bouton danger">Refuser le remplacement</button>
 					</form>
 				</details>

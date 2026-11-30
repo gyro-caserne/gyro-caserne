@@ -3,6 +3,7 @@
 	import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
 	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
+	import Compteur from '#lib/ui/Compteur.svelte';
 	import { entreeEnvoie } from './fil.ts';
 	import { avecBrouillon } from './infos.ts';
 
@@ -197,6 +198,7 @@
 			rows="1"
 			maxlength="4000"
 			placeholder="Message"
+			aria-describedby="saisie-texte-compteur"
 			bind:value={texte}
 			bind:this={champ}
 			oninput={(e) => {
@@ -211,12 +213,18 @@
 			></button
 		>
 	</form>
+	<div class="compte"><Compteur id="saisie-texte-compteur" valeur={texte} max={4000} /></div>
 </div>
 
 <style>
 	.saisie {
 		display: flex;
 		flex-direction: column;
+	}
+	.compte {
+		display: flex;
+		flex-direction: column;
+		padding-inline: var(--espace-16);
 	}
 	.erreur {
 		margin: var(--espace-8) var(--espace-12) 0;

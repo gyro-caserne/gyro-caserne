@@ -4,8 +4,11 @@
 	import CarteReservation from '#lib/ui/CarteReservation.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	let { data, form }: { data: { demandes: { demande: VueReservation; conflits: VueReservation[] }[]; acceptees: VueReservation[]; maintenant: string }; form?: { message?: string; succes?: string } | null } = $props();
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -18,7 +21,8 @@
 		<form method="POST" action="?/refuser" use:enhance>
 			<input type="hidden" name="id" value={r.id} />
 			<label for="motif-{r.id}">Motif (facultatif), envoyé au demandeur</label>
-			<textarea id="motif-{r.id}" name="motif" maxlength="200" rows="2"></textarea>
+			<textarea id="motif-{r.id}" name="motif" maxlength="200" rows="2" aria-describedby="motif-{r.id}-compteur" bind:value={() => saisies[`motif-${r.id}`] ?? '', (t) => (saisies[`motif-${r.id}`] = t)}></textarea>
+			<Compteur id="motif-{r.id}-compteur" valeur={saisies[`motif-${r.id}`] ?? ''} max={200} />
 			<button type="submit" class="bouton danger">Refuser la demande</button>
 		</form>
 	</details>
@@ -83,7 +87,8 @@
 								<form method="POST" action="?/annuler" use:enhance>
 									<input type="hidden" name="id" value={r.id} />
 									<label for="mot-{r.id}">Un mot pour le demandeur (facultatif)</label>
-									<textarea id="mot-{r.id}" name="mot" maxlength="200" rows="2"></textarea>
+									<textarea id="mot-{r.id}" name="mot" maxlength="200" rows="2" aria-describedby="mot-{r.id}-compteur" bind:value={() => saisies[`mot-${r.id}`] ?? '', (t) => (saisies[`mot-${r.id}`] = t)}></textarea>
+									<Compteur id="mot-{r.id}-compteur" valeur={saisies[`mot-${r.id}`] ?? ''} max={200} />
 									<button type="submit" class="bouton danger">Annuler la réservation</button>
 								</form>
 							</details>

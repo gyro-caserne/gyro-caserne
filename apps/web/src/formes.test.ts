@@ -550,3 +550,17 @@ describe('direction B', () => {
 		for (const f of ['lib/remplacements/CarteDemande.svelte', 'routes/reservations/a-valider/+page.svelte']) expect(style(f), f).not.toMatch(/\.plus summary/);
 	});
 });
+
+describe('zones de texte limitées', () => {
+	it('chacune a son compteur, relié par aria-describedby (Champ le pose seul)', () => {
+		const zones = ['lib', 'routes'].flatMap((d) => fichiers(d)).flatMap((f) => [...source(f).matchAll(/<textarea[^>]*>/g)].map((m) => [f, m[0]] as const));
+		const limitees = zones.filter(([, t]) => /maxlength/.test(t));
+		expect(limitees.length).toBeGreaterThan(10);
+		for (const [f, t] of limitees) {
+			if (f.endsWith('lib/ui/Champ.svelte')) continue;
+			const id = /aria-describedby=[^>]*?([\w{}.-]+-compteur)/.exec(t)?.[1];
+			expect(id, `${f} ${t.slice(0, 60)}`).toBeDefined();
+			expect(source(f), f).toContain(`<Compteur id="${id}"`);
+		}
+	});
+});

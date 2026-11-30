@@ -10,6 +10,7 @@
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Pastille from '#lib/ui/Pastille.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	type Reponse = { quoi?: string | null; succes?: string; message?: string } | null;
 	let { data, form }: { data: { anomalie: VueAnomalie; signalee?: boolean }; form: Reponse } = $props();
@@ -75,6 +76,8 @@
 		indisponible: 'Engin rendu indisponible',
 		remise_en_service: 'Engin remis en service'
 	};
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -215,7 +218,8 @@
 			{:else if panneau === 'reparee'}
 				<div class="champ">
 					<label for="texte-reparee">Ce qui a été fait <span class="doux">(facultatif)</span></label>
-					<textarea id="texte-reparee" name="texte" maxlength="300" rows="3"></textarea>
+					<textarea id="texte-reparee" name="texte" maxlength="300" rows="3" aria-describedby="texte-reparee-compteur" bind:value={() => saisies['reparee'] ?? '', (t) => (saisies['reparee'] = t)}></textarea>
+					<Compteur id="texte-reparee-compteur" valeur={saisies['reparee'] ?? ''} max={300} />
 				</div>
 				<p class="doux">{r.verifiee ? 'Une autre personne vérifiera ensuite.' : 'L’anomalie sera close.'}{e.etat === 'indisponible' ? ' L’engin reste indisponible jusqu’à sa remise en service.' : ''}</p>
 				<div><Bouton type="submit" desactive={envoi}>Enregistrer la réparation</Bouton></div>

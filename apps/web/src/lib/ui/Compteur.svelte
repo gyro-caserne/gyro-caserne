@@ -12,7 +12,7 @@
 <style>
 	.compteur {
 		margin: 0;
-		align-self: flex-end;
+		text-align: right;
 		color: var(--doux);
 		font-size: var(--texte-14);
 		font-variant-numeric: tabular-nums;

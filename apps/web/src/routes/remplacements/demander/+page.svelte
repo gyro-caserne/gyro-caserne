@@ -11,6 +11,7 @@
 	import Rangee from '#lib/ui/Rangee.svelte';
 	import { DESSINS } from '#lib/ui/icones-roles.ts';
 	import Vide from '#lib/ui/Vide.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	let { data, form } = $props();
 	// Après chaque étape, le clavier et le lecteur d'écran repartent du titre de l'étape.
@@ -73,6 +74,8 @@
 	const message = $derived(form?.message ?? data.message ?? '');
 	const titre = $derived(echange ? 'Échanger avec un collègue' : 'Une ou plusieurs gardes');
 	const choix = { href: '/remplacements/demander', libelle: 'Me faire remplacer' };
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -201,7 +204,8 @@
 						{/if}
 						{#if !personne}
 							<label for="mot" class="libelle">Un mot pour {echange || cible ? 'votre collègue' : 'vos collègues'} (facultatif)</label>
-							<textarea id="mot" name="mot" maxlength="200" rows="2"></textarea>
+							<textarea id="mot" name="mot" maxlength="200" rows="2" aria-describedby="mot-compteur" bind:value={() => saisies['mot'] ?? '', (t) => (saisies['mot'] = t)}></textarea>
+							<Compteur id="mot-compteur" valeur={saisies['mot'] ?? ''} max={200} />
 						{/if}
 						<div class="boutons">
 							{#if !personne}<button type="submit" class="bouton principal">{echange ? 'Proposer l’échange' : 'Envoyer la demande'}</button>{/if}
