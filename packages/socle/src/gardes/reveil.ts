@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { instruction } from '../base.ts';
 import { exigerDateHeure } from '../dates.ts';
@@ -19,6 +19,11 @@ export async function gardesDuMatin(base: Base, maintenant: string, reglage: Reg
 	exigerDateHeure(maintenant, 'Date');
 	const m = maintenant.slice(0, 16);
 	if (!PASSAGES.includes(m.slice(11, 16))) return 0;
+	// À 8 h 10, rien si le passage de 8 h a eu lieu (ses morceaux en portent l'heure).
+	if (m.slice(11, 16) === '08:10') {
+		const [fait] = await base.select({ un: sql`1` }).from(gardeArmement).where(eq(gardeArmement.calculeLe, `${m.slice(0, 10)}T08:00`)).limit(1);
+		if (fait) return 0;
+	}
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const tranches = gardesDe(ctx);
 	const non = tranches.filter((t) => t.morceaux.some((x) => !x.arme));

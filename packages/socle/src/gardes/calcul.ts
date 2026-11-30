@@ -3,7 +3,7 @@ import { armement, postesDe, type Poste } from '../armement.ts';
 import { validesLe } from '../aptitudes.ts';
 import { equipeLe } from '../planning/annee.ts';
 import { equipeAuMoment, type Periode } from '../planning/calendrier.ts';
-import { enVacances, heuresDe } from '../planning/plages.ts';
+import { dansLaSemaine, enVacances, heuresDe } from '../planning/plages.ts';
 import { engagements, sansEngagement, type Contexte } from '../remplacements/contexte.ts';
 import { chevauche, reunir, soustraire, tranchesDe } from '../remplacements/tranches.ts';
 
@@ -51,8 +51,10 @@ export function gardesDe(ctx: Contexte, touche?: Periode[]): TrancheGarde[] {
 		const heures = reunir([...s.periodes, ...(s.imposees ?? []).map(({ debut, fin }) => ({ debut, fin }))]);
 		// Les heures de chacun cette semaine : l'équipe, l'été publié, les fêtes.
 		const deBase = new Map<number, Periode[]>();
+		// Les plages d'été de la semaine, triées une fois : chacun les relisait toutes.
+		const plages = ctx.plages.filter((p) => dansLaSemaine(s, p));
 		for (const a of ctx.agents) {
-			const h = heuresDe(s, equipeLe(affectations.get(a.id) ?? [], s.debut), a.id, ctx.plages);
+			const h = heuresDe(s, equipeLe(affectations.get(a.id) ?? [], s.debut), a.id, plages);
 			if (h.length > 0) deBase.set(a.id, h);
 		}
 		for (const t of tranchesDe(heures, ctx.reglages(Number(s.debut.slice(0, 4))))) {
@@ -88,9 +90,10 @@ export function gardesDe(ctx: Contexte, touche?: Periode[]): TrancheGarde[] {
 			for (const m of morceaux) {
 				if (m.arme) continue;
 				// Qui peut venir : opérationnel, ni d'astreinte sur la tranche, ni en vacances, ni engagé (demande, renfort), et qui comble une place.
+				// Les tests les moins coûteux d'abord.
 				m.candidats = ctx.agents
-					.filter((a) => operationnels.has(a.id) && !engages.has(a.id) && !enVacances(ctx.vacances, a.id, m) && sansEngagement(ctx, a.id, [m]) && !ctx.renforts.some((r) => r.personneId === a.id && chevauche(r, m)))
-					.filter((a) => m.manque.some((p) => postes(a.id, date).has(p)))
+					.filter((a) => operationnels.has(a.id) && !engages.has(a.id) && m.manque.some((p) => postes(a.id, date).has(p)))
+					.filter((a) => !enVacances(ctx.vacances, a.id, m) && sansEngagement(ctx, a.id, [m]) && !ctx.renforts.some((r) => r.personneId === a.id && chevauche(r, m)))
 					.map((a) => a.id);
 			}
 			tranches.push({ ...t, equipeId: equipeAuMoment(s, t.debut), morceaux });

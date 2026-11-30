@@ -34,7 +34,10 @@ describe('armement des gardes, alertes', () => {
 		expect(await sonneries()).toEqual([]);
 		expect((await base.select().from(gardeArmement)).length).toBe(7);
 		expect((await base.select().from(alerteGarde)).map((a) => a.tranche)).toEqual(EQUIPE_2);
-		await gardesDuMatin(base, '2026-11-09T08:10', reglage);
+		// 8 h 10, après 8 h : rien n'est lu ni écrit.
+		const avant = base.requetes;
+		expect(await gardesDuMatin(base, '2026-11-09T08:10', reglage)).toBe(0);
+		expect(base.requetes - avant).toBe(1);
 		expect((await avis()).length).toBe(2);
 		expect(await sonneries()).toEqual([]);
 	});
@@ -59,6 +62,12 @@ describe('armement des gardes, alertes', () => {
 		expect(apres.slice(3)).toEqual([p.chef, p.adjoint, p.elodie].sort((a, b) => a - b).map((personneId) => ({ personneId, titre: 'Garde de nouveau armée', texte: 'Nuit du mardi 10 novembre. Le VSAV est armé.', url: '/remplacements?garde=2026-11-10T18:00', lue: false })));
 		expect((await sonneries()).length).toBe(3);
 		expect((await base.select().from(alerteGarde)).map((a) => a.tranche)).toEqual(EQUIPE_2);
+	});
+
+	it('8 h 10 sans passage à 8 h : la fenêtre est faite', async () => {
+		const { base } = await jeu();
+		expect(await gardesDuMatin(base, '2026-11-09T08:10', reglage)).toBe(3);
+		expect((await base.select().from(gardeArmement)).length).toBe(7);
 	});
 
 	it('avant la mise en service, un recalcul n’envoie aucune urgence', async () => {
