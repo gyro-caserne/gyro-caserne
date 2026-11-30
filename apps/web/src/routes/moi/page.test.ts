@@ -41,7 +41,17 @@ describe('/moi', () => {
 		expect(page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain('12 ans de service, dont 8 au centre Échelon bronze Prochain palier, 15 ans le 3 mars 2029');
 		expect(page).not.toContain('Date d’engagement à compléter');
 		expect(html({ estPersonne: true, exterieur: true, anciennete })).not.toContain('class="anciennete');
-		expect(html({ estPersonne: true, anciennete: { annees: null, auCentre: null, echelon: null, prochain: null } })).not.toContain('class="anciennete');
+		expect(page).not.toContain('à renseigner');
+	});
+
+	it('date d’engagement vide : la carte mène à Mon profil, où l’agent la saisit ; rien pour une personne extérieure', () => {
+		const vide = { annees: null, auCentre: null, echelon: null, prochain: null };
+		const page = html({ estPersonne: true, anciennete: vide });
+		expect(page).toMatch(/<a[^>]*class="anciennete[^"]*"[^>]*href="\/profil"[^>]*>[\s\S]*?Date d’engagement à renseigner dans Mon profil[\s\S]*?<\/a>/);
+		// Déjà au centre depuis 3 ans : les années au centre, et la même ligne.
+		const auCentre = html({ estPersonne: true, anciennete: { ...vide, auCentre: 3 } }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+		expect(auCentre).toContain('3 ans au centre Date d’engagement à renseigner dans Mon profil');
+		expect(html({ estPersonne: true, exterieur: true, anciennete: vide })).not.toContain('class="anciennete');
 	});
 
 	it('carte d’identité : visage à la couleur de l’équipe, nom, grade et équipe', () => {

@@ -47,7 +47,8 @@
 			>
 		{/if}
 	</div>
-	{#if phrase}<p class="phrase">{#if desactive}<strong>{nomDuNiveau}</strong>{' : '}{/if}{phrase}</p>{/if}
+	<!-- Figé : le nom du niveau sur sa ligne, la phrase dessous. -->
+	{#if phrase}<p class="phrase">{#if desactive}<strong class="niveau">{nomDuNiveau}</strong>{/if}{phrase}</p>{/if}
 </fieldset>
 
 <style>
@@ -119,5 +120,8 @@
 	}
 	.phrase {
 		margin: 0;
+	}
+	.niveau {
+		display: block;
 	}
 </style>
