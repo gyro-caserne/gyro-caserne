@@ -129,7 +129,7 @@ export const actions: Actions = {
 		return geste(
 			locals,
 			params.id,
-			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()), () => jours(valeurs.obtenueLe, valeurs.expireLe || null)),
+			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()), (r) => [...jours(valeurs.obtenueLe, valeurs.expireLe || null), ...(r.avant ? jours(r.avant.obtenueLe, r.avant.expireLe) : [])]),
 			'Aptitude enregistrée',
 			valeurs
 		);

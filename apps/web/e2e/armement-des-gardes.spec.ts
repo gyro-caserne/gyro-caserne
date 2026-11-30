@@ -21,14 +21,17 @@ async function sansViolation(page: Page) {
 	expect(violations.map((v) => ({ regle: v.id, ou: v.nodes.map((n) => n.target.join(' ')) }))).toEqual([]);
 }
 
-// Un morceau de garde non armé, écrit tel quel dans l'état stocké : après-demain, de 3 h 17 à 5 h 17 (des minutes qu'aucune vraie tranche
-// n'a, pour qu'un recalcul ne l'efface pas). Une minute à part par projet (téléphone, ordinateur), qui partagent la base : le nettoyage
-// de l'un ne touche pas l'autre. Chloé (téléphone) et Bruno (ordinateur) peuvent venir. Le calcul ne le connaît pas : « Je peux venir »
+// Un morceau de garde non armé, écrit tel quel dans l'état stocké : après-demain, de 3 h 17 à 5 h 17 au téléphone, de 3 h 19 à 5 h 19
+// à l'ordinateur (des minutes qu'aucune vraie tranche n'a, pour qu'un recalcul ne l'efface pas). Une minute et une marque à part par
+// projet, qui partagent la base : le nettoyage de l'un ne touche pas l'autre. Chloé (téléphone) et Bruno (ordinateur) peuvent venir. Le calcul ne le connaît pas : « Je peux venir »
 // est refusé, et le refus se lit sur la carte. Ne dépend pas de l'heure de passage.
 const jour = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const minute = (projet: string) => (projet === 'telephone' ? '17' : '19');
 const morceau = (projet: string) => ({ debut: `${jour}T03:${minute(projet)}`, fin: `${jour}T05:${minute(projet)}` });
-const nettoyer = (projet: string) => executer(`DELETE FROM renfort_garde WHERE debut = '${morceau(projet).debut}'; DELETE FROM garde_armement WHERE debut = '${morceau(projet).debut}';`);
+// La marque de mise en service posée par ce projet (son acteur le dit) : effacée après, et seulement elle.
+const acteur = (projet: string) => `e2e-${projet}`;
+const nettoyer = (projet: string) =>
+	executer(`DELETE FROM renfort_garde WHERE debut = '${morceau(projet).debut}'; DELETE FROM garde_armement WHERE debut = '${morceau(projet).debut}'; DELETE FROM journal WHERE action = 'armement_en_service' AND acteur = '${acteur(projet)}';`);
 
 test.describe.serial('armement des gardes', () => {
 	test.beforeAll(({}, info) => {
@@ -37,8 +40,8 @@ test.describe.serial('armement des gardes', () => {
 		executer(
 			`INSERT INTO garde_armement (debut, fin, tranche, tranche_fin, equipe_id, arme, manque, candidats, calcule_le) SELECT '${debut}', '${fin}', '${debut}', '${fin}', NULL, 0, '["ca1"]', (SELECT json_group_array(id) FROM personne WHERE email IN ('chloe.durand@exemple.fr', 'bruno.petit@exemple.fr')), '${jour}T00:00' WHERE NOT EXISTS (SELECT 1 FROM garde_armement WHERE debut = '${debut}');`
 		);
-		// Les cartes ne s'affichent qu'une fois l'armement en service : la marque est posée si elle manque (laissée ensuite, sans effet ailleurs).
-		executer(`INSERT INTO journal (quand, acteur, action, cible_type, cible_id, details) SELECT '${jour}T00:00', 'e2e', 'armement_en_service', 'garde', NULL, '{}' WHERE NOT EXISTS (SELECT 1 FROM journal WHERE action = 'armement_en_service');`);
+		// Les cartes ne s'affichent qu'une fois l'armement en service : sans vraie marque, ce projet pose la sienne, effacée en afterAll.
+		executer(`INSERT INTO journal (quand, acteur, action, cible_type, cible_id, details) SELECT '${jour}T00:00', '${acteur(info.project.name)}', 'armement_en_service', 'garde', NULL, '{}' WHERE NOT EXISTS (SELECT 1 FROM journal WHERE action = 'armement_en_service' AND acteur NOT LIKE 'e2e-%');`);
 	});
 	test.afterAll(({}, info) => nettoyer(info.project.name));
 

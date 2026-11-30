@@ -118,7 +118,8 @@ const journalAgent = (base: Base, acteur: Acteur, action: string, personneId: nu
 	ligneJournal(base, { acteur: nomActeur(acteur), action, cibleType: 'personne', cibleId: personneId, details }, maintenant);
 
 // Donne (ou corrige les dates d') une aptitude.
-export async function donnerAptitude(base: Base, acteur: Acteur, personneId: number, d: { aptitudeId: number; obtenueLe: string; expireLe: string | null }, maintenant: string): Promise<void> {
+// Rend les dates d'avant, si l'agent l'avait déjà : l'armement des gardes recalcule l'ancienne période et la nouvelle.
+export async function donnerAptitude(base: Base, acteur: Acteur, personneId: number, d: { aptitudeId: number; obtenueLe: string; expireLe: string | null }, maintenant: string): Promise<{ avant: { obtenueLe: string; expireLe: string | null } | null }> {
 	await exigerFiches(base, acteur, personneId, maintenant);
 	exigerDate(d.obtenueLe);
 	if (d.expireLe !== null) {
@@ -128,13 +129,16 @@ export async function donnerAptitude(base: Base, acteur: Acteur, personneId: num
 	const [a] = await base.select().from(aptitude).where(eq(aptitude.id, d.aptitudeId));
 	if (!a || a.retireeLe !== null) throw new DonneeInvalide('Aptitude inconnue');
 	const dates = { obtenueLe: d.obtenueLe, expireLe: d.expireLe };
-	await base.batch([
+	const [avant] = await base.batch([
+		// Lues avant d'être remplacées : le lot s'exécute dans l'ordre.
+		base.select({ obtenueLe: aptitudeAgent.obtenueLe, expireLe: aptitudeAgent.expireLe }).from(aptitudeAgent).where(and(eq(aptitudeAgent.personneId, personneId), eq(aptitudeAgent.aptitudeId, d.aptitudeId))),
 		base
 			.insert(aptitudeAgent)
 			.values({ personneId, aptitudeId: d.aptitudeId, ...dates })
 			.onConflictDoUpdate({ target: [aptitudeAgent.personneId, aptitudeAgent.aptitudeId], set: dates }),
 		journalAgent(base, acteur, 'donner_aptitude', personneId, { aptitude: a.nom, ...dates }, maintenant)
 	]);
+	return { avant: avant[0] ?? null };
 }
 
 export async function oterAptitude(base: Base, acteur: Acteur, personneId: number, aptitudeId: number, maintenant: string): Promise<void> {

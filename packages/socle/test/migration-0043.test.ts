@@ -18,4 +18,12 @@ describe('migration 0043 : armement des gardes', () => {
 		expect(sqlite.prepare('SELECT valeur FROM reglage_armement').all()).toEqual([{ valeur: '{"engins":[],"niveaux":{}}' }]);
 		for (const t of ['garde_armement', 'alerte_garde', 'renfort_garde', 'avis_armement']) expect(sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
 	});
+
+	it('les marques du journal (mise en service, déjà fait aujourd’hui) se lisent par un index, sans parcourir le journal', () => {
+		const sqlite = new DatabaseSync(':memory:');
+		for (const f of migrations) for (const i of instructions(f)) sqlite.exec(i);
+		const plan = (requete: string) => (sqlite.prepare(`EXPLAIN QUERY PLAN ${requete}`).all() as { detail: string }[]).map((l) => l.detail).join(' ; ');
+		expect(plan(`SELECT 1 FROM journal j WHERE j.action = 'armement_en_service'`)).toMatch(/USING (COVERING )?INDEX journal_action/);
+		expect(plan(`SELECT 1 FROM journal WHERE action = 'armement_du_matin' AND quand >= '2026-11-09T00:00' AND quand < '2026-11-10T00:00' LIMIT 1`)).toMatch(/USING (COVERING )?INDEX journal_action \(action=\? AND quand>\? AND quand<\?\)/);
+	});
 });

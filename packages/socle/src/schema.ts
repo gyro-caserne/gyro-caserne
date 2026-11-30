@@ -210,8 +210,9 @@ export const journal = sqliteTable(
 		cibleId: integer('cible_id'),
 		details: text('details').notNull().default('{}')
 	},
-	// L'effacement d'un agent (partis.ts) relit ses lignes sans parcourir tout le journal.
-	(t) => [index('journal_cible').on(t.cibleType, t.cibleId)]
+	// L'effacement d'un agent (partis.ts) relit ses lignes sans parcourir tout le journal ; l'armement des gardes lit ses marques
+	// (mise en service, réveil du jour) par leur action (décision 0052).
+	(t) => [index('journal_cible').on(t.cibleType, t.cibleId), index('journal_action').on(t.action, t.quand)]
 );
 
 // Dernier lien de connexion envoyé à chaque adresse : un lien par minute au plus.

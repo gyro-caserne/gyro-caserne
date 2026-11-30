@@ -47,4 +47,5 @@ CREATE TABLE `renfort_garde` (
 --> statement-breakpoint
 CREATE INDEX `renfort_garde_debut` ON `renfort_garde` (`debut`);--> statement-breakpoint
 CREATE INDEX `renfort_garde_personne` ON `renfort_garde` (`personne_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `renfort_garde_en_cours` ON `renfort_garde` (`personne_id`,`debut`) WHERE etat in ('propose', 'confirme');
+CREATE UNIQUE INDEX `renfort_garde_en_cours` ON `renfort_garde` (`personne_id`,`debut`) WHERE etat in ('propose', 'confirme');--> statement-breakpoint
+CREATE INDEX `journal_action` ON `journal` (`action`,`quand`);

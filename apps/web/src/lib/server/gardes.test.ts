@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import centre from '$centre';
-import { chargerJeuDeDepart, equipe, personne, profil, recalculerGardes } from '@gyro-caserne/socle';
+import { aptitude, aptitudeAgent, chargerJeuDeDepart, equipe, personne, profil, recalculerGardes } from '@gyro-caserne/socle';
 import { baseDeTest } from '@gyro-caserne/socle/base-de-test';
 import { actions as nouveau } from '../../routes/agents/nouveau/+page.server';
 import { POST as operation } from '../../routes/agents/fichier/operation/+server';
 import { actions as armement } from '../../routes/reglages/armement/+page.server';
+import { actions as fiche } from '../../routes/agents/[id]/+page.server';
 import { etRecalculer } from './gardes.ts';
 
 vi.mock('@gyro-caserne/socle', async (original) => ({ ...(await original<typeof import('@gyro-caserne/socle')>()), recalculerGardes: vi.fn(async () => {}) }));
@@ -64,5 +65,17 @@ describe('le recalcul de l’armement des gardes après un fait', () => {
 		const { locals } = await preparer();
 		await (armement.enregistrer as never as (e: unknown) => Promise<unknown>)({ locals, request: formulaire([['temoin', 'VSAV']]) });
 		expect(recalculerGardes).toHaveBeenCalledOnce();
+	});
+
+	it('une aptitude modifiée : l’ancienne période et la nouvelle (expiration avancée)', async () => {
+		const { base, locals, alice } = await preparer();
+		const [ca1] = await base.select().from(aptitude).where(eq(aptitude.nom, 'CA1'));
+		await base.insert(aptitudeAgent).values({ personneId: alice.id, aptitudeId: ca1!.id, obtenueLe: '2020-01-01', expireLe: '2030-12-31' });
+		const r = await (fiche.aptitude as never as (e: unknown) => Promise<unknown>)({ locals, params: { id: String(alice.id) }, request: formulaire({ aptitudeId: String(ca1!.id), obtenueLe: '2020-01-01', expireLe: '2026-12-05' }) });
+		expect(r).toMatchObject({ message: 'Aptitude enregistrée' });
+		expect(periodes()).toEqual([[
+			{ debut: '2019-12-31T00:00', fin: '2026-12-07T00:00' },
+			{ debut: '2019-12-31T00:00', fin: '2031-01-02T00:00' }
+		]]);
 	});
 });

@@ -1,7 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { instruction } from '../base.ts';
-import { exigerDateHeure } from '../dates.ts';
+import { ajouterJours, exigerDateHeure } from '../dates.ts';
 import { ligneJournal, ligneJournalSi } from '../journal.ts';
 import type { Reglage } from '../planning/calendrier.ts';
 import { lireContexte } from '../remplacements/contexte.ts';
@@ -22,7 +22,7 @@ export async function gardesDuMatin(base: Base, maintenant: string, reglage: Reg
 	const m = maintenant.slice(0, 16);
 	if (!PASSAGES.includes(m.slice(11, 16))) return 0;
 	// Déjà fait aujourd'hui : rien.
-	const [fait] = await base.select({ un: sql`1` }).from(journal).where(and(eq(journal.action, ACTION_DU_MATIN), sql`substr(${journal.quand}, 1, 10) = ${m.slice(0, 10)}`)).limit(1);
+	const [fait] = await base.select({ un: sql`1` }).from(journal).where(and(eq(journal.action, ACTION_DU_MATIN), gte(journal.quand, `${m.slice(0, 10)}T00:00`), lt(journal.quand, `${ajouterJours(m.slice(0, 10), 1)}T00:00`))).limit(1);
 	if (fait) return 0;
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const tranches = gardesDe(ctx);

@@ -8,9 +8,9 @@ import { mettreEnFile } from '../notifications.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
 import { disponible, lireContexte, valideurs, type Contexte } from '../remplacements/contexte.ts';
 import { chevauche, dePlage, texteTranche } from '../remplacements/tranches.ts';
-import { renfortGarde } from '../schema.ts';
+import { journal, renfortGarde } from '../schema.ts';
 import { gardesDe } from './calcul.ts';
-import { avisArmementPour, chefsDeLaGarde, ecrituresGardes, urlGarde } from './ecritures.ts';
+import { ACTION_MISE_EN_SERVICE, avisArmementPour, chefsDeLaGarde, ecrituresGardes, urlGarde } from './ecritures.ts';
 
 // « Je peux venir » (décision 0052) : un agent libre propose de venir en renfort sur un morceau de garde non armé, pour tout le morceau.
 // Le chef de garde, le chef de centre ou l'adjoint confirme ou décline (le second qui agit lit « Déjà traité par X »). Confirmé, l'agent
@@ -31,6 +31,12 @@ async function exigerAgent(base: Base, acteur: Acteur, maintenant: string) {
 	return acteur.id;
 }
 
+// Avant la mise en service (le premier réveil), ni carte, ni proposition, ni décision. Une ligne, lue par l'index des actions.
+const lireEnService = (base: Base) => base.select({ un: sql`1` }).from(journal).where(eq(journal.action, ACTION_MISE_EN_SERVICE)).limit(1);
+const exigerEnService = (lignes: unknown[]) => {
+	if (lignes.length === 0) throw new DonneeInvalide('L’armement des gardes n’est pas encore en service');
+};
+
 // L'état de la tranche, refait avec ces renforts (le contexte lu avant le geste, le renfort changé en mémoire), sous la condition du geste.
 function gardesAvec(base: Base, ctx: Contexte, renforts: Contexte['renforts'], p: Periode, maintenant: string, si: SQL) {
 	const apres: Contexte = { ...ctx, renforts };
@@ -41,7 +47,8 @@ function gardesAvec(base: Base, ctx: Contexte, renforts: Contexte['renforts'], p
 export async function proposerRenfort(base: Base, acteur: Acteur, debut: string, maintenant: string, reglage: Reglage): Promise<void> {
 	const moi = await exigerAgent(base, acteur, maintenant);
 	const m = maintenant.slice(0, 16);
-	const ctx = await lireContexte(base, maintenant, reglage);
+	const [ctx, enService] = await Promise.all([lireContexte(base, maintenant, reglage), lireEnService(base)]);
+	exigerEnService(enService);
 	const instant = { debut, fin: new Date(Date.parse(`${debut}:00Z`) + 60_000).toISOString().slice(0, 16) };
 	const tranche = gardesDe(ctx, [instant])[0];
 	const morceau = tranche?.morceaux.find((x) => x.debut === debut);
@@ -72,8 +79,9 @@ export async function proposerRenfort(base: Base, acteur: Acteur, debut: string,
 // Lu avec le contexte ; un renfort d'un autre état que `etats` a déjà été traité.
 async function lireRenfort(base: Base, id: number, maintenant: string, reglage: Reglage) {
 	if (!Number.isInteger(id) || id < 1) throw new DonneeInvalide('Renfort introuvable');
-	const [[r], ctx] = await Promise.all([base.select().from(renfortGarde).where(eq(renfortGarde.id, id)), lireContexte(base, maintenant, reglage)]);
+	const [[r], ctx, enService] = await Promise.all([base.select().from(renfortGarde).where(eq(renfortGarde.id, id)), lireContexte(base, maintenant, reglage), lireEnService(base)]);
 	if (!r) throw new DonneeInvalide('Renfort introuvable');
+	exigerEnService(enService);
 	return { r, ctx };
 }
 const dejaTraite = (ctx: Contexte, r: Pick<Renfort, 'trancheePar'>) => {

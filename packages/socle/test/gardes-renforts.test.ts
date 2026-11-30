@@ -136,4 +136,12 @@ describe('renforts « Je peux venir »', () => {
 		expect((await base.select().from(gardeArmement)).length).toBeGreaterThan(0);
 		expect(await requeteBesoins(base, p.chef, maintenant)).toEqual([]);
 	});
+
+	it('avant la mise en service, ni proposition ni décision', async () => {
+		const { base, p, a, equipes } = await jeuGardes();
+		await recalculerGardes(base, maintenant, reglage);
+		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('L’armement des gardes n’est pas encore en service'));
+		const [r] = await base.insert(renfortGarde).values({ personneId: p.chloe, debut: VENDREDI, fin: '2026-11-14T06:00', tranche: VENDREDI, trancheFin: '2026-11-14T06:00', equipeId: equipes[1]!, etat: 'propose', creeLe: maintenant }).returning();
+		await expect(deciderRenfort(base, a(p.chef), r!.id, true, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('L’armement des gardes n’est pas encore en service'));
+	});
 });
