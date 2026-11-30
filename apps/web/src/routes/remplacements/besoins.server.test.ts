@@ -15,7 +15,9 @@ describe('gardes à armer, dans Remplacements et sur l’accueil', () => {
 		await jeu.base.insert(journal).values({ quand: maintenantParis().slice(0, 16), acteur: 'planning', action: 'armement_en_service', cibleType: 'garde', cibleId: null, details: '{}' });
 		await recalculerGardes(jeu.base, maintenantParis(), centre.astreinte);
 		const pourAlice = (await charger(load, locaux(jeu.base, jeu.alice), '/remplacements')).besoins as Besoin[];
-		const venir = pourAlice.find((b) => b.peutVenir)!;
+		// Une garde pas encore commencée : le test ne dépend pas de l'heure de passage.
+		const plusTard = new Date(Date.parse(`${maintenantParis().slice(0, 16)}:00Z`) + 3_600_000).toISOString().slice(0, 16);
+		const venir = pourAlice.find((b) => b.peutVenir && b.debut > plusTard)!;
 		expect(venir).toBeDefined();
 		expect(await envoyer(actionsAccueil, 'peuxVenir', locaux(jeu.base, jeu.alice), [['debut', venir.debut]])).toEqual({ cible: 'garde', succes: 'C’est noté. Le chef de garde va confirmer ou décliner, vous serez prévenu.' });
 		expect(await envoyer(actionsAccueil, 'peuxVenir', locaux(jeu.base, jeu.alice), [['debut', venir.debut]])).toMatchObject({ status: 400, data: { cible: 'garde', message: 'Vous avez déjà proposé de venir.' } });
