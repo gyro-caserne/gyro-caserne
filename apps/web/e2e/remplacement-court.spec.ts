@@ -35,6 +35,20 @@ function semainesEnJeu(): string[] {
 	return [releve, releve + 7 * 86_400_000].map((t) => new Date(t).toISOString().slice(0, 10));
 }
 
+// Maintenant à Paris, « AAAA-MM-JJTHH:MM ».
+const maintenantParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date()).replace(' ', 'T');
+const plusTard = (moment: string, minutes: number) => new Date(Date.parse(`${moment}:00Z`) + minutes * 60_000).toISOString().slice(0, 16);
+// « 22 h », « 0 h 15 », comme l'appli.
+const enHeure = (moment: string) => `${Number(moment.slice(11, 13))} h${moment.slice(14, 16) === '00' ? '' : ` ${moment.slice(14, 16)}`}`;
+
+// Le début de la plage de 2 h, choisi pour que le test ne dépende pas de l'heure où il passe : au moins 20 min plus tard
+// (le parcours dure une à deux minutes, et une plage commencée ne s'accepte plus), et une plage qui ne passe pas minuit
+// (le soir, vers 22 h, la première du lendemain matin). À défaut, le deuxième début proposé.
+function choisirDebut(debuts: string[]): string {
+	const auPlusTot = plusTard(maintenantParis(), 20);
+	return debuts.find((d) => d >= auPlusTot && plusTard(d, 120).slice(0, 10) === d.slice(0, 10)) ?? debuts[1] ?? debuts[0]!;
+}
+
 // Alice (équipe 1) demande 2 h de son astreinte du jour ; Chloé (équipe 3) accepte ; le planning montre la seule plage.
 // L'équipe 1 est mise d'astreinte cette semaine et la suivante, le temps du test ; tout est remis en place après.
 test.describe.serial('remplacement court', () => {
@@ -55,14 +69,17 @@ test.describe.serial('remplacement court', () => {
 		await connecter(page, 'alice.martin@exemple.fr');
 		await page.goto('/remplacements/court');
 		await expect(page.getByRole('heading', { level: 1, name: 'Quelques heures' })).toBeVisible();
+		// La page prête : un choix fait avant serait remis au premier début par l'appli.
+		await page.waitForLoadState('networkidle');
 		await sansViolation(page);
-		// Le deuxième début s'il y en a un : le premier quart d'heure peut passer pendant le test, et la demande serait refusée.
 		const choixDebut = page.getByLabel('Début', { exact: true });
-		const debuts = choixDebut.locator('option');
-		if ((await debuts.count()) > 1) await choixDebut.selectOption({ index: 1 });
+		const debut = choisirDebut(await choixDebut.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value)));
+		await choixDebut.selectOption(debut);
 		await page.getByLabel('2 h').check();
-		const phrase = (await page.getByText(/^Remplacement de .* ouvert à tous les disponibles\.$/).textContent()) ?? '';
-		const plage = phrase.match(/de (\d+ h(?: \d+)?) à (\d+ h(?: \d+)?|minuit)/)!;
+		// Le récapitulatif dit la plage choisie ; on la retrouve ensuite dans la liste de Chloé et dans son planning.
+		const fin = plusTard(debut, 120);
+		const plage = `de ${enHeure(debut)} à ${fin.endsWith('T00:00') ? 'minuit' : enHeure(fin)}`;
+		await expect(page.getByText(/^Remplacement de .* ouvert à tous les disponibles\.$/)).toContainText(`Remplacement ${plage}`);
 		await page.getByRole('button', { name: 'Envoyer la demande' }).click();
 		await expect(page.getByText('Demande envoyée.', { exact: false })).toBeVisible();
 		await expect(page.getByRole('heading', { level: 1, name: 'Remplacement court' })).toBeVisible();
@@ -72,10 +89,10 @@ test.describe.serial('remplacement court', () => {
 		const chloe = await autre.newPage();
 		await connecter(chloe, 'chloe.durand@exemple.fr');
 		await chloe.goto('/remplacements');
-		await chloe.getByRole('article').filter({ hasText: `de ${plage[1]} à ${plage[2]}` }).getByRole('button', { name: /^Accepter/ }).click();
+		await chloe.getByRole('article').filter({ hasText: plage }).getByRole('button', { name: /^Accepter/ }).click();
 		await expect(chloe.getByRole('status')).toContainText('C’est conclu');
 		await chloe.goto('/planning?vue=semaine');
-		await expect(chloe.getByText(new RegExp(`je remplace Alice Martin, .*de ${plage[1]} à ${plage[2]}`)).first()).toBeAttached();
+		await expect(chloe.getByText(new RegExp(`je remplace Alice Martin, .*${plage}`)).first()).toBeAttached();
 		await autre.close();
 
 		// Alice voit son remplaçant ; elle peut le refuser jusqu'au début.
