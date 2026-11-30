@@ -1,6 +1,9 @@
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import type { Poste } from '../armement.ts';
+
+// Les colonnes du morceau, nommées avec leur table : dans une sous-requête, un nom seul serait pris à la table de la sous-requête.
+const g = (colonne: string) => sql.raw(`"garde_armement"."${colonne}"`);
 import { gardeArmement, personne, renfortGarde } from '../schema.ts';
 
 // Ce que les pages lisent de l'armement des gardes : l'état stocké, jamais recalculé (décision 0052). Une requête, à placer dans un batch existant.
@@ -19,7 +22,7 @@ export function requeteRenforts(base: Base, du: string, au: string, personneId: 
 export function requeteBesoins(base: Base, moi: number, maintenant: string) {
 	const m = maintenant.slice(0, 16);
 	const aujourdhui = m.slice(0, 10);
-	const couvre = sql`exists (select 1 from json_each(d.periodes) x where json_extract(x.value, '$.debut') < ${gardeArmement.fin} and json_extract(x.value, '$.fin') > ${gardeArmement.debut})`;
+	const couvre = sql`exists (select 1 from json_each(d.periodes) x where json_extract(x.value, '$.debut') < ${g('fin')} and json_extract(x.value, '$.fin') > ${g('debut')})`;
 	return base
 		.select({
 			debut: gardeArmement.debut,
@@ -28,17 +31,17 @@ export function requeteBesoins(base: Base, moi: number, maintenant: string) {
 			tranche: gardeArmement.tranche,
 			trancheFin: gardeArmement.trancheFin,
 			manque: gardeArmement.manque,
-			peutVenir: sql<number>`exists (select 1 from json_each(${gardeArmement.candidats}) where value = ${moi})`.as('peut_venir'),
+			peutVenir: sql<number>`exists (select 1 from json_each(${g('candidats')}) where value = ${moi})`.as('peut_venir'),
 			// Chef de garde de l'équipe, chef de centre ou adjoint, en fonction.
-			chef: sql<number>`exists (select 1 from attribution a join responsabilite r on r.id = a.responsabilite_id where a.personne_id = ${moi} and a.perimetre_type = r.type_perimetre and r.archivee_le is null and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}) and (r.systeme in ('chef_centre', 'chef_centre_adjoint') or (r.systeme = 'chef_equipe' and a.perimetre_id = ${gardeArmement.equipeId})))`.as('chef'),
+			chef: sql<number>`exists (select 1 from attribution a join responsabilite r on r.id = a.responsabilite_id where a.personne_id = ${moi} and a.perimetre_type = r.type_perimetre and r.archivee_le is null and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}) and (r.systeme in ('chef_centre', 'chef_centre_adjoint') or (r.systeme = 'chef_equipe' and a.perimetre_id = ${g('equipe_id')})))`.as('chef'),
 			// Une demande en attente qui couvre le morceau : reçue par moi (ou à moi), sinon n'importe laquelle (pour les chefs).
-			demandePourMoi: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${gardeArmement.fin} and ${couvre} and (d.cible_id = ${moi} or (d.cible_id is null and exists (select 1 from destinataire_remplacement x where x.demande_id = d.id and x.personne_id = ${moi} and x.refuse_le is null))) order by d.debut limit 1)`.as('demande_pour_moi'),
-			demande: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${gardeArmement.fin} and ${couvre} order by d.debut limit 1)`.as('demande'),
-			renforts: sql<string>`(select json_group_array(json_object('id', r.id, 'personneId', r.personne_id, 'etat', r.etat, 'nom', p.prenom || ' ' || p.nom)) from renfort_garde r join personne p on p.id = r.personne_id where r.debut = ${gardeArmement.debut} and r.etat in ('propose', 'confirme'))`.as('renforts')
+			demandePourMoi: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${g('fin')} and ${couvre} and (d.cible_id = ${moi} or (d.cible_id is null and exists (select 1 from destinataire_remplacement x where x.demande_id = d.id and x.personne_id = ${moi} and x.refuse_le is null))) order by d.debut limit 1)`.as('demande_pour_moi'),
+			demande: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${g('fin')} and ${couvre} order by d.debut limit 1)`.as('demande'),
+			renforts: sql<string>`(select json_group_array(json_object('id', r.id, 'personneId', r.personne_id, 'etat', r.etat, 'nom', p.prenom || ' ' || p.nom)) from renfort_garde r join personne p on p.id = r.personne_id where r.debut < ${g('fin')} and r.fin > ${g('debut')} and r.etat in ('propose', 'confirme'))`.as('renforts')
 		})
 		.from(gardeArmement)
 		// Armé, le morceau reste en vue de qui y vient en renfort : il peut encore se retirer.
-		.where(and(or(eq(gardeArmement.arme, 0), sql`exists (select 1 from renfort_garde r where r.debut = ${gardeArmement.debut} and r.personne_id = ${moi} and r.etat in ('propose', 'confirme'))`), gt(gardeArmement.fin, m)))
+		.where(and(or(eq(gardeArmement.arme, 0), sql`exists (select 1 from renfort_garde r where r.debut < ${g('fin')} and r.fin > ${g('debut')} and r.personne_id = ${moi} and r.etat in ('propose', 'confirme'))`), gt(gardeArmement.fin, m)))
 		.orderBy(gardeArmement.debut);
 }
 

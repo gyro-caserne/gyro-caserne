@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { gardesDuMatin } from '../src/gardes/reveil.ts';
+import { demanderRemplacement } from '../src/remplacements/demandes.ts';
 import { deciderRenfort, proposerRenfort, retirerRenfort } from '../src/gardes/renforts.ts';
+import { recalculerGardes } from '../src/gardes/ecritures.ts';
+import { besoinsDe, requeteBesoins } from '../src/gardes/lectures.ts';
+import { demandeRemplacement } from '../src/schema.ts';
 import { avisArmement, gardeArmement, renfortGarde } from '../src/schema.ts';
 import { planningDe } from '../src/planning/annee.ts';
 import { astreinteDe } from '../src/planning/astreinte.ts';
@@ -75,5 +79,26 @@ describe('renforts « Je peux venir »', () => {
 		expect((await astreinteDe(base, a(p.chloe), maintenant, reglage))?.renforts).toEqual([{ debut: VENDREDI, fin: '2026-11-14T06:00' }]);
 		const lien = await monLienAgenda(base, a(p.chloe), maintenant);
 		expect(await agendaDe(base, lien, maintenant, reglage)).toContain('SUMMARY:Renfort\r\n');
+	});
+
+	it('un renfort sur un morceau qui disparaît (court annulé) reste rattaché au morceau qu’il chevauche', async () => {
+		const { base, p, a, conclu } = await jeu();
+		// Dora remplacée de 20 h à 22 h par Hugo, stagiaire : un morceau à part.
+		const court = await conclu(p.dora, p.hugo, '2026-11-13T20:00', '2026-11-13T22:00', { court: 1 });
+		await recalculerGardes(base, maintenant, reglage);
+		await proposerRenfort(base, a(p.chloe), '2026-11-13T20:00', maintenant, reglage);
+		await base.update(demandeRemplacement).set({ etat: 'annulee' }).where(eq(demandeRemplacement.id, court));
+		await recalculerGardes(base, maintenant, reglage);
+		const besoins = async (id: number) => besoinsDe(await requeteBesoins(base, id, maintenant), id);
+		// Seulement sur le morceau qu'il chevauche, pas sur les autres gardes.
+		expect((await besoins(p.chloe)).filter((b) => b.mien).map((b) => [b.debut, b.mien!.etat])).toEqual([[VENDREDI, 'propose']]);
+		expect((await besoins(p.chef)).find((b) => b.debut === VENDREDI)?.renforts).toMatchObject([{ nom: 'Chloe Test', etat: 'propose' }]);
+	});
+
+	it('une demande en attente ne vaut que pour les morceaux qu’elle couvre ; reçue, elle est montrée à qui l’a reçue', async () => {
+		const { base, p, a } = await jeu();
+		const id = await demanderRemplacement(base, a(p.bruno), { periodes: [{ debut: VENDREDI, fin: '2026-11-14T06:00' }], cibleId: null }, maintenant, reglage);
+		const besoins = besoinsDe(await requeteBesoins(base, p.chloe, maintenant), p.chloe);
+		expect(besoins.filter((b) => b.demande !== null).map((b) => [b.debut, b.demande])).toEqual([[VENDREDI, id]]);
 	});
 });
