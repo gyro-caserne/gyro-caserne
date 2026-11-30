@@ -15,7 +15,7 @@ import { texteDemande } from './remplacements/tranches.ts';
 import { aValiderPar } from './remplacements/compte.ts';
 import { TITRES_AVIS } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
-import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
+import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
 
 // Les notifications : le fil de la cloche (publications et commentaires reçus), les appareils abonnés, ce que la personne a coupé,
 // et la file des envois au téléphone. Les destinataires sont ceux qui peuvent lire au moment de l'envoi, jamais l'auteur.
@@ -25,13 +25,15 @@ const FIL_MAX = 50;
 
 // `lue` : la ligne de la cloche que la notification touchée marque lue (voir mettreEnFile) ; absente pour un message ou une vigilance.
 export type DonneesPush = { titre: string; texte: string; url: string; tag: string; lue?: { genre: string; id: number | null } };
-export type LigneFil = LigneMur | LigneReservation | LigneRemplacement | LigneEte | LigneAnomalie | LigneDemande | LigneNomination | LigneAnniversaire | LigneAnciennete;
+export type LigneFil = LigneMur | LigneReservation | LigneRemplacement | LigneEte | LigneAnomalie | LigneDemande | LigneNomination | LigneAnniversaire | LigneAnciennete | LigneArmement;
 // Un collègue souhaite son anniversaire à la personne (décision 0033).
 export type LigneAnniversaire = { id: number; type: 'anniversaire'; auteur: { prenom: string; nom: string; couleur: string | null }; creeLe: string; lue: boolean };
 export type LigneAnomalie = { id: number; type: 'anomalie'; titre: string; texte: string; url: string; creeLe: string; lue: boolean };
 // Une demande à un référent (demandes.ts).
 export type LigneDemande = Omit<LigneAnomalie, 'type'> & { type: 'demande' };
 export type LigneNomination = Omit<LigneAnomalie, 'type'> & { type: 'nomination' };
+// Une garde non armée, de nouveau armée, un renfort (gardes/).
+export type LigneArmement = Omit<LigneAnomalie, 'type'> & { type: 'armement' };
 // Une félicitation pour un palier d'ancienneté, ou un palier dans 30 jours pour le chef et l'adjoint (anciennete.ts).
 export type LigneAnciennete = Omit<LigneAnomalie, 'type'> & { type: 'anciennete' };
 export type LigneEte = { id: number; type: 'ete'; quoi: AvisEte; titre: string; texte: string; url: string; creeLe: string; lue: boolean };
@@ -92,7 +94,7 @@ const moiDe = (acteur: Acteur) => {
 };
 
 // Les tables des lignes de la cloche, par genre.
-const TABLES = { publication: notification, commentaire: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete };
+const TABLES = { publication: notification, commentaire: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
 
 // Les sujets qui se coupent un à un au téléphone (Moi, puis Notifications) ; la cloche les garde. Leur nom est le lieu de leurs envois.
 // Remplacements ; engins (anomalies, prises de garde) ; demandes aux référents ; planning (été, semaines changées, manœuvres) ;
@@ -124,7 +126,7 @@ function ecrireFil(base: Base, ids: number[], publicationId: number, commentaire
 // personne (sa plus récente), pour que la toucher la marque lue. Les autres pages marquent déjà lu ce qu'elles montrent.
 // `lieu` : un lieu, ou plusieurs (une manœuvre vient de son mur et du sujet « planning ») ; une coupure de l'un d'eux suffit.
 // `calcules` : un tag ou un texte calculés à l'écriture (une demande créée dans le même batch, le nom de l'auteur), à la place de ceux de `donnees`.
-export function mettreEnFile(base: Base, ids: number[] | SQLWrapper, lieu: string | string[], donnees: DonneesPush, maintenant: string, si?: SQL, ligne?: 'ete' | 'anomalie' | 'demande' | 'nomination' | 'anniversaire' | 'anciennete', calcules: { tag?: SQL; texte?: SQL } = {}) {
+export function mettreEnFile(base: Base, ids: number[] | SQLWrapper, lieu: string | string[], donnees: DonneesPush, maintenant: string, si?: SQL, ligne?: 'ete' | 'anomalie' | 'demande' | 'nomination' | 'anniversaire' | 'anciennete' | 'armement', calcules: { tag?: SQL; texte?: SQL } = {}) {
 	const coupe = base
 		.select({ un: sql`1` })
 		.from(coupure)
@@ -260,7 +262,7 @@ const avisTrancheSql = (qui: number | SQL) =>
 // Les non-lues de `qui` (un identifiant, ou la colonne d'une requête) : publications et commentaires, et les avis.
 // Un avis de demande reçue puis tranchée sans `qui` ne compte plus.
 const nonLuesSql = (qui: number | SQL) =>
-	sql<number>`(select count(*) from ${notification} where ${notification.personneId} = ${qui} and ${notification.lueLe} is null) + (select count(*) from ${avisReservation} where ${avisReservation.personneId} = ${qui} and ${avisReservation.lueLe} is null) + (select count(*) from ${avisRemplacement} where ${avisRemplacement.personneId} = ${qui} and ${avisRemplacement.lueLe} is null and not (${avisTrancheSql(qui)})) + (select count(*) from ${avisEte} where ${avisEte.personneId} = ${qui} and ${avisEte.lueLe} is null) + (select count(*) from ${avisAnomalie} where ${avisAnomalie.personneId} = ${qui} and ${avisAnomalie.lueLe} is null) + (select count(*) from ${avisDemandeReferent} where ${avisDemandeReferent.personneId} = ${qui} and ${avisDemandeReferent.lueLe} is null) + (select count(*) from ${avisNomination} where ${avisNomination.personneId} = ${qui} and ${avisNomination.lueLe} is null) + (select count(*) from ${souhaitAnniversaire} where ${souhaitAnniversaire.personneId} = ${qui} and ${souhaitAnniversaire.lueLe} is null) + (select count(*) from ${avisAnciennete} where ${avisAnciennete.personneId} = ${qui} and ${avisAnciennete.lueLe} is null)`;
+	sql<number>`(select count(*) from ${notification} where ${notification.personneId} = ${qui} and ${notification.lueLe} is null) + (select count(*) from ${avisReservation} where ${avisReservation.personneId} = ${qui} and ${avisReservation.lueLe} is null) + (select count(*) from ${avisRemplacement} where ${avisRemplacement.personneId} = ${qui} and ${avisRemplacement.lueLe} is null and not (${avisTrancheSql(qui)})) + (select count(*) from ${avisEte} where ${avisEte.personneId} = ${qui} and ${avisEte.lueLe} is null) + (select count(*) from ${avisAnomalie} where ${avisAnomalie.personneId} = ${qui} and ${avisAnomalie.lueLe} is null) + (select count(*) from ${avisDemandeReferent} where ${avisDemandeReferent.personneId} = ${qui} and ${avisDemandeReferent.lueLe} is null) + (select count(*) from ${avisNomination} where ${avisNomination.personneId} = ${qui} and ${avisNomination.lueLe} is null) + (select count(*) from ${souhaitAnniversaire} where ${souhaitAnniversaire.personneId} = ${qui} and ${souhaitAnniversaire.lueLe} is null) + (select count(*) from ${avisAnciennete} where ${avisAnciennete.personneId} = ${qui} and ${avisAnciennete.lueLe} is null) + (select count(*) from ${avisArmement} where ${avisArmement.personneId} = ${qui} and ${avisArmement.lueLe} is null)`;
 
 // Le chiffre de la cloche d'une personne (la colonne d'une requête), comme l'en-tête des pages le compose (+layout.server.ts) :
 // non lues, remplacements à valider, messages signalés pour qui modère, réservations à trancher.
@@ -300,6 +302,7 @@ const avisEteDe = (base: Base, moi: number) => base.select().from(avisEte).where
 const avisAnomaliesDe = (base: Base, moi: number) => base.select().from(avisAnomalie).where(eq(avisAnomalie.personneId, moi)).orderBy(desc(avisAnomalie.id)).limit(FIL_MAX);
 const avisDemandesDe = (base: Base, moi: number) => base.select().from(avisDemandeReferent).where(eq(avisDemandeReferent.personneId, moi)).orderBy(desc(avisDemandeReferent.id)).limit(FIL_MAX);
 const avisNominationsDe = (base: Base, moi: number) => base.select().from(avisNomination).where(eq(avisNomination.personneId, moi)).orderBy(desc(avisNomination.id)).limit(FIL_MAX);
+const avisArmementDe = (base: Base, moi: number) => base.select().from(avisArmement).where(eq(avisArmement.personneId, moi)).orderBy(desc(avisArmement.id)).limit(FIL_MAX);
 const avisAncienneteDe = (base: Base, moi: number) => base.select().from(avisAnciennete).where(eq(avisAnciennete.personneId, moi)).orderBy(desc(avisAnciennete.id)).limit(FIL_MAX);
 const souhaitsDe = (base: Base, moi: number, aujourdhui: string) =>
 	base
@@ -324,7 +327,7 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 	const moi = acteur.id;
 	const auteur = sql<string>`coalesce(${commentaire.auteur}, ${publication.auteur})`;
 	const lesAuteurs = base.select({ auteur }).from(notification).innerJoin(publication, eq(publication.id, notification.publicationId)).leftJoin(commentaire, eq(commentaire.id, notification.commentaireId)).where(eq(notification.personneId, moi));
-	const [lignes, [compte], equipes, comites, personnes, avis, remplacements, ete, anomalies, souhaits, nominations, demandes, anciennete] = await base.batch([
+	const [lignes, [compte], equipes, comites, personnes, avis, remplacements, ete, anomalies, souhaits, nominations, demandes, anciennete, armement] = await base.batch([
 		base
 			.select({
 				id: notification.id,
@@ -356,11 +359,13 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 		souhaitsDe(base, moi, aujourdhui),
 		avisNominationsDe(base, moi),
 		avisDemandesDe(base, moi),
-		avisAncienneteDe(base, moi)
+		avisAncienneteDe(base, moi),
+		avisArmementDe(base, moi)
 	]);
 	const dDemandes: LigneFil[] = demandes.map((a) => ({ id: a.id, type: 'demande', titre: a.titre, texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
 	const dNominations: LigneFil[] = nominations.map((a) => ({ id: a.id, type: 'nomination', titre: a.titre, texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
 	const dAnciennete: LigneFil[] = anciennete.map((a) => ({ id: a.id, type: 'anciennete', titre: a.titre, texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
+	const dArmement: LigneFil[] = armement.map((a) => ({ id: a.id, type: 'armement', titre: a.titre, texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
 	const dAnomalies: LigneFil[] = anomalies.map((a) => ({ id: a.id, type: 'anomalie', titre: a.titre, texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
 	const dAnniversaire: LigneFil[] = souhaits.map((a) => ({ id: a.id, type: 'anniversaire', auteur: { prenom: a.prenom, nom: a.nom, couleur: a.couleur }, creeLe: a.creeLe, lue: a.lueLe !== null }));
 	const dEte: LigneFil[] = ete.map((a) => ({ id: a.id, type: 'ete', quoi: a.quoi, titre: TITRES_ETE[a.quoi], texte: a.texte, url: a.url, creeLe: a.creeLe, lue: a.lueLe !== null }));
@@ -383,7 +388,7 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 		nonLues: compte?.n ?? 0,
 		remplacementsAValider: compte?.aValider ?? 0,
 		suivi: compte?.suivi ?? 0,
-		lignes: [...deMurs(lignes, personnes, equipes, comites), ...deReservations, ...deRemplacements, ...dEte, ...dAnomalies, ...dDemandes, ...dNominations, ...dAnniversaire, ...dAnciennete].sort((a, b) => b.creeLe.localeCompare(a.creeLe)).slice(0, FIL_MAX)
+		lignes: [...deMurs(lignes, personnes, equipes, comites), ...deReservations, ...deRemplacements, ...dEte, ...dAnomalies, ...dDemandes, ...dNominations, ...dAnniversaire, ...dAnciennete, ...dArmement].sort((a, b) => b.creeLe.localeCompare(a.creeLe)).slice(0, FIL_MAX)
 	};
 }
 
@@ -456,7 +461,7 @@ export async function enTeteDe(
 export async function toutMarquerLu(base: Base, acteur: Acteur, maintenant: string): Promise<void> {
 	exigerDateHeure(maintenant, 'Date');
 	if (acteur.type !== 'personne') return;
-	await base.batch([base.update(notification).set({ lueLe: maintenant }).where(and(eq(notification.personneId, acteur.id), isNull(notification.lueLe))), marquerAvisLus(base, acteur.id, maintenant), marquerAvisRemplacementLus(base, acteur.id, maintenant), base.update(avisEte).set({ lueLe: maintenant }).where(and(eq(avisEte.personneId, acteur.id), isNull(avisEte.lueLe))), base.update(avisAnomalie).set({ lueLe: maintenant }).where(and(eq(avisAnomalie.personneId, acteur.id), isNull(avisAnomalie.lueLe))), base.update(avisDemandeReferent).set({ lueLe: maintenant }).where(and(eq(avisDemandeReferent.personneId, acteur.id), isNull(avisDemandeReferent.lueLe))), base.update(avisNomination).set({ lueLe: maintenant }).where(and(eq(avisNomination.personneId, acteur.id), isNull(avisNomination.lueLe))), base.update(souhaitAnniversaire).set({ lueLe: maintenant }).where(and(eq(souhaitAnniversaire.personneId, acteur.id), isNull(souhaitAnniversaire.lueLe))), base.update(avisAnciennete).set({ lueLe: maintenant }).where(and(eq(avisAnciennete.personneId, acteur.id), isNull(avisAnciennete.lueLe)))]);
+	await base.batch([base.update(notification).set({ lueLe: maintenant }).where(and(eq(notification.personneId, acteur.id), isNull(notification.lueLe))), marquerAvisLus(base, acteur.id, maintenant), marquerAvisRemplacementLus(base, acteur.id, maintenant), base.update(avisEte).set({ lueLe: maintenant }).where(and(eq(avisEte.personneId, acteur.id), isNull(avisEte.lueLe))), base.update(avisAnomalie).set({ lueLe: maintenant }).where(and(eq(avisAnomalie.personneId, acteur.id), isNull(avisAnomalie.lueLe))), base.update(avisDemandeReferent).set({ lueLe: maintenant }).where(and(eq(avisDemandeReferent.personneId, acteur.id), isNull(avisDemandeReferent.lueLe))), base.update(avisNomination).set({ lueLe: maintenant }).where(and(eq(avisNomination.personneId, acteur.id), isNull(avisNomination.lueLe))), base.update(souhaitAnniversaire).set({ lueLe: maintenant }).where(and(eq(souhaitAnniversaire.personneId, acteur.id), isNull(souhaitAnniversaire.lueLe))), base.update(avisAnciennete).set({ lueLe: maintenant }).where(and(eq(avisAnciennete.personneId, acteur.id), isNull(avisAnciennete.lueLe))), base.update(avisArmement).set({ lueLe: maintenant }).where(and(eq(avisArmement.personneId, acteur.id), isNull(avisArmement.lueLe)))]);
 }
 
 // Ouvrir une ligne de la cloche la marque lue, quelle que soit la page où elle mène. Une requête ; seulement les siennes.
@@ -670,9 +675,9 @@ export async function finirEnvois(base: Base, jeton: string, perimes: number[]):
 // Ménage de nuit : notifications et envois restés en file créés avant `avant` (AAAA-MM-JJ).
 export async function effacerVieillesNotifications(base: Base, avant: string): Promise<void> {
 	exigerDate(avant);
-	await base.batch([base.delete(notification).where(lt(notification.creeLe, avant)), base.delete(avisReservation).where(lt(avisReservation.creeLe, avant)), base.delete(avisRemplacement).where(lt(avisRemplacement.creeLe, avant)), base.delete(avisEte).where(lt(avisEte.creeLe, avant)), base.delete(avisAnomalie).where(lt(avisAnomalie.creeLe, avant)), base.delete(avisDemandeReferent).where(lt(avisDemandeReferent.creeLe, avant)), base.delete(avisNomination).where(lt(avisNomination.creeLe, avant)), base.delete(avisAnciennete).where(lt(avisAnciennete.creeLe, avant)), base.delete(envoiPush).where(lt(envoiPush.creeLe, avant))]);
+	await base.batch([base.delete(notification).where(lt(notification.creeLe, avant)), base.delete(avisReservation).where(lt(avisReservation.creeLe, avant)), base.delete(avisRemplacement).where(lt(avisRemplacement.creeLe, avant)), base.delete(avisEte).where(lt(avisEte.creeLe, avant)), base.delete(avisAnomalie).where(lt(avisAnomalie.creeLe, avant)), base.delete(avisDemandeReferent).where(lt(avisDemandeReferent.creeLe, avant)), base.delete(avisNomination).where(lt(avisNomination.creeLe, avant)), base.delete(avisAnciennete).where(lt(avisAnciennete.creeLe, avant)), base.delete(avisArmement).where(lt(avisArmement.creeLe, avant)), base.delete(envoiPush).where(lt(envoiPush.creeLe, avant))]);
 }
 
 // Au départ d'une personne : ses appareils, son fil et ses coupures. Écritures à placer dans un batch.
 export const effacerNotificationsDe = (base: Base, personneId: number) =>
-	[base.delete(abonnementPush).where(eq(abonnementPush.personneId, personneId)), base.delete(notification).where(eq(notification.personneId, personneId)), base.delete(avisReservation).where(eq(avisReservation.personneId, personneId)), base.delete(avisRemplacement).where(eq(avisRemplacement.personneId, personneId)), base.delete(avisEte).where(eq(avisEte.personneId, personneId)), base.delete(avisAnomalie).where(eq(avisAnomalie.personneId, personneId)), base.delete(avisDemandeReferent).where(eq(avisDemandeReferent.personneId, personneId)), base.delete(avisNomination).where(eq(avisNomination.personneId, personneId)), base.delete(souhaitAnniversaire).where(or(eq(souhaitAnniversaire.personneId, personneId), eq(souhaitAnniversaire.auteurId, personneId))), base.delete(avisAnciennete).where(or(eq(avisAnciennete.personneId, personneId), eq(avisAnciennete.agentId, personneId), eq(avisAnciennete.auteurId, personneId))), base.delete(coupure).where(eq(coupure.personneId, personneId))] as const;
+	[base.delete(abonnementPush).where(eq(abonnementPush.personneId, personneId)), base.delete(notification).where(eq(notification.personneId, personneId)), base.delete(avisReservation).where(eq(avisReservation.personneId, personneId)), base.delete(avisRemplacement).where(eq(avisRemplacement.personneId, personneId)), base.delete(avisEte).where(eq(avisEte.personneId, personneId)), base.delete(avisAnomalie).where(eq(avisAnomalie.personneId, personneId)), base.delete(avisDemandeReferent).where(eq(avisDemandeReferent.personneId, personneId)), base.delete(avisNomination).where(eq(avisNomination.personneId, personneId)), base.delete(souhaitAnniversaire).where(or(eq(souhaitAnniversaire.personneId, personneId), eq(souhaitAnniversaire.auteurId, personneId))), base.delete(avisAnciennete).where(or(eq(avisAnciennete.personneId, personneId), eq(avisAnciennete.agentId, personneId), eq(avisAnciennete.auteurId, personneId))), base.delete(avisArmement).where(eq(avisArmement.personneId, personneId)), base.delete(coupure).where(eq(coupure.personneId, personneId))] as const;

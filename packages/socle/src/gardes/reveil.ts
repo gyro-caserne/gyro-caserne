@@ -1,0 +1,44 @@
+import { sql } from 'drizzle-orm';
+import type { Base } from '../base.ts';
+import { instruction } from '../base.ts';
+import { exigerDateHeure } from '../dates.ts';
+import { ligneJournalSi } from '../journal.ts';
+import type { Reglage } from '../planning/calendrier.ts';
+import { lireContexte } from '../remplacements/contexte.ts';
+import { texteTranche } from '../remplacements/tranches.ts';
+import { alerteGarde, gardeArmement, journal } from '../schema.ts';
+import { gardesDe } from './calcul.ts';
+import { ACTION_MISE_EN_SERVICE, avisArmementPour, chefsDeLaGarde, ecrituresGardes } from './ecritures.ts';
+
+// Au réveil de 8 h (et 8 h 10 si celui de 8 h a manqué) : toute la fenêtre des 7 jours est refaite, le jour qui y entre compris.
+// Une garde qui entre déjà non armée est signalée (une seule fois, comme à l'écriture). Le premier réveil met l'armement en service :
+// un récapitulatif dans la cloche des chefs, sans sonnerie, au lieu des urgences.
+const PASSAGES = ['08:00', '08:10'];
+
+export async function gardesDuMatin(base: Base, maintenant: string, reglage: Reglage): Promise<number> {
+	exigerDateHeure(maintenant, 'Date');
+	const m = maintenant.slice(0, 16);
+	if (!PASSAGES.includes(m.slice(11, 16))) return 0;
+	const ctx = await lireContexte(base, maintenant, reglage);
+	const tranches = gardesDe(ctx);
+	const non = tranches.filter((t) => t.morceaux.some((x) => !x.arme));
+	const pasEnService = sql`not exists (select 1 from ${journal} where ${journal.action} = ${ACTION_MISE_EN_SERVICE})`;
+	// Le récapitulatif : à chacun, les gardes non armées qui le concernent.
+	const parChef = new Map<number, string[]>();
+	for (const t of non) for (const id of chefsDeLaGarde(ctx.chefs, t.equipeId)) parChef.set(id, [...(parChef.get(id) ?? []), texteTranche(t)]);
+	const recapitulatif = [...parChef].flatMap(([id, gardes]) => {
+		const liste = gardes.length === 1 ? gardes[0]! : `${gardes.slice(0, -1).join(', ')} et ${gardes.at(-1)}`;
+		const texte = `${gardes.length === 1 ? 'Une garde non armée' : `${gardes.length} gardes non armées`} dans les 7 jours, ${liste}.`;
+		return avisArmementPour(base, [id], { titre: 'Armement des gardes', texte, url: '/remplacements' }, m, pasEnService);
+	});
+	const calculees = JSON.stringify(tranches.map((t) => t.debut));
+	await base.batch([
+		// Les morceaux sont tous refaits ; une alerte d'une tranche passée ou disparue s'efface.
+		instruction(base, sql`delete from ${gardeArmement}`),
+		instruction(base, sql`delete from ${alerteGarde} where ${alerteGarde.fin} <= ${m} or ${alerteGarde.tranche} not in (select value from json_each(${calculees}))`),
+		...recapitulatif,
+		...ecrituresGardes(base, ctx, tranches, m),
+		ligneJournalSi(base, { acteur: 'planning', action: ACTION_MISE_EN_SERVICE, cibleType: 'garde', cibleId: null }, m, pasEnService)
+	] as unknown as Parameters<Base['batch']>[0]);
+	return non.length;
+}

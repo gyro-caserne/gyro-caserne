@@ -166,7 +166,7 @@ export function engagements(d: LigneDemande): { personneId: number; periode: Per
 }
 
 // Les périodes où chacun est engagé, par personne : lues une fois par requête, et non à chaque tranche vérifiée (décision 0021).
-function engagesDe(demandes: LigneDemande[]) {
+export function engagesDe(demandes: LigneDemande[]) {
 	const parPersonne = new Map<number, { demandeId: number; periode: Periode }[]>();
 	for (const d of demandes)
 		for (const e of engagements(d)) {
