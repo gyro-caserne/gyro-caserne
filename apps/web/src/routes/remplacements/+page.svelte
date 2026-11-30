@@ -47,7 +47,7 @@
 		<Vide titre="Réservé aux agents." texte="Le super administrateur n’a pas d’astreinte." />
 	{:else}
 		<!-- Les gardes non armées où agir ; le retour d'un geste s'affiche en haut de la page, comme les autres. -->
-		<Besoins besoins={data.besoins} />
+		<Besoins besoins={data.besoins ?? []} />
 		<nav class="segments onglets" aria-label="Remplacements">
 			{#each onglets as o (o.id)}
 				<a href="?onglet={o.id}" aria-current={data.onglet === o.id ? 'page' : undefined}>{o.libelle}{#if o.n > 0}<span class="compte"><span class="masque"> : </span>{o.n}</span>{/if}</a>

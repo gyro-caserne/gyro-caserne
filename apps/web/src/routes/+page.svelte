@@ -130,7 +130,7 @@
 	{#if rangee}<Casquettes casquettes={data.casquettes} choisie={data.choisie} />{/if}
 
 	<!-- Une personne extérieure (retraité, réserve citoyenne) n'a pas d'astreinte : la plaque mènerait au planning, qui lui est refusé. -->
-	{#if data.astreinte && !data.exterieur}<CarteAstreinte a={data.astreinte} maintenant={data.maintenant} priseOuverte={data.priseOuverte} remplacants={remplacantsCourts(data.astreinte, data.astreinte.courtsCedes.map((r) => ({ ...r, moi: 'cede' as const })), data.maintenant)} renforts={data.astreinte.renforts.map(texteCreneau)} compacte />{/if}
+	{#if data.astreinte && !data.exterieur}<CarteAstreinte a={data.astreinte} maintenant={data.maintenant} priseOuverte={data.priseOuverte} remplacants={remplacantsCourts(data.astreinte, data.astreinte.courtsCedes.map((r) => ({ ...r, moi: 'cede' as const })), data.maintenant)} renforts={(data.astreinte.renforts ?? []).map(texteCreneau)} compacte />{/if}
 
 	<Installer mode="encart" />
 
@@ -167,7 +167,7 @@
 			{/if}
 			{#if enTete.length > 0}{@render decider(enTete)}{/if}
 			<!-- Les gardes non armées où agir : l'état stocké, lu avec « À ne pas manquer ». -->
-			<Besoins besoins={data.aNePasManquer.besoins} retour={form} />
+			<Besoins besoins={data.aNePasManquer.besoins ?? []} retour={form} />
 			<ANePasManquer a={data.aNePasManquer} casquette={data.choisie} {form} />
 		</div>
 
