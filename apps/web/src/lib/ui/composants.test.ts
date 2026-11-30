@@ -101,6 +101,21 @@ describe('Champ', () => {
 		expect(page).toMatch(new RegExp(`id="${ref}"[^>]*>[^<]*Adresse invalide`));
 	});
 
+	it('zone de texte limitée : le compteur paraît à 80 % de la limite, relié à la zone, avec une annonce polie', () => {
+		const zone = { ...base, lignes: 3, maxlength: 500 };
+		const vide = html(Champ, { ...zone, valeur: 'x'.repeat(399) });
+		expect(vide).toMatch(/<textarea[^>]*aria-describedby="email-compteur"/);
+		expect(vide).not.toContain('sur 500');
+		expect(vide).toMatch(/aria-live="polite"[^>]*><\/p>/);
+		const pres = html(Champ, { ...zone, valeur: 'x'.repeat(480) }).replace(/<!--[^>]*-->/g, '');
+		expect(pres).toMatch(/<p id="email-compteur"[^>]*>480 sur 500<span class="masque"> caractères<\/span><\/p>/);
+		expect(pres).toMatch(/aria-live="polite"[^>]*>Il reste 50 caractères.<\/p>/);
+		// L'aide et l'erreur restent décrites avec lui.
+		expect(html(Champ, { ...zone, aide: 'Court', erreur: 'Trop long' })).toContain('aria-describedby="email-aide email-compteur email-erreur"');
+		// Un champ d'une ligne n'en a pas.
+		expect(html(Champ, { ...base, maxlength: 60 })).not.toContain('compteur');
+	});
+
 	it("relie l'aide à l'input", () => {
 		const page = html(Champ, { ...base, aide: 'Celle de la caserne' });
 		const ref = page.match(/aria-describedby="([^"]+)"/)![1];
@@ -117,8 +132,8 @@ describe('Champ', () => {
 		const page = html(Champ, { ...base, lignes: 4, aide: 'Quelle pièce ?', requis: true, maxlength: 500 });
 		expect(page).not.toContain('<input');
 		expect(page).toMatch(/<textarea[^>]*id="email"[^>]*name="email"[^>]*required[^>]*maxlength="500"[^>]*rows="4"/);
-		const ref = page.match(/aria-describedby="([^"]+)"/)![1];
-		expect(page).toMatch(new RegExp(`id="${ref}"[^>]*>[^<]*Quelle pièce \\?`));
+		expect(page).toContain('aria-describedby="email-aide email-compteur"');
+		expect(page).toMatch(/id="email-aide"[^>]*>[^<]*Quelle pièce \?/);
 	});
 });
 

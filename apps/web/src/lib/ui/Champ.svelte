@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Compteur from './Compteur.svelte';
+
 	let {
 		id,
 		libelle,
@@ -31,7 +33,9 @@
 
 	const idAide = $derived(`${id}-aide`);
 	const idErreur = $derived(`${id}-erreur`);
-	const decrit = $derived([aide && idAide, erreur && idErreur].filter(Boolean).join(' ') || undefined);
+	// Une zone de texte limitée a son compteur.
+	const idCompteur = $derived(lignes && maxlength ? `${id}-compteur` : undefined);
+	const decrit = $derived([aide && idAide, idCompteur, erreur && idErreur].filter(Boolean).join(' ') || undefined);
 </script>
 
 <div class="champ">
@@ -39,6 +43,7 @@
 	{#if aide}<p id={idAide} class="aide">{aide}</p>{/if}
 	{#if lignes}
 		<textarea {id} {name} required={requis} {maxlength} rows={lignes} bind:value={valeur} aria-invalid={erreur ? 'true' : undefined} aria-describedby={decrit}></textarea>
+		{#if idCompteur && maxlength}<Compteur id={idCompteur} valeur={valeur ?? ''} max={maxlength} />{/if}
 	{:else}
 	<input
 		{id}
