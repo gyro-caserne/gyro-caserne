@@ -11,7 +11,7 @@ const etat = async (base: Awaited<ReturnType<typeof jeuGardes>>['base']) => (awa
 describe('armement des gardes, recalculé par les gestes de remplacement', () => {
 	it('accepté, validé, puis désisté : l’état suit, dans le batch du geste, sans requête de plus', async () => {
 		const { base, p, a } = await jeuGardes();
-		await gardesDuMatin(base, '2026-11-09T08:00', reglage);
+		await gardesDuMatin(base, '2026-11-09T07:50', reglage);
 		await base.delete(avisArmement);
 		// Alice (CA1) demande à Chloé (CE) : il lui manque CA1, le chef de garde valide.
 		const id = await demanderRemplacement(base, a(p.alice), { periodes: [NUIT_MARDI], cibleId: p.chloe }, maintenant, reglage);
@@ -30,7 +30,7 @@ describe('armement des gardes, recalculé par les gestes de remplacement', () =>
 
 	it('une demande hors de la fenêtre ne touche pas l’état', async () => {
 		const { base, p, a } = await jeuGardes();
-		await gardesDuMatin(base, '2026-11-09T08:00', reglage);
+		await gardesDuMatin(base, '2026-11-09T07:50', reglage);
 		const avant = await base.select().from(gardeArmement);
 		const id = await demanderRemplacement(base, a(p.alice), { periodes: [{ debut: '2026-12-07T18:00', fin: '2026-12-08T06:00' }], cibleId: p.chloe }, maintenant, reglage);
 		await accepterDemande(base, a(p.chloe), id, maintenant, reglage);

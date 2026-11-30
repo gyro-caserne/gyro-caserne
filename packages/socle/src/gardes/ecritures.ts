@@ -56,11 +56,16 @@ export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoi
 	if (tranches.length === 0) return [];
 	const lignes = tranches.flatMap((t) => t.morceaux.map((m) => ({ debut: m.debut, fin: m.fin, tranche: t.debut, trancheFin: t.fin, equipeId: t.equipeId, arme: m.arme ? 1 : 0, manque: JSON.stringify(m.manque), candidats: JSON.stringify(m.candidats) })));
 	const ecritures: BatchItem<'sqlite'>[] = [
-		instruction(base, sql`delete from ${gardeArmement} where ${gardeArmement.tranche} in (select value from json_each(${JSON.stringify(tranches.map((t) => t.debut))})) and ${et(si)}`),
+		// Tout morceau qui chevauche une tranche refaite s'efface, quelle que soit sa tranche d'avant (semaines changées) : aucun reste,
+		// et aucune clé déjà prise à l'insertion, qui ferait échouer le batch du geste.
+		instruction(
+			base,
+			sql`delete from ${gardeArmement} where exists (select 1 from json_each(${JSON.stringify(tranches.map((t) => ({ debut: t.debut, fin: t.fin })))}) t where ${gardeArmement.debut} < json_extract(t.value, '$.fin') and ${gardeArmement.fin} > json_extract(t.value, '$.debut')) and ${et(si)}`
+		),
 		// Une seule valeur liée pour toutes les lignes (D1 : 100 paramètres au plus par requête).
 		instruction(
 			base,
-			sql`insert into ${gardeArmement} (debut, fin, tranche, tranche_fin, equipe_id, arme, manque, candidats, calcule_le) select json_extract(value, '$.debut'), json_extract(value, '$.fin'), json_extract(value, '$.tranche'), json_extract(value, '$.trancheFin'), json_extract(value, '$.equipeId'), json_extract(value, '$.arme'), json_extract(value, '$.manque'), json_extract(value, '$.candidats'), ${maintenant} from json_each(${JSON.stringify(lignes)}) where ${et(si)}`
+			sql`insert into ${gardeArmement} (debut, fin, tranche, tranche_fin, equipe_id, arme, manque, candidats, calcule_le) select json_extract(value, '$.debut'), json_extract(value, '$.fin'), json_extract(value, '$.tranche'), json_extract(value, '$.trancheFin'), json_extract(value, '$.equipeId'), json_extract(value, '$.arme'), json_extract(value, '$.manque'), json_extract(value, '$.candidats'), ${maintenant} from json_each(${JSON.stringify(lignes)}) where ${et(si)} on conflict (debut) do update set fin = excluded.fin, tranche = excluded.tranche, tranche_fin = excluded.tranche_fin, equipe_id = excluded.equipe_id, arme = excluded.arme, manque = excluded.manque, candidats = excluded.candidats, calcule_le = excluded.calcule_le`
 		)
 	];
 	const temoin = ctx.temoin.nom;
@@ -73,7 +78,8 @@ export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoi
 			ecritures.push(...avisArmementPour(base, chefs, donnees, maintenant, nouvelle), mettreEnFile(base, chefs, 'urgences', donnees, maintenant, nouvelle, 'armement'));
 			ecritures.push(instruction(base, sql`insert into ${alerteGarde} (tranche, fin, cree_le) select ${t.debut}, ${t.fin}, ${maintenant} where ${et(si)} on conflict do nothing`));
 		} else {
-			const etait = et(si, alertee(t.debut));
+			// Hors service, rien : pas plus de ligne que d'urgence.
+			const etait = et(si, enService, alertee(t.debut));
 			// L'urgence se range (lue), puis une ligne simple, sans sonnerie.
 			ecritures.push(instruction(base, sql`update ${avisArmement} set lue_le = ${maintenant} where ${avisArmement.url} = ${url} and ${avisArmement.lueLe} is null and ${etait}`));
 			ecritures.push(...avisArmementPour(base, chefs, { titre: 'Garde de nouveau armée', texte: `${majuscule(texteTranche(t))}. Le ${temoin} est armé.`, url }, maintenant, etait));

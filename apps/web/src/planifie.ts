@@ -53,8 +53,6 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 					taches.push(rappelsEte(base, maintenant).catch((e) => console.error('Rappels de l’été', resumeErreur(e))));
 					// La veille d'une relève : l'équipe d'astreinte sans chef de garde, en urgence au chef de centre et à l'adjoint (rien n'est lu les autres jours).
 					taches.push(equipeSansChefDemain(base, maintenant, centre.astreinte).catch((e) => console.error('Équipe sans chef', resumeErreur(e))));
-					// L'armement des gardes des 7 prochains jours : refait pour le jour qui entre, urgence aux chefs pour une garde non armée (décision 0052).
-					taches.push(gardesDuMatin(base, maintenant, centre.astreinte).catch((e) => console.error('Armement des gardes', resumeErreur(e))));
 					// Les paliers d'ancienneté dans 30 jours : la cloche du chef et de l'adjoint, et un e-mail qui les liste (rien sans palier, jamais deux fois).
 					taches.push(
 						ancienneteDuMatin(base, maintenant)
@@ -65,6 +63,9 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 							.catch((e) => console.error('Ancienneté', resumeErreur(e)))
 					);
 				}
+				// L'armement des gardes des 7 prochains jours (décision 0052) : son propre réveil, à 7 h 50, et à 8 h 20 si celui de 7 h 50 a manqué.
+				// À part des tâches de 8 h : une coupure de son calcul ne les fait pas tomber.
+				if (['07:50', '08:20'].includes(maintenant.slice(11, 16))) taches.push(gardesDuMatin(base, maintenant, centre.astreinte).catch((e) => console.error('Armement des gardes', resumeErreur(e))));
 				// Les remplacements : expirés au début de leur période, relancés la veille. Toutes les dix minutes, à chaque réveil.
 				if (maintenant[15] === '0') taches.push(remplacementsDuMoment(base, maintenant).catch((e) => console.error('Remplacements du moment', resumeErreur(e))));
 				// La météo et la vigilance : regardées à chaque réveil, la météo redemandée si elle a plus d'une heure, la vigilance à chaque réveil (décision 0012).

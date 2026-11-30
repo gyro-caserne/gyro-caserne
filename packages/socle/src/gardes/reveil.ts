@@ -1,8 +1,8 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { instruction } from '../base.ts';
 import { exigerDateHeure } from '../dates.ts';
-import { ligneJournalSi } from '../journal.ts';
+import { ligneJournal, ligneJournalSi } from '../journal.ts';
 import type { Reglage } from '../planning/calendrier.ts';
 import { lireContexte } from '../remplacements/contexte.ts';
 import { texteTranche } from '../remplacements/tranches.ts';
@@ -10,20 +10,20 @@ import { alerteGarde, gardeArmement, journal } from '../schema.ts';
 import { gardesDe } from './calcul.ts';
 import { ACTION_MISE_EN_SERVICE, avisArmementPour, chefsDeLaGarde, ecrituresGardes } from './ecritures.ts';
 
-// Au réveil de 8 h (et 8 h 10 si celui de 8 h a manqué) : toute la fenêtre des 7 jours est refaite, le jour qui y entre compris.
+// À son propre réveil, 7 h 50 (et 8 h 20 si celui de 7 h 50 a manqué), à part des tâches de 8 h : toute la fenêtre des 7 jours est refaite,
+// le jour qui y entre compris. Une marque au journal par jour dit que c'est fait.
 // Une garde qui entre déjà non armée est signalée (une seule fois, comme à l'écriture). Le premier réveil met l'armement en service :
 // un récapitulatif dans la cloche des chefs, sans sonnerie, au lieu des urgences.
-const PASSAGES = ['08:00', '08:10'];
+const PASSAGES = ['07:50', '08:20'];
+export const ACTION_DU_MATIN = 'armement_du_matin';
 
 export async function gardesDuMatin(base: Base, maintenant: string, reglage: Reglage): Promise<number> {
 	exigerDateHeure(maintenant, 'Date');
 	const m = maintenant.slice(0, 16);
 	if (!PASSAGES.includes(m.slice(11, 16))) return 0;
-	// À 8 h 10, rien si le passage de 8 h a eu lieu (ses morceaux en portent l'heure).
-	if (m.slice(11, 16) === '08:10') {
-		const [fait] = await base.select({ un: sql`1` }).from(gardeArmement).where(eq(gardeArmement.calculeLe, `${m.slice(0, 10)}T08:00`)).limit(1);
-		if (fait) return 0;
-	}
+	// Déjà fait aujourd'hui : rien.
+	const [fait] = await base.select({ un: sql`1` }).from(journal).where(and(eq(journal.action, ACTION_DU_MATIN), sql`substr(${journal.quand}, 1, 10) = ${m.slice(0, 10)}`)).limit(1);
+	if (fait) return 0;
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const tranches = gardesDe(ctx);
 	const non = tranches.filter((t) => t.morceaux.some((x) => !x.arme));
@@ -43,7 +43,8 @@ export async function gardesDuMatin(base: Base, maintenant: string, reglage: Reg
 		instruction(base, sql`delete from ${alerteGarde} where ${alerteGarde.fin} <= ${m} or ${alerteGarde.tranche} not in (select value from json_each(${calculees}))`),
 		...recapitulatif,
 		...ecrituresGardes(base, ctx, tranches, m),
-		ligneJournalSi(base, { acteur: 'planning', action: ACTION_MISE_EN_SERVICE, cibleType: 'garde', cibleId: null }, m, pasEnService)
+		ligneJournalSi(base, { acteur: 'planning', action: ACTION_MISE_EN_SERVICE, cibleType: 'garde', cibleId: null }, m, pasEnService),
+		ligneJournal(base, { acteur: 'planning', action: ACTION_DU_MATIN, cibleType: 'garde', cibleId: null }, m)
 	] as unknown as Parameters<Base['batch']>[0]);
 	return non.length;
 }

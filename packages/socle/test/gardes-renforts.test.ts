@@ -13,7 +13,7 @@ const VENDREDI = '2026-11-13T18:00';
 
 async function jeu() {
 	const j = await jeuGardes();
-	await gardesDuMatin(j.base, '2026-11-09T08:00', reglage);
+	await gardesDuMatin(j.base, '2026-11-09T07:50', reglage);
 	await j.base.delete(avisArmement);
 	const etat = async () => (await j.base.select().from(gardeArmement).where(eq(gardeArmement.debut, VENDREDI)))[0]!;
 	const avis = async () => (await j.base.select().from(avisArmement).orderBy(asc(avisArmement.id))).map((a) => ({ personneId: a.personneId, titre: a.titre, texte: a.texte }));
