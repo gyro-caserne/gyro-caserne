@@ -68,8 +68,8 @@
 		{/if}
 	</section>
 
-	<!-- Son ancienneté de service ; rien pour une personne extérieure, ni sans aucune date. -->
-	{#if data.anciennete && !data.exterieur}<BlocAnciennete a={data.anciennete} />{/if}
+	<!-- Son ancienneté de service ; rien pour une personne extérieure. Sans date d'engagement, la carte mène à Mon profil, où il la saisit. -->
+	{#if data.anciennete && !data.exterieur}<BlocAnciennete a={data.anciennete} saisir={data.estPersonne ? '/profil' : undefined} />{/if}
 
 	<ListeRangees>
 		<!-- Le super administrateur n'a pas de fiche : pas de « Mon profil ». -->

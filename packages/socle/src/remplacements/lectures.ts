@@ -286,7 +286,7 @@ export async function pourDemander(base: Base, acteur: Acteur, maintenant: strin
 	const semainesAvec = avec ? leurs.get(avec.id)! : [];
 	const siennes = semainesAvec.flatMap((s) => s.tranches).filter((t) => t.etat === 'libre' && (choix.periodesAvec ?? []).some((p) => p.debut === t.debut && p.fin === t.fin));
 	const manqueMoi = avec && siennes[0] ? manque(ctx, avec.id, moi, siennes[0].debut.slice(0, 10)) : [];
-	return { semaines, choisies, candidats: libresPour, echangeables, avec, semainesAvec, manqueMoi, court: debutsCourts(ctx, moi).length > 0 };
+	return { semaines, choisies, candidats: libresPour, echangeables, avec, semainesAvec, manqueMoi, court: debutsCourts(ctx, moi).length > 0, durees: ctx.durees };
 }
 
 // Le remplacement court : les débuts possibles aujourd'hui, au quart d'heure, avec les durées du centre qui y tiennent.

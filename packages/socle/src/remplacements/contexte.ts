@@ -7,6 +7,7 @@ import { lecturesAgents } from '../murs.ts';
 import { appliquerFetes, reglagesDe, type FeteCentre, type Periode, type Reglage, type SemaineCalculee } from '../planning/calendrier.ts';
 import { equipeLe, semainesCalculees } from '../planning/annee.ts';
 import { validesLe } from '../aptitudes.ts';
+import { aptitudesCouvertes, reglageArmementDe, requeteArmement } from '../armement.ts';
 import { affectationEquipe, anneePlanning, aptitude, aptitudeAgent, attribution, demandeRemplacement, equipe, personne, responsabilite, semaineChangee, vacancesAgent } from '../schema.ts';
 import { enVacances, heuresDe, lirePlage, requeteFetes, requetePlagesPubliees } from '../planning/plages.ts';
 import { chevauche, heure, jourEnLettres, reunir, tranchesDe } from './tranches.ts';
@@ -24,7 +25,7 @@ export const periodesDe = (json: string | null): Periode[] => (json ? (JSON.pars
 // `court` : avec les durées du remplacement court du centre (dans le même batch).
 export async function lireContexte(base: Base, maintenant: string, reglage: Reglage, court = false) {
 	const aujourdhui = maintenant.slice(0, 10);
-	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, lignesCourt = []] = await base.batch([
+	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, armement, lignesCourt = []] = await base.batch([
 		base.select().from(anneePlanning),
 		base.select().from(semaineChangee),
 		base.select({ personneId: affectationEquipe.personneId, equipeId: affectationEquipe.equipeId, debut: affectationEquipe.debut, fin: affectationEquipe.fin }).from(affectationEquipe),
@@ -46,6 +47,8 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		base.select({ personneId: vacancesAgent.personneId, debut: vacancesAgent.debut, fin: vacancesAgent.fin }).from(vacancesAgent).where(gte(vacancesAgent.fin, ajouterJours(aujourdhui, -8))),
 		// Les fêtes du centre de la fenêtre des remplacements (quelques lignes).
 		requeteFetes(base, ajouterJours(aujourdhui, -15), ajouterJours(aujourdhui, SEMAINES_PROPOSEES * 7 + 8)),
+		// Les niveaux d'aptitudes de Réglages, Armement : un niveau couvre ceux en dessous (décision 0051).
+		requeteArmement(base),
 		...(court ? [requeteDureesCourt(base)] : ([] as unknown as [ReturnType<typeof requeteDureesCourt>]))
 	]);
 	// Les semaines publiées utiles, calculées seulement si on s'en sert (l'échange de manœuvre ou la liste des demandes, non) :
@@ -74,6 +77,8 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		engages: engagesDe(demandes),
 		agents,
 		aptitudes,
+		// Sans réglage, les niveaux reliés aux aptitudes du même nom : celles des agents suffisent, les autres ne servent à personne.
+		niveaux: reglageArmementDe(armement, aptitudes.map((a) => ({ id: a.aptitudeId, nom: a.nom }))).niveaux,
 		chefs,
 		equipes,
 		plages: plages.map(lirePlage),
@@ -193,11 +198,12 @@ const controleesValides = (ctx: Contexte, id: number, date: string) => {
 	return siennes.filter((a) => valides.has(a.aptitudeId)).sort((a, b) => a.ordre - b.ordre);
 };
 
-// Les aptitudes contrôlées du titulaire, valables à la date, que le remplaçant n'a pas.
+// Les aptitudes contrôlées du titulaire, valables à la date, que le remplaçant n'a pas et qu'aucune des siennes ne couvre
+// (CA2, CA1, CE puis équipier ; COD2 puis COD1 ; décision 0051). Une aptitude reliée à aucun niveau se compare telle quelle.
 export function manque(ctx: Contexte, titulaireId: number, remplacantId: number, date: string): string[] {
-	const siennes = new Set(controleesValides(ctx, remplacantId, date).map((a) => a.aptitudeId));
+	const couvertes = aptitudesCouvertes(ctx.niveaux, validesLe(ctx.aptitudes.filter((a) => a.personneId === remplacantId), date));
 	return controleesValides(ctx, titulaireId, date)
-		.filter((a) => !siennes.has(a.aptitudeId))
+		.filter((a) => !couvertes.has(a.aptitudeId))
 		.map((a) => a.nom);
 }
 

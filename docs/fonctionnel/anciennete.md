@@ -20,7 +20,7 @@ Une carte, en tête de la fiche de l'agent (chef de centre, adjoint) et dans Moi
 - l'**échelon** écrit (« Échelon bronze ») : la couleur n'est jamais la seule information ;
 - une fine **barre** vers le prochain palier : « Prochain palier, 15 ans le 3 mars 2029 ». Sur le dernier palier réglé, pas de barre.
 
-Sans date d'engagement, la carte dit seulement les années au centre, et « Date d'engagement à compléter » à qui peut modifier la fiche. Rien pour une personne extérieure (retraité, réserve citoyenne).
+Sans date d'engagement, la carte dit seulement les années au centre, et « Date d'engagement à compléter » à qui peut modifier la fiche. Dans Moi, l'agent voit la carte même sans aucune date : elle mène à Mon profil, où il la saisit, avec la ligne « Date d'engagement à renseigner dans Mon profil ». Rien pour une personne extérieure (retraité, réserve citoyenne).
 
 ## Qui renseigne la date d'engagement
 

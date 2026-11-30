@@ -13,7 +13,7 @@
 	const envoyee = $derived(data.envoyee && v.moi === 'demandeur');
 	const groupes = $derived(
 		[
-			{ titre: 'Sans validation', phrase: 'Ont vos aptitudes contrôlées.', agents: data.disponibles.filter((a) => a.aptitudes) },
+			{ titre: 'Sans validation', phrase: 'Rien ne leur manque.', agents: data.disponibles.filter((a) => a.aptitudes) },
 			v.court
 				? { titre: 'Le chef de garde sera prévenu', phrase: 'Il leur manque une de vos aptitudes contrôlées. Il pourra refuser.', agents: data.disponibles.filter((a) => !a.aptitudes) }
 				: { titre: 'À faire valider par le chef', phrase: 'Il leur manque une de vos aptitudes contrôlées.', agents: data.disponibles.filter((a) => !a.aptitudes) }

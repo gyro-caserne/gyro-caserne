@@ -72,7 +72,7 @@
 	<details class="repli">
 		<summary>Correspondance des aptitudes</summary>
 		<form method="POST" action="?/enregistrer" use:enhance={garder}>
-			<p class="doux">Quelle aptitude du centre donne chaque niveau. Un CA tout engins tient aussi les postes CA 1 agrès et CE ; un CA 1 agrès, le poste CE ; un COD2, le poste de conducteur COD1.</p>
+			<p class="doux">Quelle aptitude du centre donne chaque niveau. Un CA tout engins tient aussi les postes CA 1 agrès et CE ; un CA 1 agrès, le poste CE ; un COD2, le poste de conducteur COD1. Dans un remplacement, chaque niveau couvre aussi ceux en dessous, jusqu’à l’équipier. Quand le niveau Équipier est relié à une aptitude, un CE qui remplace un équipier n’attend donc pas la validation du chef.</p>
 			<div class="niveaux">
 				{#each NIVEAUX as n (n)}
 					<Choix id="niveau-{n}" name="niveau-{n}" libelle={LIBELLES_NIVEAU[n]} valeur={r.niveaux[n] === null ? '' : String(r.niveaux[n])} options={[{ valeur: '', libelle: 'Aucune' }, ...data.aptitudes.map((a) => ({ valeur: String(a.id), libelle: a.nom }))]} />

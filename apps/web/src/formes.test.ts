@@ -481,7 +481,9 @@ describe('direction B', () => {
 	});
 
 	it('un rôle figé dit le nom de son niveau, et il reste lu', () => {
-		expect(source('lib/ui/SelecteurNiveaux.svelte')).toMatch(/\{#if desactive\}<strong>\{nomDuNiveau\}<\/strong>\{' : '\}\{\/if\}\{phrase\}/);
+		// Sur sa propre ligne, sans deux-points devant la phrase (« Sur mesure :Des droits » corrigé le 30/11).
+		expect(source('lib/ui/SelecteurNiveaux.svelte')).toMatch(/\{#if desactive\}<strong class="niveau">\{nomDuNiveau\}<\/strong>\{\/if\}\{phrase\}/);
+		expect(style('lib/ui/SelecteurNiveaux.svelte')).toMatch(/\.niveau \{\s*display: block;/);
 	});
 
 	it('un suivi ne ressemble pas à des boutons radio', () => {
