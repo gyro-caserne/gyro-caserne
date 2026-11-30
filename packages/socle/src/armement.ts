@@ -12,14 +12,16 @@ import { aptitude, reglageArmement, typeEngin } from './schema.ts';
 
 export const POSTES = ['ca2', 'ca1', 'cod1', 'ce', 'agent'] as const;
 export type Poste = (typeof POSTES)[number];
-export const NIVEAUX = ['ca2', 'ca1', 'ce', 'cod2', 'cod1'] as const;
+export const NIVEAUX = ['ca2', 'ca1', 'ce', 'equipier', 'cod2', 'cod1'] as const;
 export type Niveau = (typeof NIVEAUX)[number];
 
 export const LIBELLES_POSTE: Record<Poste, string> = { ca2: 'CA tout engins', ca1: 'CA 1 agrès', cod1: 'conducteur', ce: 'CE', agent: 'agent' };
-export const LIBELLES_NIVEAU: Record<Niveau, string> = { ca2: 'Chef d’agrès tout engins', ca1: 'Chef d’agrès 1 agrès', ce: 'Chef d’équipe (CE)', cod2: 'Conducteur COD2', cod1: 'Conducteur COD1' };
+export const LIBELLES_NIVEAU: Record<Niveau, string> = { ca2: 'Chef d’agrès tout engins', ca1: 'Chef d’agrès 1 agrès', ce: 'Chef d’équipe (CE)', equipier: 'Équipier', cod2: 'Conducteur COD2', cod1: 'Conducteur COD1' };
 
-// Ce que couvre chaque niveau. Tout agent tient le poste « agent ».
-const COUVRE: Record<Niveau, Poste[]> = { ca2: ['ca2', 'ca1', 'ce'], ca1: ['ca1', 'ce'], ce: ['ce'], cod2: ['cod1'], cod1: ['cod1'] };
+// Ce que couvre chaque niveau. Tout agent tient le poste « agent » : le niveau équipier ne change rien à l'armement.
+const COUVRE: Record<Niveau, Poste[]> = { ca2: ['ca2', 'ca1', 'ce'], ca1: ['ca1', 'ce'], ce: ['ce'], equipier: ['agent'], cod2: ['cod1'], cod1: ['cod1'] };
+// Pour un remplacement, les niveaux que tient chaque niveau, lui compris (décision 0051).
+const TIENT: Record<Niveau, Niveau[]> = { ca2: ['ca2', 'ca1', 'ce', 'equipier'], ca1: ['ca1', 'ce', 'equipier'], ce: ['ce', 'equipier'], equipier: ['equipier'], cod2: ['cod2', 'cod1'], cod1: ['cod1'] };
 
 export type Postes = Record<Poste, number>;
 export type Engin = { nom: string; postes: Postes };
@@ -45,6 +47,17 @@ export function postesDe(niveaux: ReglageArmement['niveaux'], aptitudes: Set<num
 		if (id !== null && aptitudes.has(id)) for (const p of COUVRE[n]) postes.add(p);
 	}
 	return postes;
+}
+
+// Les aptitudes que couvrent celles d'un agent (identifiants) : les siennes, et celles des niveaux que tiennent les siennes.
+export function aptitudesCouvertes(niveaux: ReglageArmement['niveaux'], aptitudes: Set<number>): Set<number> {
+	const couvertes = new Set(aptitudes);
+	for (const n of NIVEAUX) {
+		const id = niveaux[n];
+		if (id === null || !aptitudes.has(id)) continue;
+		for (const m of TIENT[n]) if (niveaux[m] !== null) couvertes.add(niveaux[m]);
+	}
+	return couvertes;
 }
 
 // Les places de l'engin, des plus exigeantes aux moins exigeantes.
@@ -89,11 +102,23 @@ export function postesTenus(postes: Postes, presents: { id: number; postes: Set<
 	return new Map(tenue.flatMap((i, j) => (i === null ? [] : [[presents[i]!.id, liste[j]!] as const])));
 }
 
-export async function lireArmement(base: Base): Promise<ReglageArmement> {
-	const [[ligne], aptitudes] = await base.batch([base.select().from(reglageArmement), base.select({ id: aptitude.id, nom: aptitude.nom }).from(aptitude).where(isNull(aptitude.retireeLe))]);
-	if (ligne) return JSON.parse(ligne.valeur) as ReglageArmement;
+// La lecture du réglage, à placer dans un batch.
+export const requeteArmement = (base: Base) => base.select({ valeur: reglageArmement.valeur }).from(reglageArmement);
+
+// Le réglage lu ; sans ligne, les règles par défaut, les niveaux reliés aux aptitudes du même nom (`aptitudes` : celles du centre).
+// Un réglage enregistré avant le niveau équipier se lit sans lui.
+export function reglageArmementDe(lignes: { valeur: string }[], aptitudes: { id: number; nom: string }[]): ReglageArmement {
+	if (lignes[0]) {
+		const r = JSON.parse(lignes[0].valeur) as ReglageArmement;
+		return { engins: r.engins, niveaux: Object.fromEntries(NIVEAUX.map((n) => [n, r.niveaux[n] ?? null])) as ReglageArmement['niveaux'] };
+	}
 	const parNom = (nom: string) => aptitudes.find((a) => a.nom.toUpperCase() === nom)?.id ?? null;
-	return { engins: ENGINS_PAR_DEFAUT, niveaux: { ca2: parNom('CA2'), ca1: parNom('CA1'), ce: parNom('CE'), cod2: parNom('COD2'), cod1: parNom('COD1') } };
+	return { engins: ENGINS_PAR_DEFAUT, niveaux: { ca2: parNom('CA2'), ca1: parNom('CA1'), ce: parNom('CE'), equipier: null, cod2: parNom('COD2'), cod1: parNom('COD1') } };
+}
+
+export async function lireArmement(base: Base): Promise<ReglageArmement> {
+	const [lignes, aptitudes] = await base.batch([requeteArmement(base), base.select({ id: aptitude.id, nom: aptitude.nom }).from(aptitude).where(isNull(aptitude.retireeLe))]);
+	return reglageArmementDe(lignes, aptitudes);
 }
 
 // Pour la page d'armement : chaque type du centre, ceux d'origine d'abord. Le planning garde lireArmement, qui suffit au FPT.

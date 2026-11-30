@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
-import { armement, armementDuCentre, enregistrerArmement, postesTenus, lireArmement, postesDe, type Poste } from '../src/armement.ts';
+import { aptitudesCouvertes, armement, armementDuCentre, enregistrerArmement, postesTenus, lireArmement, postesDe, type Poste } from '../src/armement.ts';
 import { creerTypeEngin } from '../src/fiches.ts';
 import { RefusDroit, DonneeInvalide } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { aptitude, attribution, personne, profil, responsabilite } from '../src/schema.ts';
+import { aptitude, attribution, personne, profil, reglageArmement, responsabilite } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const FPT = { ca2: 1, ca1: 0, ce: 2, cod1: 1, agent: 2 };
@@ -45,11 +45,32 @@ describe('FPT armé : six postes distincts, une personne par poste', () => {
 	});
 
 	it('les postes d’un agent selon ses aptitudes : le COD2 tient le poste COD1, le CA1 tient CE', () => {
-		const niveaux = { ca2: 1, ca1: 2, ce: 3, cod1: 4, cod2: 5 };
+		const niveaux = { ca2: 1, ca1: 2, ce: 3, equipier: null, cod1: 4, cod2: 5 };
 		expect([...postesDe(niveaux, new Set([5]))].sort()).toEqual(['agent', 'cod1']);
 		expect([...postesDe(niveaux, new Set([2]))].sort()).toEqual(['agent', 'ca1', 'ce']);
 		expect([...postesDe(niveaux, new Set([1, 4]))].sort()).toEqual(['agent', 'ca1', 'ca2', 'ce', 'cod1']);
 		expect([...postesDe({ ...niveaux, cod2: null }, new Set([5]))]).toEqual(['agent']);
+	});
+
+	it('le niveau équipier ne change rien à l’armement : tout agent tient le poste agent', () => {
+		const niveaux = { ca2: 1, ca1: 2, ce: 3, equipier: 6, cod1: 4, cod2: 5 };
+		expect([...postesDe(niveaux, new Set([6]))]).toEqual(['agent']);
+		expect([...postesDe(niveaux, new Set())]).toEqual(['agent']);
+	});
+
+	it('pour un remplacement, la chaîne des niveaux : CA2, CA1, CE, équipier ; COD2, COD1', () => {
+		const niveaux = { ca2: 1, ca1: 2, ce: 3, equipier: 6, cod1: 4, cod2: 5 };
+		const couvertes = (ids: number[]) => [...aptitudesCouvertes(niveaux, new Set(ids))].sort((a, b) => a - b);
+		expect(couvertes([1])).toEqual([1, 2, 3, 6]);
+		expect(couvertes([2])).toEqual([2, 3, 6]);
+		expect(couvertes([3])).toEqual([3, 6]);
+		expect(couvertes([6])).toEqual([6]);
+		expect(couvertes([5])).toEqual([4, 5]);
+		expect(couvertes([4])).toEqual([4]);
+		// Une aptitude reliée à aucun niveau ne couvre qu'elle-même.
+		expect(couvertes([9])).toEqual([9]);
+		// Le niveau équipier sans aptitude : le CE ne couvre que lui-même.
+		expect([...aptitudesCouvertes({ ...niveaux, equipier: null }, new Set([3]))]).toEqual([3]);
 	});
 });
 
@@ -74,7 +95,7 @@ describe('réglages de l’armement', () => {
 			{ nom: 'VTU', postes: { ca2: 0, ca1: 1, ce: 1, cod1: 0, agent: 1 } },
 			{ nom: 'FPT', postes: FPT }
 		]);
-		expect(r.niveaux).toEqual({ ca2: await id('CA2'), ca1: await id('CA1'), ce: await id('CE'), cod1: await id('COD1'), cod2: await id('COD2') });
+		expect(r.niveaux).toEqual({ ca2: await id('CA2'), ca1: await id('CA1'), ce: await id('CE'), equipier: null, cod1: await id('COD1'), cod2: await id('COD2') });
 	});
 
 	it('enregistrés par qui gère les listes ; refus sinon ; valeurs contrôlées', async () => {
@@ -87,6 +108,17 @@ describe('réglages de l’armement', () => {
 		await expect(enregistrerArmement(base, chef, { ...voulu, niveaux: { ...voulu.niveaux, ce: 9999 } }, '2026-11-01T10:00')).rejects.toThrow(DonneeInvalide);
 		await expect(enregistrerArmement(base, chef, { ...voulu, engins: [{ nom: 'FPT', postes: { ...FPT, agent: 12 } }] }, '2026-11-01T10:00')).rejects.toThrow(DonneeInvalide);
 		expect(await id('CE')).toBeGreaterThan(0);
+	});
+
+	it('le niveau équipier se règle comme les autres ; un réglage enregistré avant lui se lit sans équipier', async () => {
+		const { base, chef, id } = await jeu();
+		const r = await lireArmement(base);
+		const voulu = { ...r, niveaux: { ...r.niveaux, equipier: await id('SAP') } };
+		await enregistrerArmement(base, chef, voulu, '2026-11-01T10:00');
+		expect((await lireArmement(base)).niveaux.equipier).toBe(await id('SAP'));
+		const ancien = { engins: r.engins, niveaux: { ca2: r.niveaux.ca2, ca1: r.niveaux.ca1, ce: r.niveaux.ce, cod2: r.niveaux.cod2, cod1: r.niveaux.cod1 } };
+		await base.update(reglageArmement).set({ valeur: JSON.stringify(ancien) });
+		expect((await lireArmement(base)).niveaux).toEqual({ ...ancien.niveaux, equipier: null });
 	});
 	it('un type ajouté par le centre a son armement : CA 1 agrès, CE et agent tant qu’il n’est pas réglé', async () => {
 		const { base, chef } = await jeu();

@@ -39,9 +39,9 @@ describe('réglages : armement des engins', () => {
 		expect(apres.engins[0]!.postes.cod1).toBe(1);
 		expect(apres.engins.slice(1)).toEqual(avant.engins.slice(1));
 		expect(apres.niveaux).toEqual(avant.niveaux);
-		await envoyer(actions, 'enregistrer', l, [['niveau-ca2', ''], ['niveau-ca1', ''], ['niveau-ce', ''], ['niveau-cod2', ''], ['niveau-cod1', '']]);
+		await envoyer(actions, 'enregistrer', l, [['niveau-ca2', ''], ['niveau-ca1', ''], ['niveau-ce', ''], ['niveau-equipier', ''], ['niveau-cod2', ''], ['niveau-cod1', '']]);
 		const sans = await lireArmement(base);
-		expect(sans.niveaux).toEqual({ ca2: null, ca1: null, ce: null, cod2: null, cod1: null });
+		expect(sans.niveaux).toEqual({ ca2: null, ca1: null, ce: null, equipier: null, cod2: null, cod1: null });
 		expect(sans.engins).toEqual(apres.engins);
 	});
 	it('un type ajouté par le centre a son panneau, et ses postes s’enregistrent', async () => {
