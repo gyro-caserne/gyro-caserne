@@ -52,4 +52,16 @@ describe('réglages : armement des engins', () => {
 		await envoyer(actions, 'enregistrer', l, [['CCF-ca2', '0'], ['CCF-ca1', '1'], ['CCF-ce', '1'], ['CCF-cod1', '1'], ['CCF-agent', '2']]);
 		expect((await armementDuCentre(base)).engins.find((e) => e.nom === 'CCF')!.postes).toEqual({ ca2: 0, ca1: 1, ce: 1, cod1: 1, agent: 2 });
 	});
+	it('l’engin témoin se règle seul : le FPT par défaut, puis celui choisi ; un nom inconnu est refusé', async () => {
+		const { base, referent } = await preparer();
+		const l = locaux(base, referent);
+		expect((await charger(load, l)).temoin).toBe('FPT');
+		expect(await envoyer(actions, 'enregistrer', l, [['temoin', 'VSAV']])).toEqual({ cible: 'armement', succes: 'Engin témoin enregistré.' });
+		expect((await lireArmement(base)).temoin).toBe('VSAV');
+		expect((await charger(load, l)).temoin).toBe('VSAV');
+		// Les postes enregistrés ensuite ne changent pas le témoin.
+		await envoyer(actions, 'enregistrer', l, [['VSAV-agent', '2']]);
+		expect((await lireArmement(base)).temoin).toBe('VSAV');
+		expect(await envoyer(actions, 'enregistrer', l, [['temoin', 'Autre']])).toMatchObject({ status: 400 });
+	});
 });

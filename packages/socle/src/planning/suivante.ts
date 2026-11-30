@@ -1,5 +1,5 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
-import { armement, ENGIN_CALCULE, lireArmement, postesDe, type Poste } from '../armement.ts';
+import { armement, enginTemoin, lireArmement, postesDe, type Poste } from '../armement.ts';
 import { validesLe } from '../aptitudes.ts';
 import type { Base } from '../base.ts';
 import { ajouterJours } from '../dates.ts';
@@ -182,7 +182,7 @@ async function calculer(base: Base, annee: number, maintenant: string, reglage: 
 		: { manoeuvres: [], tourDeRole: false, annulees: 0, passees: 0, deja: 0 };
 
 	// L'état des équipes à la date de début d'année : on signale, on ne déplace personne.
-	const fpt = reglageArmement.engins.find((e) => e.nom === ENGIN_CALCULE)!.postes;
+	const fpt = enginTemoin(reglageArmement).postes;
 	const presents = agents.filter((a) => (STATUTS_AVEC_ACCES as readonly string[]).includes(a.statut));
 	const etat = actives.map((e) => {
 		const membres = presents.filter((a) => equipeLe(affectations.filter((x) => x.personneId === a.id), debutAnnee) === e.id);

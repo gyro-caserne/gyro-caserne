@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
-import { aptitudesCouvertes, armement, armementDuCentre, enregistrerArmement, postesTenus, lireArmement, postesDe, type Poste } from '../src/armement.ts';
+import { aptitudesCouvertes, armement, armementDuCentre, enginTemoin, enregistrerArmement, postesTenus, lireArmement, postesDe, type Poste } from '../src/armement.ts';
 import { creerTypeEngin } from '../src/fiches.ts';
 import { RefusDroit, DonneeInvalide } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
@@ -134,5 +134,26 @@ describe('réglages de l’armement', () => {
 		// Un nom qui n'est pas un type du centre n'est pas gardé.
 		await enregistrerArmement(base, chef, { ...voulu, engins: [...voulu.engins, { nom: 'INCONNU', postes: FPT }] }, '2026-11-01T10:00');
 		expect((await armementDuCentre(base)).engins.map((e) => e.nom)).toEqual(['VSAV', 'VTU', 'FPT', 'CCF']);
+	});
+
+	it('l’engin témoin : le FPT par défaut, sinon le premier engin ; réglable parmi les engins du réglage', async () => {
+		const { base, chef } = await jeu();
+		const r = await lireArmement(base);
+		expect(enginTemoin(r).nom).toBe('FPT');
+		expect(enginTemoin({ ...r, engins: r.engins.filter((e) => e.nom !== 'FPT') }).nom).toBe('VSAV');
+		// Un témoin qui n'est plus un engin du réglage : le défaut.
+		expect(enginTemoin({ ...r, temoin: 'CCRM' }).nom).toBe('FPT');
+		await enregistrerArmement(base, chef, { ...r, temoin: 'VSAV' }, '2026-11-01T10:00');
+		const lu = await lireArmement(base);
+		expect(lu.temoin).toBe('VSAV');
+		expect(enginTemoin(lu)).toEqual({ nom: 'VSAV', postes: { ca2: 0, ca1: 1, ce: 1, cod1: 0, agent: 1 } });
+		await expect(enregistrerArmement(base, chef, { ...r, temoin: 'INCONNU' }, '2026-11-01T10:00')).rejects.toThrow(new DonneeInvalide('Engin témoin inconnu'));
+		// Un type ajouté par le centre peut être le témoin (le CCRM à Laillé).
+		await creerTypeEngin(base, chef, 'CCRM', '2026-11-01T10:00');
+		await enregistrerArmement(base, chef, { ...(await armementDuCentre(base)), temoin: 'CCRM' }, '2026-11-01T10:00');
+		expect(enginTemoin(await lireArmement(base)).nom).toBe('CCRM');
+		// Enregistrer sans dire le témoin le garde.
+		await enregistrerArmement(base, chef, await armementDuCentre(base), '2026-11-01T10:00');
+		expect((await lireArmement(base)).temoin).toBe('CCRM');
 	});
 });

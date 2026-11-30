@@ -3,7 +3,7 @@ import type { Base } from '../base.ts';
 import { exigerDateHeure } from '../dates.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
-import { armement, ENGIN_CALCULE, LIBELLES_POSTE, lireArmement, postesDe, postesTenus, type Poste, type Postes, type ReglageArmement } from '../armement.ts';
+import { armement, enginTemoin, LIBELLES_POSTE, lireArmement, postesDe, postesTenus, type Poste, type Postes, type ReglageArmement } from '../armement.ts';
 import { validesLe } from '../aptitudes.ts';
 import { ligneJournal } from '../journal.ts';
 import { nomActeur } from '../actions/personnes.ts';
@@ -168,7 +168,7 @@ const duGroupe = (lu: Lu, equipeId: number) => {
 	const nom = nomsDeGroupes(lu.equipes).get(equipeId);
 	return nom ? `du ${nom}` : 'de l’équipe';
 };
-const enginFpt = (r: ReglageArmement) => r.engins.find((x) => x.nom === ENGIN_CALCULE)!.postes;
+const enginFpt = (r: ReglageArmement) => enginTemoin(r).postes;
 
 // Les présents d'une plage, d'après les écarts enregistrés.
 const presentsDe = (lu: Lu, p: PlageEte, ecart: PlageLue | undefined) => {

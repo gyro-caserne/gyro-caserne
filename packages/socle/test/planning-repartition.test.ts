@@ -11,7 +11,7 @@ import { bandesDe, disponible, lireContexte, valideurs } from '../src/remplaceme
 import { demanderRemplacement } from '../src/remplacements/demandes.ts';
 import { attribution, responsabilite } from '../src/schema.ts';
 import { avisEte, demandeRemplacement, plageEte } from '../src/schema.ts';
-import type { Poste } from '../src/armement.ts';
+import { enregistrerArmement, lireArmement, type Poste } from '../src/armement.ts';
 import { jeuEte } from './jeu-ete.ts';
 import { apercuPlanning, appliquerPlanning, donneesFichierPlanning } from '../src/planning/fichier.ts';
 
@@ -141,6 +141,13 @@ describe('été : proposer, ajuster, publier', () => {
 		await ajouterMesVacances(base, a(p.alice), 2027, { debut: '2027-06-28', fin: '2027-06-28' }, maintenant);
 		expect(await proposerEte(base, chef, 2027, maintenant, reglage)).toEqual({ impossibles: ['Nuit du lundi 28 juin, pas de CA tout engins disponible'] });
 		expect((await eteAPreparer(base, chef, 2027, maintenant, reglage)).impossibles).toEqual(['Nuit du lundi 28 juin, pas de CA tout engins disponible']);
+	});
+
+	it('le témoin réglé est l’engin visé : avec le VSAV, il manque un CA 1 agrès', async () => {
+		const { base, chef, p, a } = await jeu();
+		await ajouterMesVacances(base, a(p.alice), 2027, { debut: '2027-06-28', fin: '2027-06-28' }, maintenant);
+		await enregistrerArmement(base, chef, { ...(await lireArmement(base)), temoin: 'VSAV' }, maintenant);
+		expect(await proposerEte(base, chef, 2027, maintenant, reglage)).toEqual({ impossibles: ['Nuit du lundi 28 juin, pas de CA 1 agrès disponible'] });
 	});
 
 	it('publier : les renforts sont prévenus ; le planning, l’Accueil, l’agenda et les remplacements suivent', async () => {
