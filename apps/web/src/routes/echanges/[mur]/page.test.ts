@@ -302,7 +302,8 @@ describe('gestes sur une publication', () => {
 		// L’auteur n’a pas à prendre connaissance de son annonce ; il en voit le suivi.
 		const auteur = agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 0, attendues: 3 }, droits: { modifier: true, supprimer: true, epingler: false, fermer: true } }));
 		expect(auteur).not.toContain('?/prendreConnaissance');
-		expect(auteur).toMatch(/href="\/echanges\/vie\/1#suivi"[^>]*>Voir le suivi/);
+		expect(auteur).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="lecture[^"]*vers-suivi">[\s\S]*?0 sur 3 ont confirmé[\s\S]*?, voir le suivi[\s\S]*?class="chevron[\s\S]*?<\/a>/);
+		expect(auteur).not.toContain('Voir le suivi');
 	});
 
 	it('fermer ou rouvrir les commentaires selon le droit', () => {
@@ -343,6 +344,18 @@ describe('cartes par type', () => {
 		expect(page).toContain('14 présents, 3 absents, 2 incertains');
 		expect(page).toContain('>TA<');
 		for (const mot of ['Présent', 'Absent', 'Incertain']) expect(page).toMatch(new RegExp(`aria-pressed="false"[^>]*>${mot}</button>`));
+	});
+
+	it('qui voit le suivi (auteur, modérateurs) l’ouvre d’un geste par la ligne de présence ou de confirmation ; les autres lisent la ligne', () => {
+		const evenement = { debut: '2026-11-05T19:00', fin: null, lieu: 'Caserne', convoques: 'tous' as const, convoque: true, moment: 'avenir' as const, reponse: null, compte: { present: 4, absent: 1, incertain: 0 }, presents: [] };
+		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true };
+		const moderateur = agir(pub({ type: 'evenement', evenement, droits }));
+		expect(moderateur).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="presents[^"]*vers-suivi">[\s\S]*?4 présents, 1 absent, 0 incertain[\s\S]*?class="chevron[\s\S]*?<\/a>/);
+		expect(moderateur).not.toContain('Voir le suivi');
+		const agent = agir(pub({ type: 'evenement', evenement }));
+		expect(agent).toMatch(/<p class="presents[^"]*">[\s\S]*?4 présents, 1 absent, 0 incertain/);
+		expect(agent).not.toContain('#suivi');
+		expect(agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 12, attendues: 38 } }))).not.toContain('#suivi');
 	});
 
 	it('bravo : « Applaudir » à la place de « J’aime » ; Gyro en victoire et confettis selon le niveau', () => {

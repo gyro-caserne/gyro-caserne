@@ -362,7 +362,7 @@ describe('direction B', () => {
 		const p = source('lib/ui/Publication.svelte');
 		expect(p).toMatch(/<details class="plus[^"]*">\s*<summary>Plus<span class="masque">/);
 		const plus = p.slice(p.indexOf('<details class="plus'));
-		for (const geste of ['Voir le suivi', 'Répondre en privé', 'fermerCommentaires', 'epingler', 'Modifier', 'Supprimer']) expect(plus, geste).toContain(geste);
+		for (const geste of ['Répondre en privé', 'fermerCommentaires', 'epingler', 'Modifier', 'Supprimer']) expect(plus, geste).toContain(geste);
 		expect(source('routes/engins/fiches/[id]/+page.svelte')).toMatch(/<details class="plus"[^>]*>\s*<summary>Gérer la zone/);
 		expect(source('routes/engins/[id]/+page.svelte')).toMatch(/<details class="plus">\s*<summary>Gérer l’engin/);
 	});
