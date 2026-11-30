@@ -76,12 +76,15 @@ describe('/demandes/[id]', () => {
 		expect((await ouvrir(chef, id)).demande).toMatchObject({ gestes: ['prendre', 'question', 'avancer', 'refuser'], icone: 'croix' });
 	});
 
-	it('les gestes par le formulaire : prendre, question, réponse, avancer, finir ; refus lisibles', async () => {
+	it('les gestes par le formulaire : prendre, question, précision du référent, réponse, avancer, finir ; refus lisibles', async () => {
 		const { alice, referent, demander, geste, ouvrir, commandee } = await jeu();
 		const id = await idDe(demander(alice, 'Compresses'));
 		expect(await geste(referent, id, [['quoi', 'prendre']])).toEqual({ quoi: 'prendre', succes: 'Vous l’avez prise en compte.' });
 		expect(await geste(referent, id, [['quoi', 'question'], ['texte', '']])).toMatchObject({ status: 400, data: { quoi: 'question', message: 'Écrivez votre message.' } });
 		await geste(referent, id, [['quoi', 'question'], ['texte', 'Quelle taille ?']]);
+		// Question posée : le référent précise quand même.
+		expect(await geste(referent, id, [['quoi', 'preciser'], ['texte', 'Il en reste au centre.']])).toEqual({ quoi: 'preciser', succes: 'Précision envoyée.' });
+		expect(await geste(referent, id, [['quoi', 'preciser'], ['texte', 'x'.repeat(1001)]])).toMatchObject({ status: 400, data: { quoi: 'preciser', message: 'Le message est trop long (1 000 caractères au plus).' } });
 		await geste(alice, id, [['quoi', 'repondre'], ['texte', '10 x 10']]);
 		expect(await geste(referent, id, [['quoi', 'avancer'], ['vers', 'prise'], ['texte', '']])).toMatchObject({ status: 400, data: { message: 'Choisissez une étape placée après l’étape actuelle.' } });
 		await geste(referent, id, [['quoi', 'avancer'], ['vers', commandee], ['texte', '']]);

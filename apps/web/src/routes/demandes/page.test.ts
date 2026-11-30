@@ -68,6 +68,14 @@ describe('/demandes/[id]', () => {
 		expect(page).toContain('Votre réponse');
 	});
 
+	it('qui la suit ajoute une précision, même quand sa question attend la réponse', () => {
+		const page = demande('', vue({ sienne: false, question: 'posee', gestes: ['preciser', 'avancer', 'refuser'] }));
+		expect(page).toMatch(/name="quoi" value="preciser"[\s\S]*?<label for="texte-preciser">Ajouter une précision<\/label>/);
+		expect(page).toContain('maxlength="1000"');
+		expect(page).not.toContain('Votre réponse');
+		expect(page).not.toContain('Le référent vous répondra ici.');
+	});
+
 	it('qui la suit : « Faire avancer » ouvre les étapes possibles, la dernière dit qu’elle finit la demande', () => {
 		const page = demande('?panneau=avancer', vue({ sienne: false, gestes: ['question', 'avancer', 'refuser'], vers: [{ id: 'faite', nom: 'Livrée' }] }));
 		expect(page).toContain('Demandée par Alice Martin (Référent pharmacie)');

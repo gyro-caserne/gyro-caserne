@@ -105,7 +105,7 @@ describe('faire une demande', () => {
 	it('refusée : vide, trop longue, pour un extérieur ou le super administrateur, ou à un rôle qui n’en reçoit pas', async () => {
 		const j = await jeu();
 		await expect(j.demander(j.ids.alice, '   ')).rejects.toThrow('Demande vide');
-		await expect(j.demander(j.ids.alice, 'x'.repeat(501))).rejects.toThrow('Demande trop longue');
+		await expect(j.demander(j.ids.alice, 'x'.repeat(1001))).rejects.toThrow('Demande trop longue');
 		await expect(j.demander(j.ids.exterieur)).rejects.toThrow('Réservé aux agents du centre');
 		await expect(demanderAuReferent(j.base, j.superAdmin, j.pharmacie, 'Compresses', QUAND)).rejects.toThrow('Réservé aux agents du centre');
 		await expect(j.demander(j.ids.alice, 'Veste', 999)).rejects.toThrow('Ce rôle ne reçoit pas de demandes');
@@ -150,14 +150,15 @@ describe('gestes permis (sans base)', () => {
 	});
 
 	it('prise : celui qui la suit questionne, avance ou refuse ; un collègue la reprend ; une question posée attend sa réponse', () => {
-		expect(gestesDemande(d('prise', 2), ordre, referent).gestes).toEqual(['question', 'avancer', 'refuser']);
+		expect(gestesDemande(d('prise', 2), ordre, referent).gestes).toEqual(['question', 'preciser', 'avancer', 'refuser']);
 		expect(gestesDemande(d('prise', 2), ordre, collegue).gestes).toEqual(['reprendre']);
-		expect(gestesDemande(d('prise', 2, 'posee'), ordre, referent).gestes).toEqual(['avancer', 'refuser']);
+		// Une question en attente : il ne pose pas la suivante, mais précise toujours.
+		expect(gestesDemande(d('prise', 2, 'posee'), ordre, referent).gestes).toEqual(['preciser', 'avancer', 'refuser']);
 		expect(gestesDemande(d('prise', 2, 'posee'), ordre, agent).gestes).toEqual(['repondre', 'annuler']);
 	});
 
 	it('à une étape intermédiaire : seulement vers une étape placée après, selon l’ordre du moment ; plus d’annulation', () => {
-		expect(gestesDemande(d('ea', 2), ordre, referent)).toEqual({ gestes: ['question', 'avancer', 'refuser'], vers: ['eb', 'faite'] });
+		expect(gestesDemande(d('ea', 2), ordre, referent)).toEqual({ gestes: ['question', 'preciser', 'avancer', 'refuser'], vers: ['eb', 'faite'] });
 		expect(gestesDemande(d('eb', 2), ordre, referent).vers).toEqual(['faite']);
 		// Déplacée depuis : l'ordre du moment compte.
 		expect(gestesDemande(d('ea', 2), ['eb', 'ea'], referent).vers).toEqual(['faite']);
@@ -325,6 +326,47 @@ describe('le suivi d’une demande', () => {
 			['refuser_demande', 'demande_referent', b],
 			['annuler_demande', 'demande_referent', c]
 		]);
+	});
+
+	it('qui la suit ajoute une précision à tout moment, question posée ou non : l’agent est prévenu, l’étape et la question ne bougent pas', async () => {
+		const j = await jeu();
+		const id = await j.demander(j.ids.alice);
+		// Pas encore prise : il la prend d'abord ; un collègue qui ne la suit pas la reprend d'abord.
+		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'Je regarde' })).rejects.toThrow('Geste impossible');
+		await j.geste(j.ids.paul, id, { quoi: 'question', texte: 'Quelle taille ?' });
+		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'Il reste du 10 x 10 au centre.' });
+		expect(await j.demande(id)).toMatchObject({ etape: 'prise', question: 'posee', prisePar: j.ids.paul });
+		await expect(j.geste(j.ids.pia, id, { quoi: 'preciser', texte: 'Moi aussi' })).rejects.toThrow('Déjà traité par Paul Fictif');
+		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: ' ' })).rejects.toThrow('Message vide');
+		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'x'.repeat(1001) })).rejects.toThrow('Texte trop long');
+		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'x'.repeat(1000) });
+		await j.geste(j.ids.alice, id, { quoi: 'repondre', texte: '10 x 10' });
+		expect((await j.demande(id)).question).toBe('repondue');
+		await j.geste(j.ids.paul, id, { quoi: 'avancer', vers: j.commandee, texte: '' });
+		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'Livraison jeudi.' });
+		expect((await j.demande(id)).etape).toBe(j.commandee);
+
+		expect((await j.avis(j.ids.alice)).map((a) => [a.titre, a.texte])).toEqual([
+			['Question de Paul Fictif', 'Quelle taille ?'],
+			['Précision de Paul Fictif', 'Il reste du 10 x 10 au centre.'],
+			['Précision de Paul Fictif', 'x'.repeat(1000)],
+			['Demande passée à l’étape Commandée', 'Compresses stériles'],
+			['Précision de Paul Fictif', 'Livraison jeudi.']
+		]);
+		// Les précisions du référent ne reviennent ni à lui ni aux autres titulaires.
+		expect((await j.avis(j.ids.paul)).map((a) => a.titre)).toEqual(['Nouvelle demande d’Alice Fictif', 'Réponse d’Alice Fictif']);
+		expect((await j.avis(j.ids.pia)).map((a) => a.titre)).toEqual(['Nouvelle demande d’Alice Fictif']);
+		const vue = await lireDemandeReferent(j.base, j.qui(j.ids.alice), id, PLUS_TARD);
+		expect(vue.fil.filter((f) => f.quoi === 'precision').map((f) => [f.texte?.slice(0, 20), f.deLAgent])).toEqual([
+			['Il reste du 10 x 10 ', false],
+			['xxxxxxxxxxxxxxxxxxxx', false],
+			['Livraison jeudi.', false]
+		]);
+		// Pas au journal, comme les précisions de l'agent.
+		expect((await j.base.select().from(journal)).filter((l) => l.cibleType === 'demande_referent').map((l) => l.action)).toEqual(['questionner_demande', 'avancer_demande']);
+		// Finie : plus de précision.
+		await j.geste(j.ids.paul, id, { quoi: 'avancer', vers: 'faite', texte: '' });
+		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'Encore' })).rejects.toThrow('Geste impossible');
 	});
 });
 

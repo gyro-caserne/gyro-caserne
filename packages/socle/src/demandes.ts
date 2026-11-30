@@ -135,7 +135,7 @@ export async function aDesDemandesEnCours(base: Base, roleId: number): Promise<b
 
 // Le cycle d'une demande ---------------------------------------------------------------------------------------------------------
 
-export const LIMITE_DEMANDE = 500;
+export const LIMITE_DEMANDE = 1000;
 export const FINIES_DEMANDE = ['faite', 'refusee', 'annulee'];
 const TERMINEES_MAX = 50;
 const CHEFS = ['chef_centre', 'chef_centre_adjoint'] as const;
@@ -264,6 +264,7 @@ export type GesteDemande =
 	| { quoi: 'reprendre' }
 	| { quoi: 'question'; texte: string }
 	| { quoi: 'repondre'; texte: string }
+	| { quoi: 'preciser'; texte: string }
 	| { quoi: 'avancer'; vers: string; texte: string }
 	| { quoi: 'refuser'; texte: string }
 	| { quoi: 'annuler' };
@@ -281,7 +282,7 @@ function rang(etape: string, ordre: string[]): number {
 // Les gestes permis, et les étapes où la demande peut aller (jamais en arrière, selon l'ordre du moment ; sauter est permis).
 // L'agent : répondre ou préciser tant qu'elle n'est pas finie, l'annuler tant qu'elle n'a pas dépassé « Prise en compte ».
 // Qui gère : la prendre en compte (ou, d'emblée, questionner, avancer, refuser), la reprendre à un collègue ; celui qui la suit :
-// poser une question (une à la fois), l'avancer, la refuser.
+// poser une question (une à la fois), ajouter une précision (à tout moment), l'avancer, la refuser.
 export function gestesDemande(d: EtatDemandeReferent, ordre: string[], qui: { moi: number | null; gere: boolean }): { gestes: QuoiGesteDemande[]; vers: string[] } {
 	if (qui.moi === null || FINIES_DEMANDE.includes(d.etape)) return { gestes: [], vers: [] };
 	const gestes: QuoiGesteDemande[] = [];
@@ -289,7 +290,7 @@ export function gestesDemande(d: EtatDemandeReferent, ordre: string[], qui: { mo
 	if (qui.gere) {
 		if (d.etape === 'demandee') gestes.push('prendre', 'question', 'avancer', 'refuser');
 		else if (d.prisePar !== qui.moi) gestes.push('reprendre');
-		else gestes.push(...(d.question === 'posee' ? [] : (['question'] as const)), 'avancer', 'refuser');
+		else gestes.push(...(d.question === 'posee' ? [] : (['question'] as const)), 'preciser', 'avancer', 'refuser');
 		avance = gestes.includes('avancer');
 	}
 	if (d.demandeur === qui.moi) {
@@ -341,7 +342,7 @@ export async function gesteDemande(base: Base, acteur: Acteur, id: number, geste
 	if (geste.quoi === 'avancer' && !permis.vers.includes(geste.vers)) throw new DonneeInvalide('Étape impossible');
 	const texte = 'texte' in geste ? propre(geste.texte) : '';
 	if (texte.length > LIMITE_DEMANDE) throw new DonneeInvalide('Texte trop long');
-	if ((geste.quoi === 'question' || geste.quoi === 'repondre') && !texte) throw new DonneeInvalide('Message vide');
+	if ((geste.quoi === 'question' || geste.quoi === 'repondre' || geste.quoi === 'preciser') && !texte) throw new DonneeInvalide('Message vide');
 	if (geste.quoi === 'refuser' && !texte) throw new DonneeInvalide('Refus sans explication');
 
 	const preneur = a.prisePar ?? moi;
@@ -352,6 +353,7 @@ export async function gesteDemande(base: Base, acteur: Acteur, id: number, geste
 		: geste.quoi === 'reprendre' ? ['reprise', { prisePar: moi }]
 		: geste.quoi === 'question' ? ['question', { etape: a.etape === 'demandee' ? 'prise' : a.etape, question: 'posee', prisePar: preneur }]
 		: geste.quoi === 'repondre' ? (a.question === 'posee' ? ['reponse', { question: 'repondue' }] : ['precision', {}])
+		: geste.quoi === 'preciser' ? ['precision', {}]
 		: geste.quoi === 'avancer' ? (vers === 'faite' ? ['fin', { etape: 'faite', mot: texte || null, prisePar: preneur, ...fin }] : ['etape', { etape: vers!, prisePar: preneur, question: a.question === 'posee' ? 'posee' : null }])
 		: geste.quoi === 'refuser' ? ['refus', { etape: 'refusee', mot: texte, prisePar: preneur, ...fin }]
 		: ['annulation', { etape: 'annulee', ...fin }];
@@ -379,9 +381,10 @@ export async function gesteDemande(base: Base, acteur: Acteur, id: number, geste
 	};
 	// Les décisions de qui gère vont au journal, donc au suivi du centre.
 	const JOURNAL: Record<FilDemande, string | null> = { prise: 'prendre_demande', reprise: 'reprendre_demande', question: 'questionner_demande', reponse: null, precision: null, etape: 'avancer_demande', fin: 'finir_demande', refus: 'refuser_demande', annulation: 'annuler_demande' };
-	// L'agent apprend chaque étape et chaque question ; l'ancien suiveur, la reprise. Les réponses, précisions et annulations de l'agent
-	// vont à qui la suit ; tant que personne ne la suit, ses précisions vont aux titulaires (jamais au chef).
-	const deLAgent = quoi === 'reponse' || quoi === 'precision' || quoi === 'annulation';
+	// L'agent apprend chaque étape, chaque question et chaque précision du référent ; l'ancien suiveur, la reprise. Les réponses,
+	// précisions et annulations de l'agent vont à qui la suit ; tant que personne ne la suit, ses précisions vont aux titulaires
+	// (jamais au chef).
+	const deLAgent = geste.quoi === 'repondre' || geste.quoi === 'annuler';
 	const pourQui = quoi === 'reprise' ? (a.prisePar !== null ? [a.prisePar] : []) : !deLAgent ? [a.demandeurId] : a.prisePar !== null ? [a.prisePar] : quoi === 'annulation' ? [] : destinataires(g, a.demandeurId);
 	// Un agent parti (ou effacé) n'est plus prévenu.
 	const prevenus = [...new Set(pourQui)].filter((x) => x !== moi && !(x === a.demandeurId && d.statut === 'parti'));
