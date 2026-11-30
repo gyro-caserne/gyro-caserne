@@ -1193,7 +1193,8 @@ export const renfortGarde = sqliteTable(
 		trancheePar: text('tranchee_par'),
 		trancheeLe: text('tranchee_le')
 	},
-	(t) => [check('renfort_garde_etat', checkDans('etat', ETATS_RENFORT)), index('renfort_garde_debut').on(t.debut), index('renfort_garde_personne').on(t.personneId)]
+	// Un seul renfort en cours par agent et par morceau : deux « Je peux venir » à la même seconde n'en font pas deux.
+	(t) => [check('renfort_garde_etat', checkDans('etat', ETATS_RENFORT)), index('renfort_garde_debut').on(t.debut), index('renfort_garde_personne').on(t.personneId), uniqueIndex('renfort_garde_en_cours').on(t.personneId, t.debut).where(sql`etat in ('propose', 'confirme')`)]
 );
 
 // La ligne de la cloche des avis d'armement (gardes non armées, renforts).

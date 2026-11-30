@@ -41,7 +41,8 @@ export function requeteBesoins(base: Base, moi: number, maintenant: string) {
 		})
 		.from(gardeArmement)
 		// Armé, le morceau reste en vue de qui y vient en renfort : il peut encore se retirer.
-		.where(and(or(eq(gardeArmement.arme, 0), sql`exists (select 1 from renfort_garde r where r.debut < ${g('fin')} and r.fin > ${g('debut')} and r.personne_id = ${moi} and r.etat in ('propose', 'confirme'))`), gt(gardeArmement.fin, m)))
+		// Rien avant la mise en service (le premier réveil, marqué au journal).
+		.where(and(sql`exists (select 1 from journal j where j.action = 'armement_en_service')`, or(eq(gardeArmement.arme, 0), sql`exists (select 1 from renfort_garde r where r.debut < ${g('fin')} and r.fin > ${g('debut')} and r.personne_id = ${moi} and r.etat in ('propose', 'confirme'))`), gt(gardeArmement.fin, m)))
 		.orderBy(gardeArmement.debut);
 }
 

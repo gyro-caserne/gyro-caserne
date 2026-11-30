@@ -34,7 +34,8 @@ const NOMBRES = ['un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit']
 export function texteDesPlaces(manque: Poste[]): string {
 	const parties = [...new Set(manque)].map((x) => {
 		const n = manque.filter((y) => y === x).length;
-		return `${NOMBRES[n - 1] ?? n} ${LIBELLES_POSTE[x]}${n > 1 && x !== 'ce' ? 's' : ''}`;
+		// Seuls « conducteur » et « agent » prennent un s : « deux CA 1 agrès », « deux CE ».
+		return `${NOMBRES[n - 1] ?? n} ${LIBELLES_POSTE[x]}${n > 1 && (x === 'cod1' || x === 'agent') ? 's' : ''}`;
 	});
 	return parties.length <= 1 ? (parties[0] ?? '') : `${parties.slice(0, -1).join(', ')} et ${parties.at(-1)}`;
 }

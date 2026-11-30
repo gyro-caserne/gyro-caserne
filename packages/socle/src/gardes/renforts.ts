@@ -6,8 +6,8 @@ import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
 import { ligneJournalSi } from '../journal.ts';
 import { mettreEnFile } from '../notifications.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
-import { lireContexte, valideurs, type Contexte } from '../remplacements/contexte.ts';
-import { dePlage, texteTranche } from '../remplacements/tranches.ts';
+import { disponible, lireContexte, valideurs, type Contexte } from '../remplacements/contexte.ts';
+import { chevauche, dePlage, texteTranche } from '../remplacements/tranches.ts';
 import { renfortGarde } from '../schema.ts';
 import { gardesDe } from './calcul.ts';
 import { avisArmementPour, chefsDeLaGarde, ecrituresGardes, urlGarde } from './ecritures.ts';
@@ -47,12 +47,15 @@ export async function proposerRenfort(base: Base, acteur: Acteur, debut: string,
 	const morceau = tranche?.morceaux.find((x) => x.debut === debut);
 	if (!tranche || !morceau || morceau.fin <= m) throw new DonneeInvalide('Garde introuvable ou passée');
 	if (morceau.arme) throw new DonneeInvalide('Cette garde est déjà armée');
+	// Décliné sur cette garde : pas de nouvelle proposition.
+	if (ctx.renforts.some((r) => r.personneId === moi && r.tranche === tranche.debut && r.etat === 'decline')) throw new DonneeInvalide('Votre renfort n’a pas été retenu sur cette garde');
 	if (ctx.renforts.some((r) => r.personneId === moi && r.debut === debut)) throw new DonneeInvalide('Vous avez déjà proposé de venir');
 	if (!morceau.candidats.includes(moi)) throw new DonneeInvalide('Vous ne pouvez pas venir sur cette garde');
 	const ajoute = sql`exists (select 1 from ${renfortGarde} where ${renfortGarde.personneId} = ${moi} and ${renfortGarde.debut} = ${debut} and ${renfortGarde.creeLe} = ${m} and ${renfortGarde.etat} = 'propose')`;
 	const donnees = { titre: 'Renfort proposé', texte: `${nomDe(ctx, moi)} peut venir, ${quand(tranche, morceau)}.`, url: urlGarde(tranche.debut) };
 	const chefs = chefsDeLaGarde(ctx.chefs, tranche.equipeId).filter((x) => x !== moi);
 	const propose = { id: 0, personneId: moi, debut, fin: morceau.fin, tranche: tranche.debut, trancheFin: tranche.fin, equipeId: tranche.equipeId, etat: 'propose' as const, trancheePar: null };
+	// Deux propositions à la même seconde : l'index unique refuse la seconde, et tout son batch (pas d'avis en double).
 	await base.batch([
 		base.insert(renfortGarde).values({ personneId: moi, debut, fin: morceau.fin, tranche: tranche.debut, trancheFin: tranche.fin, equipeId: tranche.equipeId, etat: 'propose', creeLe: m }),
 		ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'proposer_renfort', cibleType: 'garde', cibleId: null, details: { debut } }, m, ajoute),
@@ -60,7 +63,10 @@ export async function proposerRenfort(base: Base, acteur: Acteur, debut: string,
 		mettreEnFile(base, chefs, 'remplacements', { ...donnees, tag: `renfort:${debut}:${moi}` }, m, ajoute, 'armement'),
 		// Il n'est plus de ceux qui peuvent venir.
 		...gardesAvec(base, ctx, [...ctx.renforts, propose], morceau, m, ajoute)
-	] as unknown as Parameters<Base['batch']>[0]);
+	] as unknown as Parameters<Base['batch']>[0]).catch((erreur: unknown) => {
+		if (/UNIQUE/i.test(String(erreur instanceof Error ? `${erreur.message} ${String(erreur.cause ?? '')}` : erreur))) throw new DonneeInvalide('Vous avez déjà proposé de venir');
+		throw erreur;
+	});
 }
 
 // Lu avec le contexte ; un renfort d'un autre état que `etats` a déjà été traité.
@@ -88,6 +94,8 @@ export async function deciderRenfort(base: Base, acteur: Acteur, id: number, oui
 	if (r.personneId === moi) throw new RefusDroit('VALIDER_REMPLACEMENT', { type: 'centre' }, 'Un autre chef confirme votre renfort');
 	if (r.etat !== 'propose') throw dejaTraite(ctx, r);
 	if (r.debut <= m) throw new DonneeInvalide('Garde déjà commencée');
+	// Confirmé, l'agent doit être encore libre : ni d'astreinte, ni en vacances, ni engagé (demande, autre renfort) sur ces heures.
+	if (oui && (!disponible(ctx, r.personneId, [r]) || ctx.renforts.some((x) => x.id !== id && x.personneId === r.personneId && x.etat === 'confirme' && chevauche(x, r)))) throw new DonneeInvalide('L’agent n’est plus libre sur cette garde');
 	const etat: 'confirme' | 'decline' = oui ? 'confirme' : 'decline';
 	const si = geste(id, etat, moi, m);
 	const texte = oui ? `Vous venez en renfort, ${quand(tranche(r), r)}. Merci.` : `Votre renfort n’est pas retenu, ${quand(tranche(r), r)}.`;
@@ -96,7 +104,7 @@ export async function deciderRenfort(base: Base, acteur: Acteur, id: number, oui
 		ligneJournalSi(base, { acteur: `personne:${moi}`, action: oui ? 'confirmer_renfort' : 'decliner_renfort', cibleType: 'garde', cibleId: id }, m, si),
 		...avisArmementPour(base, [r.personneId], { titre: oui ? 'Renfort confirmé' : 'Renfort non retenu', texte, url: '/' }, m, si),
 		mettreEnFile(base, [r.personneId], 'remplacements', { titre: oui ? 'Renfort confirmé' : 'Renfort non retenu', texte, url: '/', tag: `renfort:${id}` }, m, si, 'armement'),
-		...gardesAvec(base, ctx, ctx.renforts.map((x) => (x.id === id ? { ...x, etat } : x)).filter((x) => x.etat === 'propose' || x.etat === 'confirme'), r, m, si)
+		...gardesAvec(base, ctx, ctx.renforts.map((x) => (x.id === id ? { ...x, etat } : x)), r, m, si)
 	] as unknown as Parameters<Base['batch']>[0]);
 	const [apres] = await base.select({ trancheePar: renfortGarde.trancheePar, trancheeLe: renfortGarde.trancheeLe }).from(renfortGarde).where(eq(renfortGarde.id, id));
 	if (apres?.trancheePar !== `personne:${moi}` || apres.trancheeLe !== m) throw dejaTraite(ctx, apres ?? { trancheePar: null });

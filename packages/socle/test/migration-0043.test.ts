@@ -13,7 +13,7 @@ describe('migration 0043 : armement des gardes', () => {
 		for (const f of migrations.filter((f) => f < '0043_')) for (const i of instructions(f)) sqlite.exec(i);
 		sqlite.exec(`INSERT INTO reglage_armement (id, valeur) VALUES (1, '{"engins":[],"niveaux":{}}')`);
 		const migration = migrations.find((f) => f.startsWith('0043_'))!;
-		for (const i of instructions(migration)) expect(i.trim()).toMatch(/^CREATE (TABLE|INDEX) /);
+		for (const i of instructions(migration)) expect(i.trim()).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) /);
 		for (const i of instructions(migration)) sqlite.exec(i);
 		expect(sqlite.prepare('SELECT valeur FROM reglage_armement').all()).toEqual([{ valeur: '{"engins":[],"niveaux":{}}' }]);
 		for (const t of ['garde_armement', 'alerte_garde', 'renfort_garde', 'avis_armement']) expect(sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });

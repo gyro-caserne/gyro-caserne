@@ -22,6 +22,7 @@ describe('armement des gardes, alertes', () => {
 	it('« un CA 1 agrès et deux agents »', () => {
 		expect(texteDesPlaces(['ca1', 'agent', 'agent'])).toBe('un CA 1 agrès et deux agents');
 		expect(texteDesPlaces(['ce', 'ce', 'cod1'])).toBe('deux CE et un conducteur');
+		expect(texteDesPlaces(['ca2', 'ca2', 'ca1', 'ca1', 'cod1', 'cod1'])).toBe('deux CA tout engins, deux CA 1 agrès et deux conducteurs');
 	});
 
 	it('mise en service : un seul récapitulatif dans la cloche des chefs, sans sonnerie ; le second passage ne refait rien', async () => {

@@ -7,7 +7,7 @@ import { deciderRenfort, proposerRenfort, retirerRenfort } from '../src/gardes/r
 import { recalculerGardes } from '../src/gardes/ecritures.ts';
 import { besoinsDe, requeteBesoins } from '../src/gardes/lectures.ts';
 import { demandeRemplacement } from '../src/schema.ts';
-import { avisArmement, gardeArmement, renfortGarde } from '../src/schema.ts';
+import { avisArmement, gardeArmement, renfortGarde, vacancesAgent } from '../src/schema.ts';
 import { planningDe } from '../src/planning/annee.ts';
 import { astreinteDe } from '../src/planning/astreinte.ts';
 import { agendaDe, monLienAgenda } from '../src/planning/agenda.ts';
@@ -100,5 +100,40 @@ describe('renforts « Je peux venir »', () => {
 		const id = await demanderRemplacement(base, a(p.bruno), { periodes: [{ debut: VENDREDI, fin: '2026-11-14T06:00' }], cibleId: null }, maintenant, reglage);
 		const besoins = besoinsDe(await requeteBesoins(base, p.chloe, maintenant), p.chloe);
 		expect(besoins.filter((b) => b.demande !== null).map((b) => [b.debut, b.demande])).toEqual([[VENDREDI, id]]);
+	});
+
+	it('décliné : pas de nouvelle proposition sur la même garde', async () => {
+		const { base, p, a } = await jeu();
+		await proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage);
+		const [r] = await base.select().from(renfortGarde);
+		await deciderRenfort(base, a(p.chef), r!.id, false, maintenant, reglage);
+		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('Votre renfort n’a pas été retenu sur cette garde'));
+		expect(JSON.parse((await base.select().from(gardeArmement).where(eq(gardeArmement.debut, VENDREDI)))[0]!.candidats)).not.toContain(p.chloe);
+	});
+
+	it('la confirmation revérifie que l’agent est encore libre', async () => {
+		const { base, p, a } = await jeu();
+		await proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage);
+		const [r] = await base.select().from(renfortGarde);
+		await base.insert(vacancesAgent).values({ personneId: p.chloe, annee: 2026, debut: '2026-11-13', fin: '2026-11-13' });
+		await expect(deciderRenfort(base, a(p.chef), r!.id, true, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('L’agent n’est plus libre sur cette garde'));
+		expect((await base.select().from(renfortGarde))[0]!.etat).toBe('propose');
+	});
+
+	it('un seul renfort en cours par agent et par morceau, même à la même seconde (index unique)', async () => {
+		const { base, p, equipes } = await jeu();
+		const ligne = { personneId: p.chloe, debut: VENDREDI, fin: '2026-11-14T06:00', tranche: VENDREDI, trancheFin: '2026-11-14T06:00', equipeId: equipes[1]!, etat: 'propose' as const, creeLe: maintenant };
+		await base.insert(renfortGarde).values(ligne);
+		await expect(base.insert(renfortGarde).values(ligne)).rejects.toThrow();
+		// Retiré, il peut proposer de nouveau.
+		await base.update(renfortGarde).set({ etat: 'retire' });
+		await base.insert(renfortGarde).values(ligne);
+	});
+
+	it('avant la mise en service, aucune carte', async () => {
+		const { base, p } = await jeuGardes();
+		await recalculerGardes(base, maintenant, reglage);
+		expect((await base.select().from(gardeArmement)).length).toBeGreaterThan(0);
+		expect(await requeteBesoins(base, p.chef, maintenant)).toEqual([]);
 	});
 });

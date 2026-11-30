@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8b392edf-5bef-496b-b1f3-3e09f3b6c92a",
+  "id": "da98ecde-115a-46b2-a313-d41549374c1c",
   "prevId": "098127c2-fd5c-42b7-a153-cab3d8693d09",
   "tables": {
     "abonnement_push": {
@@ -5289,6 +5289,15 @@
             "personne_id"
           ],
           "isUnique": false
+        },
+        "renfort_garde_en_cours": {
+          "name": "renfort_garde_en_cours",
+          "columns": [
+            "personne_id",
+            "debut"
+          ],
+          "isUnique": true,
+          "where": "etat in ('propose', 'confirme')"
         }
       },
       "foreignKeys": {

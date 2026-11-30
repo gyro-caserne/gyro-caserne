@@ -49,11 +49,11 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		requeteFetes(base, ajouterJours(aujourdhui, -15), ajouterJours(aujourdhui, SEMAINES_PROPOSEES * 7 + 8)),
 		// Les niveaux d'aptitudes de Réglages, Armement : un niveau couvre ceux en dessous (décision 0051).
 		requeteArmement(base),
-		// Les renforts proposés ou confirmés pas encore finis (armement des gardes) : quelques lignes.
+		// Les renforts proposés, confirmés ou déclinés pas encore finis (armement des gardes) : quelques lignes.
 		base
 			.select({ id: renfortGarde.id, personneId: renfortGarde.personneId, debut: renfortGarde.debut, fin: renfortGarde.fin, tranche: renfortGarde.tranche, trancheFin: renfortGarde.trancheFin, equipeId: renfortGarde.equipeId, etat: renfortGarde.etat, trancheePar: renfortGarde.trancheePar })
 			.from(renfortGarde)
-			.where(and(inArray(renfortGarde.etat, ['propose', 'confirme']), gte(renfortGarde.fin, aujourdhui))),
+			.where(and(inArray(renfortGarde.etat, ['propose', 'confirme', 'decline']), gte(renfortGarde.fin, aujourdhui))),
 		...(court ? [requeteDureesCourt(base)] : ([] as unknown as [ReturnType<typeof requeteDureesCourt>]))
 	]);
 	// Les semaines publiées utiles, calculées seulement si on s'en sert (l'échange de manœuvre ou la liste des demandes, non) :
