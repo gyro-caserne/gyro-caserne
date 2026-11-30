@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { AVIS_ETE, ETAPES_FIXES_DEMANDE, FIL_DEMANDE, QUESTIONS_DEMANDE, type ReglageDemandes, AVIS_REMPLACEMENT, AVIS_RESERVATION, checkDans, ETATS_DEMANDE, ETATS_ENGIN, ETAPES_ANOMALIE, ETATS_PRISE, GENRES_DEMANDE, GENRES_ECART, MOTIFS_ATTENTE, SUIVIS_ANOMALIE, SITUATIONS_ENGIN, DROITS, ETATS_RESERVATION, FETES, FORMES_RESSOURCE, NATURES_RESPONSABILITE, REACTIONS, REPONSES_EVENEMENT, RESPONSABILITES_SYSTEME, STATUTS_OPERATIONNELS, SUPPRESSIONS_MESSAGE, TYPES_CONVERSATION, TYPES_PERIMETRE, TYPES_PERSONNE, TYPES_PHOTO, TYPES_PUBLICATION } from './listes.ts';
+import { AVIS_ETE, ETAPES_FIXES_DEMANDE, FIL_DEMANDE, QUESTIONS_DEMANDE, type ReglageDemandes, AVIS_REMPLACEMENT, AVIS_RESERVATION, checkDans, ETATS_DEMANDE, ETATS_ENGIN, ETATS_RENFORT, ETAPES_ANOMALIE, ETATS_PRISE, GENRES_DEMANDE, GENRES_ECART, MOTIFS_ATTENTE, SUIVIS_ANOMALIE, SITUATIONS_ENGIN, DROITS, ETATS_RESERVATION, FETES, FORMES_RESSOURCE, NATURES_RESPONSABILITE, REACTIONS, REPONSES_EVENEMENT, RESPONSABILITES_SYSTEME, STATUTS_OPERATIONNELS, SUPPRESSIONS_MESSAGE, TYPES_CONVERSATION, TYPES_PERIMETRE, TYPES_PERSONNE, TYPES_PHOTO, TYPES_PUBLICATION } from './listes.ts';
 
 export const profil = sqliteTable(
 	'profil',
@@ -1150,3 +1150,62 @@ export const releve = sqliteTable('releve', {
 	donnees: text('donnees').notNull(),
 	majLe: text('maj_le').notNull()
 });
+
+// Armement des gardes (décision 0052) : l'état de chaque morceau de garde des 7 prochains jours, recalculé à l'écriture et au réveil.
+// Un morceau : une part de tranche (nuit, 24 h) où les présents ne changent pas. `manque` : les postes du témoin restés vides (JSON) ;
+// `candidats` : qui peut venir en renfort (JSON d'identifiants).
+export const gardeArmement = sqliteTable(
+	'garde_armement',
+	{
+		debut: text('debut').primaryKey(),
+		fin: text('fin').notNull(),
+		tranche: text('tranche').notNull(),
+		trancheFin: text('tranche_fin').notNull(),
+		equipeId: integer('equipe_id'),
+		arme: integer('arme').notNull(),
+		manque: text('manque').notNull(),
+		candidats: text('candidats').notNull(),
+		calculeLe: text('calcule_le').notNull()
+	},
+	(t) => [index('garde_armement_tranche').on(t.tranche)]
+);
+
+// Une tranche non armée dont les chefs ont été prévenus : une seule urgence tant qu'elle le reste.
+export const alerteGarde = sqliteTable('alerte_garde', {
+	tranche: text('tranche').primaryKey(),
+	fin: text('fin').notNull(),
+	creeLe: text('cree_le').notNull()
+});
+
+// « Je peux venir » : un agent propose de venir en renfort sur un morceau non armé ; confirmé, il compte dans les présents.
+export const renfortGarde = sqliteTable(
+	'renfort_garde',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		personneId: versPersonne(),
+		debut: text('debut').notNull(),
+		fin: text('fin').notNull(),
+		tranche: text('tranche').notNull(),
+		equipeId: integer('equipe_id'),
+		etat: text('etat', { enum: ETATS_RENFORT }).notNull(),
+		creeLe: text('cree_le').notNull(),
+		trancheePar: text('tranchee_par'),
+		trancheeLe: text('tranchee_le')
+	},
+	(t) => [check('renfort_garde_etat', checkDans('etat', ETATS_RENFORT)), index('renfort_garde_debut').on(t.debut), index('renfort_garde_personne').on(t.personneId)]
+);
+
+// La ligne de la cloche des avis d'armement (gardes non armées, renforts).
+export const avisArmement = sqliteTable(
+	'avis_armement',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		personneId: versPersonne(),
+		titre: text('titre').notNull(),
+		texte: text('texte').notNull(),
+		url: text('url').notNull(),
+		creeLe: text('cree_le').notNull(),
+		lueLe: text('lue_le')
+	},
+	(t) => [index('avis_armement_personne').on(t.personneId, t.lueLe)]
+);

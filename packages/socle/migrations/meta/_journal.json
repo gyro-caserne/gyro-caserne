@@ -302,6 +302,13 @@
       "when": 1795863568963,
       "tag": "0042_creneau",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796051656323,
+      "tag": "0043_armement_des_gardes",
+      "breakpoints": true
     }
   ]
 }
