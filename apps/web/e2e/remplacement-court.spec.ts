@@ -69,7 +69,7 @@ test.describe.serial('remplacement court', () => {
 		await connecter(page, 'alice.martin@exemple.fr');
 		await page.goto('/remplacements/court');
 		await expect(page.getByRole('heading', { level: 1, name: 'Quelques heures' })).toBeVisible();
-		// La page prête : un choix fait avant serait remis au premier début par l'appli.
+		// La page prête : le récapitulatif suit alors le début et la durée choisis.
 		await page.waitForLoadState('networkidle');
 		await sansViolation(page);
 		const choixDebut = page.getByLabel('Début', { exact: true });
