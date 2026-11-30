@@ -55,7 +55,7 @@ describe('page d’une demande', () => {
 
 	describe('les disponibles, groupés', () => {
 		const agent = (id: number, prenom: string, aptitudes: boolean) => ({ id, prenom, nom: 'Test', aptitudes });
-		const PHRASE_OK = 'Ont vos aptitudes contrôlées.';
+		const PHRASE_OK = 'Rien ne leur manque.';
 		const PHRASE_CHEF = 'Il leur manque une de vos aptitudes contrôlées.';
 		const nb = (html: string, texte: string) => html.split(texte).length - 1;
 

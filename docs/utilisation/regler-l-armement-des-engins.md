@@ -18,4 +18,4 @@ Pour dire quelle aptitude du centre donne chaque niveau (chef d'agrès, chef d'�
 2. Choisissez une aptitude par niveau (par exemple, pour « Équipier », l'aptitude d'équipier incendie du centre).
 3. Appuyez sur « Enregistrer la correspondance ».
 
-Cette correspondance sert aussi aux remplacements : chaque niveau couvre ceux en dessous (CA2, CA1, CE, puis équipier ; COD2, puis COD1). Un CE qui remplace un équipier n'attend donc pas la validation du chef de garde, même sans l'aptitude d'équipier dans sa fiche. Pour l'armement, rien ne change : tout agent tient le poste d'agent.
+Cette correspondance sert aussi aux remplacements : chaque niveau couvre ceux en dessous (CA2, CA1, CE, puis équipier ; COD2, puis COD1). Quand le niveau « Équipier » est relié à une aptitude, un CE qui remplace un équipier n'attend donc pas la validation du chef de garde, même sans cette aptitude dans sa fiche. Pour l'armement, rien ne change : tout agent tient le poste d'agent.

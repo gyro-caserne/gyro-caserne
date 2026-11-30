@@ -346,6 +346,15 @@ describe('remplacement court : les durées du centre', () => {
 		expect(await base.select().from(journal).where(eq(journal.action, 'regler_court'))).toHaveLength(1);
 	});
 
+	it('« Me faire remplacer » les reçoit avec le reste, dans la même requête', async () => {
+		const { base, chef, alice } = await jeu();
+		expect((await pourDemander(base, alice, maintenant, reglage)).durees).toEqual([2, 3]);
+		await reglerDureesCourt(base, chef, [1, 4], maintenant);
+		const avant = base.requetes;
+		expect((await pourDemander(base, alice, maintenant, reglage)).durees).toEqual([1, 4]);
+		expect(base.requetes - avant).toBe(1);
+	});
+
 	it('refus : sans le droit de gérer les listes, aucune durée, une durée hors de 1 à 4 h', async () => {
 		const { base, chef, alice } = await jeu();
 		await expect(reglerDureesCourt(base, alice, [2], maintenant)).rejects.toThrow(RefusDroit);

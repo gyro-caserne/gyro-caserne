@@ -26,7 +26,7 @@ const base = { choix: false, court: false, manqueMoi: [], mode: 'remplacement', 
 const page = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { ...base, ...data }, form } }).body;
 
 describe('Me faire remplacer : le choix', () => {
-	const choix = (court: boolean) => page({ choix: true, court });
+	const choix = (court: boolean, durees = [2, 3]) => page({ choix: true, court, durees });
 	const lignes = (html: string) =>
 		html
 			.replace(/<!--[\s\S]*?-->/g, '')
@@ -38,7 +38,7 @@ describe('Me faire remplacer : le choix', () => {
 		const html = choix(true);
 		expect(html).toMatch(/<h1[^>]*>Me faire remplacer<\/h1>/);
 		expect(lignes(html)).toEqual([
-			['/remplacements/court', 'Quelques heures aujourd’hui', '2 ou 3 h de votre astreinte du jour', DESSINS.horloge],
+			['/remplacements/court', 'Quelques heures aujourd’hui', '2 h ou 3 h de votre astreinte du jour', DESSINS.horloge],
 			['/remplacements/demander?gardes', 'Une ou plusieurs gardes', 'Choisir la semaine, puis les jours', ICONES_ROLES.calendrier],
 			['/remplacements/creneau', 'Un créneau', 'Le début et la fin, dans une astreinte à venir', DESSINS.creneau],
 			['/remplacements/demander?mode=echange', 'Échanger avec un collègue', 'Sa garde contre la vôtre', DESSINS.remplacer],
@@ -50,6 +50,10 @@ describe('Me faire remplacer : le choix', () => {
 		expect(html).not.toContain('class="phrase');
 		expect(html.match(/<span class="tuile[^"]*" aria-hidden="true"/g)).toHaveLength(5);
 		expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?Remplacements/);
+	});
+
+	it('« Quelques heures » dit les durées réglées par le centre', () => {
+		expect(lignes(choix(true, [1, 2, 4]))[0]).toEqual(['/remplacements/court', 'Quelques heures aujourd’hui', '1 h, 2 h ou 4 h de votre astreinte du jour', DESSINS.horloge]);
 	});
 
 	it('pas d’astreinte aujourd’hui : pas de « Quelques heures »', () => {

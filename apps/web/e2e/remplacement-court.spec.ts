@@ -22,21 +22,26 @@ async function sansViolation(page: Page) {
 	expect(violations.map((v) => ({ regle: v.id, ou: v.nodes.map((n) => n.target.join(' ')) }))).toEqual([]);
 }
 
-// La semaine en cours et la suivante (leur jour de relève, « AAAA-MM-JJ »), à l'heure de Paris.
-// Les deux : quelle que soit l'heure, Alice a une plage de 2 h libre aujourd'hui (le vendredi avant la relève, c'est la suivante).
-function semainesEnJeu(): string[] {
-	const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-	const paris = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date()).replace(' ', 'T');
-	const jour = Date.parse(`${paris.slice(0, 10)}T00:00:00Z`);
-	const rang = (new Date(jour).getUTCDay() + 6) % 7;
-	let ecart = (rang - JOURS.indexOf(exemple.astreinte.debut.jour) + 7) % 7;
-	if (ecart === 0 && paris.slice(11, 16) < exemple.astreinte.debut.heure) ecart = 7;
-	const releve = jour - ecart * 86_400_000;
-	return [releve, releve + 7 * 86_400_000].map((t) => new Date(t).toISOString().slice(0, 10));
-}
-
 // Maintenant à Paris, « AAAA-MM-JJTHH:MM ».
 const maintenantParis = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date()).replace(' ', 'T');
+
+// Le jour de relève (« AAAA-MM-JJ ») de la semaine d'astreinte où tombe ce moment de Paris.
+function releveDe(moment: string): string {
+	const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+	const jour = Date.parse(`${moment.slice(0, 10)}T00:00:00Z`);
+	const rang = (new Date(jour).getUTCDay() + 6) % 7;
+	let ecart = (rang - JOURS.indexOf(exemple.astreinte.debut.jour) + 7) % 7;
+	if (ecart === 0 && moment.slice(11, 16) < exemple.astreinte.debut.heure) ecart = 7;
+	return new Date(jour - ecart * 86_400_000).toISOString().slice(0, 10);
+}
+
+// La semaine en cours et la suivante (leur jour de relève), à l'heure de Paris.
+// Les deux : quelle que soit l'heure, Alice a une plage de 2 h libre aujourd'hui (le vendredi avant la relève, c'est la suivante).
+function semainesEnJeu(): string[] {
+	const releve = releveDe(maintenantParis());
+	return [releve, new Date(Date.parse(`${releve}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)];
+}
+
 const plusTard = (moment: string, minutes: number) => new Date(Date.parse(`${moment}:00Z`) + minutes * 60_000).toISOString().slice(0, 16);
 // « 22 h », « 0 h 15 », comme l'appli.
 const enHeure = (moment: string) => `${Number(moment.slice(11, 13))} h${moment.slice(14, 16) === '00' ? '' : ` ${moment.slice(14, 16)}`}`;
@@ -91,7 +96,9 @@ test.describe.serial('remplacement court', () => {
 		await chloe.goto('/remplacements');
 		await chloe.getByRole('article').filter({ hasText: plage }).getByRole('button', { name: /^Accepter/ }).click();
 		await expect(chloe.getByRole('status')).toContainText('C’est conclu');
-		await chloe.goto('/planning?vue=semaine');
+		// Le planning de la semaine de la plage : le vendredi avant la relève, c'est la suivante ; le 31 décembre, elle peut finir en janvier.
+		const releve = releveDe(debut);
+		await chloe.goto(`/planning?vue=semaine&annee=${releve.slice(0, 4)}&semaine=${releve}`);
 		await expect(chloe.getByText(new RegExp(`je remplace Alice Martin, .*${plage}`)).first()).toBeAttached();
 		await autre.close();
 

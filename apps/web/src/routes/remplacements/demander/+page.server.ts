@@ -54,7 +54,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// Revenu en arrière faute de choix : on le dit (seulement si l'agent avait demandé à avancer).
 	const message = manquante && q.has('etape') ? MESSAGES[manquante] : null;
 
-	return { choix: [...q.keys()].length === 0, mode, maintenant, etape, message, semaines: lu.semaines, semaine, choisies, candidats: lu.candidats, echangeables: lu.echangeables, pour, avec: lu.avec, semainesAvec: lu.semainesAvec, semaineAvec, choisiesAvec, recherche: q.get('q') ?? '', manqueMoi: lu.manqueMoi, court: lu.court };
+	return { choix: [...q.keys()].length === 0, mode, maintenant, etape, message, semaines: lu.semaines, semaine, choisies, candidats: lu.candidats, echangeables: lu.echangeables, pour, avec: lu.avec, semainesAvec: lu.semainesAvec, semaineAvec, choisiesAvec, recherche: q.get('q') ?? '', manqueMoi: lu.manqueMoi, court: lu.court, durees: lu.durees };
 };
 
 const MESSAGES: Record<Etape, string> = {

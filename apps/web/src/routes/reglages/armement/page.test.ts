@@ -33,7 +33,7 @@ describe('Armement des engins', () => {
 		const html = page();
 		expect(html).toMatch(/<label[^>]*for="niveau-equipier"[^>]*>Équipier<\/label>/);
 		expect(html).toMatch(/name="niveau-equipier"[^>]*>(?:(?!<\/select>).)*<option value=""[^>]*selected/s);
-		expect(html).toContain('Dans un remplacement, chaque niveau couvre aussi ceux en dessous, jusqu’à l’équipier.');
+		expect(html).toContain('Dans un remplacement, chaque niveau couvre aussi ceux en dessous, jusqu’à l’équipier. Quand le niveau Équipier est relié à une aptitude, un CE qui remplace un équipier n’attend donc pas la validation du chef.');
 	});
 
 	it('le panneau d’un engin : − et + nommés par poste, valeur annoncée ; chaque poste envoyé', () => {

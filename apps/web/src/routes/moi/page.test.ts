@@ -48,6 +48,8 @@ describe('/moi', () => {
 		const vide = { annees: null, auCentre: null, echelon: null, prochain: null };
 		const page = html({ estPersonne: true, anciennete: vide });
 		expect(page).toMatch(/<a[^>]*class="anciennete[^"]*"[^>]*href="\/profil"[^>]*>[\s\S]*?Date d’engagement à renseigner dans Mon profil[\s\S]*?<\/a>/);
+		// Un lien qui se voit : le chevron des rangées ; et le titre masqué « Ancienneté », comme la carte sans lien.
+		expect(page).toMatch(/<a[^>]*class="anciennete[^"]*"[^>]*>[\s\S]*?<h2[^>]*class="masque[^"]*">Ancienneté<\/h2>[\s\S]*?<svg class="chevron[^"]*" aria-hidden="true"[\s\S]*?<\/a>/);
 		// Déjà au centre depuis 3 ans : les années au centre, et la même ligne.
 		const auCentre = html({ estPersonne: true, anciennete: { ...vide, auCentre: 3 } }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 		expect(auCentre).toContain('3 ans au centre Date d’engagement à renseigner dans Mon profil');
