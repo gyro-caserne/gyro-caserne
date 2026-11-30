@@ -25,7 +25,8 @@ const TIENT: Record<Niveau, Niveau[]> = { ca2: ['ca2', 'ca1', 'ce', 'equipier'],
 
 export type Postes = Record<Poste, number>;
 export type Engin = { nom: string; postes: Postes };
-export type ReglageArmement = { engins: Engin[]; niveaux: Record<Niveau, number | null> };
+// `temoin` : l'engin témoin, absent tant qu'il n'est pas réglé (le FPT, ou le premier engin).
+export type ReglageArmement = { engins: Engin[]; niveaux: Record<Niveau, number | null>; temoin?: string };
 
 const ENGINS_PAR_DEFAUT: Engin[] = [
 	// Le CE conduit : pas de poste de conducteur.
@@ -35,8 +36,11 @@ const ENGINS_PAR_DEFAUT: Engin[] = [
 ];
 // Un type ajouté par le centre (CCF…), tant que son armement n'est pas réglé.
 const POSTES_NOUVEAU_TYPE: Postes = { ca2: 0, ca1: 1, ce: 1, cod1: 0, agent: 1 };
-// Seul le FPT est calculé : s'il est armé, les autres le sont.
-export const ENGIN_CALCULE = 'FPT';
+// L'engin témoin : s'il est armé, les autres le sont. Il sert à l'armement des gardes, au planning d'été et à l'année suivante.
+// Réglé par le centre ; sinon le FPT s'il existe, sinon le premier engin. Un témoin qui n'est plus un engin du réglage est oublié.
+export function enginTemoin(r: Pick<ReglageArmement, 'engins' | 'temoin'>): Engin {
+	return r.engins.find((e) => e.nom === r.temoin) ?? r.engins.find((e) => e.nom === 'FPT') ?? r.engins[0]!;
+}
 const POSTES_MAX = 8;
 
 // Les postes qu'un agent peut tenir, d'après ses aptitudes valables (identifiants).
@@ -110,7 +114,7 @@ export const requeteArmement = (base: Base) => base.select({ valeur: reglageArme
 export function reglageArmementDe(lignes: { valeur: string }[], aptitudes: { id: number; nom: string }[]): ReglageArmement {
 	if (lignes[0]) {
 		const r = JSON.parse(lignes[0].valeur) as ReglageArmement;
-		return { engins: r.engins, niveaux: Object.fromEntries(NIVEAUX.map((n) => [n, r.niveaux[n] ?? null])) as ReglageArmement['niveaux'] };
+		return { engins: r.engins, niveaux: Object.fromEntries(NIVEAUX.map((n) => [n, r.niveaux[n] ?? null])) as ReglageArmement['niveaux'], ...(r.temoin === undefined ? {} : { temoin: r.temoin }) };
 	}
 	const parNom = (nom: string) => aptitudes.find((a) => a.nom.toUpperCase() === nom)?.id ?? null;
 	return { engins: ENGINS_PAR_DEFAUT, niveaux: { ca2: parNom('CA2'), ca1: parNom('CA1'), ce: parNom('CE'), equipier: null, cod2: parNom('COD2'), cod1: parNom('COD1') } };
@@ -121,7 +125,7 @@ export async function lireArmement(base: Base): Promise<ReglageArmement> {
 	return reglageArmementDe(lignes, aptitudes);
 }
 
-// Pour la page d'armement : chaque type du centre, ceux d'origine d'abord. Le planning garde lireArmement, qui suffit au FPT.
+// Pour la page d'armement : chaque type du centre, ceux d'origine d'abord. Le planning garde lireArmement : le témoin y est, une fois réglé.
 export async function armementDuCentre(base: Base): Promise<ReglageArmement> {
 	const [r, types] = await Promise.all([lireArmement(base), base.select({ nom: typeEngin.nom }).from(typeEngin).orderBy(asc(typeEngin.ordre), asc(typeEngin.id))]);
 	return { ...r, engins: [...r.engins, ...enginsAjoutes(types, r.engins)] };
@@ -144,9 +148,11 @@ export async function enregistrerArmement(base: Base, acteur: Acteur, r: Reglage
 	if (!ids.every((x) => Number.isInteger(x))) throw new DonneeInvalide('Aptitude inconnue');
 	const connues = ids.length ? await base.select({ id: aptitude.id }).from(aptitude).where(and(inArray(aptitude.id, ids), isNull(aptitude.retireeLe))) : [];
 	if (connues.length !== new Set(ids).size) throw new DonneeInvalide('Aptitude inconnue');
-	const valeur = JSON.stringify({ engins, niveaux });
+	if (r.temoin !== undefined && !engins.some((e) => e.nom === r.temoin)) throw new DonneeInvalide('Engin témoin inconnu');
+	const temoin = r.temoin === undefined ? {} : { temoin: r.temoin };
+	const valeur = JSON.stringify({ engins, niveaux, ...temoin });
 	await base.batch([
 		base.insert(reglageArmement).values({ id: 1, valeur }).onConflictDoUpdate({ target: reglageArmement.id, set: { valeur } }),
-		ligneJournal(base, { acteur: nomActeur(acteur), action: 'regler_armement', cibleType: 'centre', cibleId: null, details: { engins, niveaux } }, maintenant)
+		ligneJournal(base, { acteur: nomActeur(acteur), action: 'regler_armement', cibleType: 'centre', cibleId: null, details: { engins, niveaux, ...temoin } }, maintenant)
 	]);
 }

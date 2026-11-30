@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lte, sql, type SQL, type SQLWrapper }
 import type { Base } from '../base.ts';
 import { ajouterJours, enCours, exigerDate, exigerDateHeure, finEvenement, momentEvenement } from '../dates.ts';
 import { effectifs, requeteConclues } from '../remplacements/effectifs.ts';
+import { requeteRenforts } from '../gardes/lectures.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
 import { STATUTS_AVEC_ACCES, type ReponseEvenement } from '../listes.ts';
@@ -403,6 +404,8 @@ export type PlanningAgent =
 			monEquipe: number | null;
 			// Les remplacements conclus de l'année ; `moi` : je cède ma période, ou je prends celle d'un autre.
 			remplacements: { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null }[];
+			// Les renforts « Je peux venir » confirmés (décision 0052) ; `moi` : le mien.
+			renforts?: { debut: string; fin: string; nom: string; moi: boolean }[];
 			prochaine: {
 				astreinte: { debut: string; fin: string; equipeId: number; groupe: string | null; enCours: boolean; periodes: Periode[]; fetes: string[] } | null;
 				// `reponse` : la mienne, si la manœuvre est déjà annoncée.
@@ -422,8 +425,8 @@ export async function planningDe(base: Base, acteur: Acteur, annee: number, main
 	// Dès la mi-décembre de l'année d'avant : une semaine commencée fin décembre peut être encore en cours.
 	const debutLecture = `${Math.min(annee, Number(aujourdhui.slice(0, 4))) - 1}-12-18`;
 	const finLecture = `${Math.max(annee, Number(aujourdhui.slice(0, 4))) + 1}-12-31`;
-	const [[annees, changees, manoeuvres, vacances, equipes, , conclues, lignesPlages, etes, lignesFetes], affectations, gerer] = await Promise.all([
-		base.batch([...lectures(base, debutLecture, finLecture), requeteConclues(base, ajouterJours(`${annee}-01-01`, -7), ajouterJours(`${annee}-12-31`, 8)), requetePlagesPubliees(base, debutLecture, finLecture), requeteEtes(base), requeteFetes(base, debutLecture, finLecture)]),
+	const [[annees, changees, manoeuvres, vacances, equipes, , conclues, lignesPlages, etes, lignesFetes, renforts], affectations, gerer] = await Promise.all([
+		base.batch([...lectures(base, debutLecture, finLecture), requeteConclues(base, ajouterJours(`${annee}-01-01`, -7), ajouterJours(`${annee}-12-31`, 8)), requetePlagesPubliees(base, debutLecture, finLecture), requeteEtes(base), requeteFetes(base, debutLecture, finLecture), requeteRenforts(base, ajouterJours(`${annee}-01-01`, -7), ajouterJours(`${annee}-12-31`, 8))]),
 		base.select({ equipeId: affectationEquipe.equipeId, debut: affectationEquipe.debut, fin: affectationEquipe.fin }).from(affectationEquipe).where(eq(affectationEquipe.personneId, moi)),
 		peutGerer(base, acteur, aujourdhui)
 	]);
@@ -498,6 +501,8 @@ export async function planningDe(base: Base, acteur: Acteur, annee: number, main
 			// Jusqu'à la fin de la dernière semaine, qui déborde sur janvier : une plage après minuit, la nuit du Nouvel An, en est.
 			.filter((r) => r.fin > `${annee}-01-01` && r.debut < semainesAnnee.at(-1)!.periodes.at(-1)!.fin)
 			.map(({ debut, fin, titulaire, remplacant, titulaireId, remplacantId, creneau }) => ({ debut, fin, titulaire, remplacant, moi: titulaireId === moi ? ('cede' as const) : remplacantId === moi ? ('prend' as const) : null, ...(creneau ? { creneau } : {}) })),
+		// Seulement s'il y en a : le planning d'avant reste le même, à l'octet près (empreintes de non-régression).
+		...(renforts.length > 0 ? { renforts: renforts.map((r) => ({ debut: r.debut, fin: r.fin, nom: r.nom, moi: r.personneId === moi })) } : {}),
 		prochaine: {
 			astreinte: prochaineSemaine
 				? { debut: prochaineSemaine.periodes[0]!.debut, fin: prochaineSemaine.periodes.at(-1)!.fin, equipeId: equipeAuMoment(prochaineSemaine, prochaineSemaine.periodes[0]!.debut), groupe: equipeAuMoment(prochaineSemaine, prochaineSemaine.periodes[0]!.debut) === prochaineSemaine.equipeId ? prochaineSemaine.groupe : null, enCours: prochaineSemaine.periodes[0]!.debut <= maintenant.slice(0, 16), periodes: prochaineSemaine.periodes, fetes: textesFetes(prochaineSemaine, equipes) }

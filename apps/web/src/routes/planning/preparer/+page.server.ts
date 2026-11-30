@@ -9,6 +9,7 @@ import { deplacer, etapeDe } from '#lib/planning/preparer.ts';
 import { champ, echecPlanning, nombres } from '#lib/server/formulaire-planning.ts';
 import { annoncerSiJournee, anneeDe, connecte, ouRefus } from '#lib/server/planning.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 const REFUS = 'Préparer l’année est réservé à qui gère le planning du centre.';
 
@@ -90,7 +91,7 @@ export const actions: Actions = {
 			const debut = /^semaine-(\d{4}-\d{2}-\d{2})$/.exec(cle)?.[1];
 			if (debut && typeof valeur === 'string' && /^\d+$/.test(valeur)) choix[debut] = Number(valeur);
 		}
-		return agir(locals, 'semaines', 'Semaines enregistrées.', (m) => changerSemaines(locals.base, locals.acteur!, anneeDe(url), choix, m, centre.astreinte));
+		return agir(locals, 'semaines', 'Semaines enregistrées.', (m) => etRecalculer(locals, changerSemaines(locals.base, locals.acteur!, anneeDe(url), choix, m, centre.astreinte)));
 	},
 	fete: async ({ locals, request }) => {
 		const f = await request.formData();
@@ -107,7 +108,7 @@ export const actions: Actions = {
 		const donnees = { ...(valeurs.id ? { id: Number(valeurs.id) } : {}), nom: valeurs.nom, debut: `${valeurs.date}T${valeurs.debut}`, fin: `${jourDeFin}T${valeurs.fin}`, equipeId: Number(valeurs.equipe) };
 		let inutiles: string[] = [];
 		const reponse = await agir(locals, 'fete', 'Fête enregistrée.', async (m) => {
-			const r = await enregistrerFete(locals.base, locals.acteur!, donnees, m, centre.astreinte, champ(f, 'confirme') === 'oui');
+			const r = await etRecalculer(locals, enregistrerFete(locals.base, locals.acteur!, donnees, m, centre.astreinte, champ(f, 'confirme') === 'oui'));
 			if ('inutiles' in r) inutiles = r.inutiles;
 		}, valeurs);
 		return inutiles.length ? { cible: 'fete', inutiles, valeurs } : reponse;
@@ -117,7 +118,7 @@ export const actions: Actions = {
 		const valeurs: Record<string, string> = { id: champ(f, 'id') };
 		let inutiles: string[] = [];
 		const reponse = await agir(locals, 'fete', 'Fête supprimée.', async (m) => {
-			inutiles = (await supprimerFete(locals.base, locals.acteur!, Number(valeurs.id), m, centre.astreinte, champ(f, 'confirme') === 'oui')).inutiles;
+			inutiles = (await etRecalculer(locals, supprimerFete(locals.base, locals.acteur!, Number(valeurs.id), m, centre.astreinte, champ(f, 'confirme') === 'oui'))).inutiles;
 		}, valeurs);
 		return inutiles.length ? { cible: 'fete', inutiles, valeurs, suppression: true } : reponse;
 	},
@@ -136,7 +137,7 @@ export const actions: Actions = {
 		return agir(locals, 'vacances', 'Vacances retirées.', (m) => retirerVacances(locals.base, locals.acteur!, id, m));
 	},
 	publier: async ({ locals, url }) => {
-		const reponse = await agir(locals, 'publier', 'L’année est publiée. Tous les agents la voient.', (m) => publierAnnee(locals.base, locals.acteur!, anneeDe(url), m));
+		const reponse = await agir(locals, 'publier', 'L’année est publiée. Tous les agents la voient.', (m) => etRecalculer(locals, publierAnnee(locals.base, locals.acteur!, anneeDe(url), m)));
 		// Les manœuvres des deux prochaines semaines sont annoncées sans attendre le matin.
 		if ('succes' in reponse) annoncerSiJournee(locals);
 		return reponse;

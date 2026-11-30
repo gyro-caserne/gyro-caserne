@@ -56,6 +56,8 @@ Format d'une page :
 - [Comment faire une demande à un référent ?](faire-une-demande-a-un-referent.md)
 - [Comment régler les étapes de mon rôle ?](regler-les-etapes-de-mon-role.md)
 - [Comment me faire remplacer ?](me-faire-remplacer.md)
+- [Comment venir en renfort ?](venir-en-renfort.md)
+- [Que faire quand une garde n'est pas armée ?](garde-non-armee.md)
 - [Comment me faire remplacer quelques heures ?](me-faire-remplacer-quelques-heures.md)
 - [Comment me faire remplacer sur un créneau ?](me-faire-remplacer-sur-un-creneau.md)
 - [Comment accepter ou refuser un remplacement ?](repondre-a-une-demande-de-remplacement.md)

@@ -9,7 +9,8 @@
 	// Au Planning : condensée, pour laisser le calendrier en haut. Les mêmes gestes au téléphone et à l'ordinateur.
 	// `priseOuverte` : la fenêtre de la relève, calculée sur le serveur.
 	// `remplacants` : qui me remplace quelques heures dans cette astreinte (« Marc Petit de 20 h à 22 h »).
-	let { a, maintenant, compacte = false, priseOuverte = false, remplacants = [] }: { a: Astreinte; maintenant: string; compacte?: boolean; priseOuverte?: boolean; remplacants?: string[] } = $props();
+	// `renforts` : mes renforts confirmés à venir, dits par leurs heures (décision 0052).
+	let { a, maintenant, compacte = false, priseOuverte = false, remplacants = [], renforts = [] }: { a: Astreinte; maintenant: string; compacte?: boolean; priseOuverte?: boolean; remplacants?: string[]; renforts?: string[] } = $props();
 
 	const p = $derived(phraseAstreinte(a, maintenant));
 	const bornes = $derived(bornesAstreinte(a));
@@ -62,6 +63,8 @@
 				{#if p.plage}<p class="plage">{p.plage}</p>{/if}
 				{#each remplacants as qui (qui)}<p class="plage">Remplacé par {qui}</p>{/each}
 			{/if}
+			<!-- Mes renforts, quelle que soit la forme : à venir, en cours, ou la semaine d'une autre équipe. -->
+			{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
 			{#each a.fetes ?? [] as f (f)}<p class="plage">{f}</p>{/each}
 			{#if prise}
 				<a class="prise" href="/engins/prise">{@render icone(PRISE)}Faire la prise de garde{@render icone(SUITE)}</a>
@@ -72,6 +75,7 @@
 				<p class="plage">{p.quand.charAt(0).toUpperCase() + p.quand.slice(1)}, {a.equipe.nom}</p>
 				{#if p.plage}<p class="plage">{p.plage}</p>{/if}
 				{#each remplacants as qui (qui)}<p class="plage">Remplacé par {qui}</p>{/each}
+				{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
 				{#each a.fetes ?? [] as f (f)}<p class="plage">{f}</p>{/each}
 			</div>
 			{#if a.mienne}

@@ -1,4 +1,4 @@
-import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from './lib/aujourdhui.ts';
 import { envoyerCourriel, type EnvCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
@@ -63,6 +63,9 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 							.catch((e) => console.error('Ancienneté', resumeErreur(e)))
 					);
 				}
+				// L'armement des gardes des 7 prochains jours (décision 0052) : son propre réveil, à 7 h 50, et à 8 h 20 si celui de 7 h 50 a manqué.
+				// À part des tâches de 8 h : une coupure de son calcul ne les fait pas tomber.
+				if (['07:50', '08:20'].includes(maintenant.slice(11, 16))) taches.push(gardesDuMatin(base, maintenant, centre.astreinte).catch((e) => console.error('Armement des gardes', resumeErreur(e))));
 				// Les remplacements : expirés au début de leur période, relancés la veille. Toutes les dix minutes, à chaque réveil.
 				if (maintenant[15] === '0') taches.push(remplacementsDuMoment(base, maintenant).catch((e) => console.error('Remplacements du moment', resumeErreur(e))));
 				// La météo et la vigilance : regardées à chaque réveil, la météo redemandée si elle a plus d'une heure, la vigilance à chaque réveil (décision 0012).

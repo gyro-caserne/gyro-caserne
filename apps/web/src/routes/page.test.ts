@@ -206,6 +206,15 @@ describe('accueil', () => {
 			expect(accueil(carte({ enCours: true }), '2026-11-21T10:00')).not.toContain('Remplacé par');
 		});
 
+		it('mes renforts confirmés : « En renfort » sur la plaque, à venir (compte à rebours), en cours, ou la semaine d’une autre équipe', () => {
+			const renforts = [{ debut: '2026-11-13T18:00', fin: '2026-11-14T06:00' }];
+			const phrase = 'En renfort, du vendredi 13 novembre, 18 h au samedi 14 novembre, 6 h';
+			expect(texte(accueil(carte({ renforts }), '2026-11-01T10:00'))).toContain(phrase);
+			expect(texte(accueil(carte({ renforts, enCours: true }), '2026-11-21T10:00'))).toContain(phrase);
+			expect(texte(accueil(carte({ renforts, mienne: false }), '2026-11-12T19:00'))).toContain(phrase);
+			expect(texte(accueil(carte(), '2026-11-01T10:00'))).not.toContain('En renfort');
+		});
+
 		it('une autre équipe : son nom en grand, « Voir le planning », ni remplacement ni prise', () => {
 			const html = accueil(carte({ mienne: false }), '2026-11-20T19:00', true);
 			expect(texte(html)).toContain('Équipe 3 d’astreinte');

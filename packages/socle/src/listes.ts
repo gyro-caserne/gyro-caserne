@@ -94,6 +94,9 @@ export const FETES = ['noel', 'nouvel_an'] as const;
 // Remplacements : céder une ou des périodes, échanger des périodes, échanger une manœuvre.
 export const GENRES_DEMANDE = ['remplacement', 'echange', 'manoeuvre'] as const;
 export type GenreDemande = (typeof GENRES_DEMANDE)[number];
+// Un renfort « Je peux venir » : proposé par l'agent, confirmé ou décliné par un chef, retiré par l'agent avant le début.
+export const ETATS_RENFORT = ['propose', 'confirme', 'decline', 'retire'] as const;
+export type EtatRenfort = (typeof ETATS_RENFORT)[number];
 export const ETATS_DEMANDE = ['attente', 'a_valider', 'conclue', 'refusee', 'annulee', 'expiree'] as const;
 export type EtatDemande = (typeof ETATS_DEMANDE)[number];
 export const AVIS_REMPLACEMENT = ['recue', 'acceptee', 'refusee', 'a_valider', 'validee', 'refus_chef', 'desistement', 'expiree', 'annulee', 'relance', 'informe'] as const;

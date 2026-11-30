@@ -65,6 +65,14 @@ describe('aptitudes d’un agent', () => {
 		expect(await base.select().from(journal).where(eq(journal.action, 'donner_aptitude'))).toHaveLength(2);
 	});
 
+	it('donnée, rien d’avant ; modifiée, les dates d’avant (l’armement des gardes recalcule les deux périodes)', async () => {
+		const { base, chef, alice } = await jeu();
+		const [cod1] = (await listerAptitudes(base)).filter((x) => x.nom === 'COD1');
+		const id = (alice as { id: number }).id;
+		expect(await donnerAptitude(base, chef, id, { aptitudeId: cod1!.id, obtenueLe: '2020-01-01', expireLe: '2030-12-31' }, maintenant)).toEqual({ avant: null });
+		expect(await donnerAptitude(base, chef, id, { aptitudeId: cod1!.id, obtenueLe: '2021-01-01', expireLe: '2026-12-05' }, maintenant)).toEqual({ avant: { obtenueLe: '2020-01-01', expireLe: '2030-12-31' } });
+	});
+
 	it('validesLe : obtenue avant, pas expirée', () => {
 		const lignes = [
 			{ aptitudeId: 1, obtenueLe: '2026-01-01', expireLe: null },

@@ -1,3 +1,4 @@
+import { besoinsDe, requeteBesoins } from '../gardes/lectures.ts';
 import { and, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { ajouterJours, exigerDateHeure } from '../dates.ts';
@@ -123,7 +124,7 @@ export async function remplacementsDe(base: Base, acteur: Acteur, maintenant: st
 	const m = maintenant.slice(0, 16);
 	const depuis = ajouterJours(aujourdhui, -60);
 	const recues = base.select({ id: destinataireRemplacement.demandeId }).from(destinataireRemplacement).where(eq(destinataireRemplacement.personneId, moi));
-	const [ctx, [demandes, destinataires, personnes, manoeuvres]] = await Promise.all([
+	const [ctx, [demandes, destinataires, personnes, manoeuvres, besoins]] = await Promise.all([
 		lireContexte(base, maintenant, reglage),
 		base.batch([
 			base
@@ -143,7 +144,9 @@ export async function remplacementsDe(base: Base, acteur: Acteur, maintenant: st
 				)
 				.orderBy(demandeRemplacement.debut, demandeRemplacement.id),
 			base.select().from(destinataireRemplacement).where(eq(destinataireRemplacement.personneId, moi)),
-			...lecturesCommunes(base, depuis)
+			...lecturesCommunes(base, depuis),
+			// Les gardes non armées où agir (décision 0052) : l'état stocké.
+			requeteBesoins(base, moi, maintenant)
 		])
 	]);
 	const vues = demandes.map((d) => vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, m));
@@ -157,7 +160,8 @@ export async function remplacementsDe(base: Base, acteur: Acteur, maintenant: st
 			.filter((v) => !active(v))
 			.sort((a, b) => b.debut.localeCompare(a.debut))
 			.slice(0, HISTORIQUE_MAX),
-		valideur: ctx.chefs.some((c) => c.personneId === moi)
+		valideur: ctx.chefs.some((c) => c.personneId === moi),
+		besoins: besoinsDe(besoins, moi)
 	};
 }
 

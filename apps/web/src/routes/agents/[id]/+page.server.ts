@@ -30,6 +30,7 @@ import { maintenantParis } from '#lib/aujourdhui.ts';
 import { finir, nommer, terminer } from '#lib/server/actions-attribution.ts';
 import { echec, exigerGestion, lireFormulaire, type Reponse } from '#lib/server/formulaire-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer, jours } from '#lib/server/gardes.ts';
 
 async function lireFiche(locals: App.Locals, brut: string) {
 	const { acteur, aujourdhui } = await exigerGestion(locals);
@@ -110,7 +111,7 @@ const PHRASES_APTITUDE: Record<string, string> = {
 
 // Les aptitudes : donner (ou corriger ses dates), ôter.
 // Après un refus, `valeurs` rend au formulaire ce qui a été saisi.
-async function geste(locals: App.Locals, brut: string, faire: (acteur: Acteur, id: number) => Promise<void>, message: string, valeurs?: Record<string, string>) {
+async function geste(locals: App.Locals, brut: string, faire: (acteur: Acteur, id: number) => Promise<unknown>, message: string, valeurs?: Record<string, string>) {
 	const { acteur, id } = await lireFiche(locals, brut);
 	try {
 		await faire(acteur, id);
@@ -128,7 +129,7 @@ export const actions: Actions = {
 		return geste(
 			locals,
 			params.id,
-			(acteur, id) => donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()),
+			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()), (r) => [...jours(valeurs.obtenueLe, valeurs.expireLe || null), ...(r.avant ? jours(r.avant.obtenueLe, r.avant.expireLe) : [])]),
 			'Aptitude enregistrée',
 			valeurs
 		);
@@ -137,7 +138,7 @@ export const actions: Actions = {
 	oterAptitude: async ({ locals, params, request }) => {
 		const formulaire = await request.formData();
 		const aptitudeId = Number(formulaire.get('aptitudeId'));
-		return geste(locals, params.id, (acteur, id) => oterAptitude(locals.base, acteur, id, aptitudeId, maintenantParis()), 'Aptitude retirée');
+		return geste(locals, params.id, (acteur, id) => etRecalculer(locals, oterAptitude(locals.base, acteur, id, aptitudeId, maintenantParis())), 'Aptitude retirée');
 	},
 
 	fiche: async ({ locals, params, request }) => {
@@ -151,7 +152,9 @@ export const actions: Actions = {
 			if (vise?.type === 'exterieur' && valeurs.passage !== 'oui') return fail<Reponse>(400, { erreurs: { passage: 'Cochez « Je confirme » pour changer de profil.' }, valeurs });
 		}
 		try {
-			await modifierFiche(locals.base, acteur, id, { ...autres, ...(profilId != null && { profilId }) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			// Un changement de profil peut faire quitter l'équipe (passage à un profil extérieur) : les gardes sont recalculées.
+			const ecrit = modifierFiche(locals.base, acteur, id, { ...autres, ...(profilId != null && { profilId }) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			await (profilId != null && profilId !== fiche.profil?.id ? etRecalculer(locals, ecrit) : ecrit);
 		} catch (erreur) {
 			return echec(erreur, { valeurs });
 		}
@@ -172,7 +175,7 @@ export const actions: Actions = {
 		if (vise?.type !== 'exterieur') return fail<Reponse>(400, { bloc: 'depart', erreurs: { retraiteProfil: 'Choisissez un profil extérieur.' }, valeurs });
 		if (formulaire.get('confirmation') !== 'oui') return fail<Reponse>(400, { bloc: 'depart', erreurs: { retraite: 'Cochez « Je confirme » pour le passage à la retraite.' }, valeurs });
 		try {
-			await modifierFiche(locals.base, acteur, id, { profilId: Number(brut) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			await etRecalculer(locals, modifierFiche(locals.base, acteur, id, { profilId: Number(brut) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() }));
 		} catch (erreur) {
 			return echec(erreur, { bloc: 'depart', valeurs }, { 'Le chef de centre et son adjoint restent agents': 'retraite', 'Profil inconnu': 'retraiteProfil' });
 		}
@@ -186,8 +189,8 @@ export const actions: Actions = {
 		if (brut !== 'aucune' && !/^\d+$/.test(brut)) return fail<Reponse>(400, { erreurs: { equipeId: 'Choix inconnu' } });
 		const equipeId = brut === 'aucune' ? null : Number(brut);
 		try {
-			if (equipeId === null) await retirerEquipe(locals.base, acteur, id, aujourdhui);
-			else await affecterEquipe(locals.base, acteur, id, equipeId, aujourdhui, aujourdhui);
+			if (equipeId === null) await etRecalculer(locals, retirerEquipe(locals.base, acteur, id, aujourdhui));
+			else await etRecalculer(locals, affecterEquipe(locals.base, acteur, id, equipeId, aujourdhui, aujourdhui));
 		} catch (erreur) {
 			if (erreur instanceof DonneeInvalide && erreur.message === 'Aucune équipe en cours') return { succes: true, message: 'Aucune équipe à retirer.', bloc: 'equipe' };
 			return echec(erreur, { valeurs: { equipeId: brut } });
@@ -205,7 +208,7 @@ export const actions: Actions = {
 		if (statut === 'parti' && formulaire.get('confirmation') !== 'oui')
 			return fail<Reponse>(400, { erreurs: { confirmation: 'Cochez « Je confirme » pour déclarer le départ.' }, valeurs });
 		try {
-			await changerStatut(locals.base, locals.basePhotos, acteur, id, statut, maintenantParis());
+			await etRecalculer(locals, changerStatut(locals.base, locals.basePhotos, acteur, id, statut, maintenantParis()));
 		} catch (erreur) {
 			return echec(erreur, { valeurs });
 		}

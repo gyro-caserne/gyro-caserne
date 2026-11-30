@@ -1,3 +1,4 @@
+import { gardesApresDemande } from '../gardes/ecritures.ts';
 import { equipeAuMoment } from '../planning/calendrier.ts';
 import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base.ts';
@@ -381,7 +382,9 @@ export async function accepterDemande(base: Base, acteur: Acteur, id: number, ma
 			.where(and(eq(demandeRemplacement.id, id), eq(demandeRemplacement.etat, 'attente'))),
 		journalDemande(base, moi, 'accepter_remplacement', id, { etat, manque: manquantes }, maintenant),
 		...avis(base, [d.demandeurId], id, 'acceptee', etat === 'a_valider' ? `${texte}, à valider par le chef de garde` : texte, url(id), maintenant, si),
-		...avis(base, chefs, id, etat === 'a_valider' ? 'a_valider' : 'informe', etat === 'a_valider' ? `${texte}, il manque ${manquantes.join(', ')}` : `${nomDe(ctx, moi)} remplace ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, si)
+		...avis(base, chefs, id, etat === 'a_valider' ? 'a_valider' : 'informe', etat === 'a_valider' ? `${texte}, il manque ${manquantes.join(', ')}` : `${nomDe(ctx, moi)} remplace ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, si),
+		// L'armement des gardes touchées, sur le contexte déjà lu.
+		...(etat === 'conclue' ? gardesApresDemande(base, ctx, { ...d, etat, remplacantId: moi }, maintenant, si) : [])
 	]);
 	const [apres] = await base.select({ remplacantId: demandeRemplacement.remplacantId }).from(demandeRemplacement).where(eq(demandeRemplacement.id, id));
 	if (apres?.remplacantId !== moi) throw new DonneeInvalide('Déjà prise par un collègue');
@@ -402,7 +405,8 @@ async function accepterCourt(base: Base, d: LigneDemande, moi: number, ctx: Cont
 		...avis(base, [d.demandeurId], d.id, 'acceptee', texte, url(d.id), maintenant, si),
 		...(manquantes.length > 0
 			? avis(base, chefs, d.id, 'informe', `${auChef}, il lui manque ${manquantes.join(', ')}`, url(d.id), maintenant, si, 'urgences')
-			: avis(base, chefs, d.id, 'informe', auChef, url(d.id), maintenant, si))
+			: avis(base, chefs, d.id, 'informe', auChef, url(d.id), maintenant, si)),
+		...gardesApresDemande(base, ctx, { ...d, etat: 'conclue', remplacantId: moi }, maintenant, si)
 	]);
 	const [apres] = await base.select({ remplacantId: demandeRemplacement.remplacantId }).from(demandeRemplacement).where(eq(demandeRemplacement.id, d.id));
 	if (apres?.remplacantId !== moi) throw new DonneeInvalide('Déjà prise par un collègue');
@@ -497,7 +501,8 @@ export async function desister(base: Base, acteur: Acteur, id: number, maintenan
 		journalDemande(base, moi, 'desister_remplacement', id, {}, maintenant),
 		// Un court commence dans peu de temps : le titulaire le sait en urgence.
 		...avis(base, [d.demandeurId], id, 'desistement', texte, url(id), maintenant, rouverte(d, maintenant), d.court === 1 ? 'urgences' : 'remplacements'),
-		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId), id, 'desistement', `${nomDe(ctx, moi)} ne remplace plus ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, rouverte(d, maintenant))
+		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId), id, 'desistement', `${nomDe(ctx, moi)} ne remplace plus ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, rouverte(d, maintenant)),
+		...(d.etat === 'conclue' ? gardesApresDemande(base, ctx, { ...d, etat: 'attente', remplacantId: null }, maintenant, rouverte(d, maintenant)) : [])
 	]);
 }
 
@@ -520,7 +525,8 @@ export async function valider(base: Base, acteur: Acteur, id: number, maintenant
 			.set({ etat: 'conclue', trancheePar: `personne:${moi}`, trancheeLe: maintenant })
 			.where(and(eq(demandeRemplacement.id, id), eq(demandeRemplacement.etat, 'a_valider'))),
 		journalDemandeSi(base, moi, 'valider_remplacement', id, {}, maintenant, si),
-		...avis(base, [d.demandeurId, d.remplacantId!], id, 'validee', texte, url(id), maintenant, si)
+		...avis(base, [d.demandeurId, d.remplacantId!], id, 'validee', texte, url(id), maintenant, si),
+		...gardesApresDemande(base, ctx, { ...d, etat: 'conclue' }, maintenant, si)
 	]);
 	await exigerTranchee(base, ctx, id, moi, maintenant);
 }
@@ -570,7 +576,8 @@ export async function refuserApresCoup(base: Base, acteur: Acteur, id: number, m
 		...avis(base, [d.remplacantId], id, quoi, auRemplacant, url(id), maintenant, si, 'urgences'),
 		...(parLeDemandeur ? [] : avis(base, [d.demandeurId], id, quoi, `${nomDe(ctx, d.remplacantId)} ne vous remplacera pas ${texteDe(ctx, d)}. Vous restez d’astreinte.`, url(id), maintenant, si, 'urgences')),
 		// Les chefs qui l'avaient appris : en urgence s'ils l'avaient su en urgence (une aptitude manquait).
-		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).filter((x) => x !== moi), id, quoi, `${nomDe(ctx, d.remplacantId)} ne remplace plus ${nomDe(ctx, d.demandeurId)} ${texteDe(ctx, d)}, refusé par ${parLeDemandeur ? 'le demandeur' : 'le chef de garde'}`, url(id), maintenant, si, d.manque !== null ? 'urgences' : 'remplacements')
+		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).filter((x) => x !== moi), id, quoi, `${nomDe(ctx, d.remplacantId)} ne remplace plus ${nomDe(ctx, d.demandeurId)} ${texteDe(ctx, d)}, refusé par ${parLeDemandeur ? 'le demandeur' : 'le chef de garde'}`, url(id), maintenant, si, d.manque !== null ? 'urgences' : 'remplacements'),
+		...gardesApresDemande(base, ctx, { ...d, etat: 'annulee' }, maintenant, si)
 	]);
 	await exigerTranchee(base, ctx, id, moi, maintenant);
 }
@@ -596,7 +603,8 @@ export async function annulerDemande(base: Base, acteur: Acteur, id: number, mai
 			.set({ etat: 'annulee', trancheePar: `personne:${moi}`, trancheeLe: maintenant })
 			.where(and(eq(demandeRemplacement.id, id), eq(demandeRemplacement.etat, d.etat))),
 		journalDemandeSi(base, moi, 'annuler_remplacement', id, { parLeDemandeur }, maintenant, decidee(id, 'annulee', maintenant, moi)),
-		...avis(base, prevenus, id, 'annulee', `${parLeDemandeur ? nomDe(ctx, moi) : 'Le chef'} a annulé la demande, ${texteDe(ctx, d)}`, url(id), maintenant, decidee(id, 'annulee', maintenant, moi))
+		...avis(base, prevenus, id, 'annulee', `${parLeDemandeur ? nomDe(ctx, moi) : 'Le chef'} a annulé la demande, ${texteDe(ctx, d)}`, url(id), maintenant, decidee(id, 'annulee', maintenant, moi)),
+		...(d.etat === 'conclue' ? gardesApresDemande(base, ctx, { ...d, etat: 'annulee' }, maintenant, decidee(id, 'annulee', maintenant, moi)) : [])
 	]);
 	await exigerTranchee(base, ctx, id, moi, maintenant);
 }

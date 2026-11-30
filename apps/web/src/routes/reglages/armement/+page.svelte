@@ -53,7 +53,7 @@
 {/snippet}
 
 <div class="page">
-	<EnTetePage titre="Armement des engins" phrase="L’équipage de chaque engin. Une personne tient un seul poste ; un agent plus qualifié peut tenir un poste en dessous. Le planning d’été vise le FPT : s’il est armé, les autres le sont." />
+	<EnTetePage titre="Armement des engins" phrase="L’équipage de chaque engin. Une personne tient un seul poste ; un agent plus qualifié peut tenir un poste en dessous." />
 
 	{#if !ouvert}{@render retours()}{/if}
 
@@ -61,13 +61,18 @@
 		{#each r.engins as e (e.nom)}
 			<li>
 				<div class="texte">
-					<p class="titre">{e.nom}{#if e.nom === 'FPT'}<span class="doux">{' '}(calculé pour l’été)</span>{/if}</p>
+					<p class="titre">{e.nom}{#if e.nom === data.temoin}<span class="doux">{' '}(témoin)</span>{/if}</p>
 					<p class="doux">{texteEngin(e.postes)}</p>
 				</div>
 				<a class="lien-bouton" href="?engin={encodeURIComponent(e.nom)}" data-sveltekit-reset="false">Modifier<span class="masque">{' '}l’armement de {e.nom}</span></a>
 			</li>
 		{/each}
 	</ul>
+
+	<form method="POST" action="?/enregistrer" use:enhance={garder} class="carte-temoin">
+		<Choix id="temoin" name="temoin" libelle="Engin témoin" aide="S’il est armé, les autres le sont. Il sert à l’armement des gardes, au planning d’été et à l’année suivante." valeur={data.temoin} options={r.engins.map((e) => ({ valeur: e.nom, libelle: e.nom }))} />
+		<div><Bouton type="submit" variante="secondaire">Enregistrer le témoin</Bouton></div>
+	</form>
 
 	<details class="repli">
 		<summary>Correspondance des aptitudes</summary>
@@ -160,6 +165,16 @@
 		color: var(--encre);
 		font-weight: 600;
 		text-decoration: none;
+	}
+	.carte-temoin {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espace-12);
+		padding: var(--espace-16);
+		background: var(--surface);
+		border: 1px solid transparent;
+		box-shadow: var(--ombre-carte);
+		border-radius: var(--rayon-grand);
 	}
 	.repli {
 		padding: 0 var(--espace-16);

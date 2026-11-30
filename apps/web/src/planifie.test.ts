@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ancienneteDuMatin, effacerAgentsPartis, effacerAnciens, equipeSansChefDemain, fileDEnvoisVide, effacerPhotosOrphelines, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, gardesDuMatin, effacerAgentsPartis, effacerAnciens, equipeSansChefDemain, fileDEnvoisVide, effacerPhotosOrphelines, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment } from '@gyro-caserne/socle';
 import { envoyerCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
 import { avecPlanifie, limiteDeConservation } from './planifie.ts';
 
-vi.mock('@gyro-caserne/socle', async (original) => ({ ...(await original<typeof import('@gyro-caserne/socle')>()), effacerAgentsPartis: vi.fn(async () => 0), effacerAnciens: vi.fn(async () => {}), fileDEnvoisVide: vi.fn(async () => false), effacerPhotosOrphelines: vi.fn(async () => 0), effacerSouhaitsPasses: vi.fn(async () => {}), effacerVieillesPublications: vi.fn(async () => 0), effacerVieillesNotifications: vi.fn(async () => {}), effacerVieillesReservations: vi.fn(async () => {}), effacerVieillesDemandesReferents: vi.fn(async () => {}), mettreAJourReleves: vi.fn(async () => {}), planningDuMatin: vi.fn(async () => ({ publiees: 0, relances: 0 })), rappelsEte: vi.fn(async () => 0), remplacementsDuMoment: vi.fn(async () => ({ expirees: 0, relances: 0 })), equipeSansChefDemain: vi.fn(async () => 0), ancienneteDuMatin: vi.fn(async () => []) }));
+vi.mock('@gyro-caserne/socle', async (original) => ({ ...(await original<typeof import('@gyro-caserne/socle')>()), effacerAgentsPartis: vi.fn(async () => 0), effacerAnciens: vi.fn(async () => {}), fileDEnvoisVide: vi.fn(async () => false), effacerPhotosOrphelines: vi.fn(async () => 0), effacerSouhaitsPasses: vi.fn(async () => {}), effacerVieillesPublications: vi.fn(async () => 0), effacerVieillesNotifications: vi.fn(async () => {}), effacerVieillesReservations: vi.fn(async () => {}), effacerVieillesDemandesReferents: vi.fn(async () => {}), mettreAJourReleves: vi.fn(async () => {}), planningDuMatin: vi.fn(async () => ({ publiees: 0, relances: 0 })), rappelsEte: vi.fn(async () => 0), remplacementsDuMoment: vi.fn(async () => ({ expirees: 0, relances: 0 })), equipeSansChefDemain: vi.fn(async () => 0), ancienneteDuMatin: vi.fn(async () => []), gardesDuMatin: vi.fn(async () => 0) }));
 vi.mock('./lib/server/courriel.ts', () => ({ envoyerCourriel: vi.fn(async () => {}) }));
 vi.mock('./lib/server/envoi-push.ts', () => ({ envoyerLot: vi.fn(async () => ({ envoyes: 0, perimes: 0 })) }));
 
@@ -159,6 +159,24 @@ describe('avecPlanifie', () => {
 		}
 		await lancer('30 3 * * *', '2026-11-15T03:30:00Z');
 		expect(planningDuMatin).not.toHaveBeenCalled();
+	});
+
+	it('l’armement des gardes a son propre réveil, 7 h 50 et 8 h 20 : les tâches de 8 h n’en dépendent pas', async () => {
+		await lancer('*/10 * * * *', '2026-11-15T07:00:00Z');
+		expect(gardesDuMatin).not.toHaveBeenCalled();
+		expect(planningDuMatin).toHaveBeenCalledOnce();
+		// Une coupure de l'armement à 7 h 50 ne touche que lui.
+		vi.mocked(gardesDuMatin).mockRejectedValueOnce(new Error('coupure'));
+		const erreur = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await lancer('*/10 * * * *', '2026-11-15T06:50:00Z');
+		expect(vi.mocked(gardesDuMatin).mock.calls[0]!.slice(1)).toEqual(['2026-11-15T07:50:00', ASTREINTE]);
+		expect(planningDuMatin).not.toHaveBeenCalled();
+		expect(erreur.mock.calls[0]![0]).toBe('Armement des gardes');
+		erreur.mockRestore();
+		await lancer('*/10 * * * *', '2026-11-15T07:20:00Z');
+		expect(vi.mocked(gardesDuMatin).mock.calls[0]![1]).toBe('2026-11-15T08:20:00');
+		await lancer('*/10 * * * *', '2026-11-15T07:10:00Z');
+		expect(gardesDuMatin).not.toHaveBeenCalled();
 	});
 
 	it('à 8 h et 8 h 10 : l’urgence « équipe sans chef de garde demain », avec le réglage d’astreinte du centre ; pas aux autres réveils', async () => {
