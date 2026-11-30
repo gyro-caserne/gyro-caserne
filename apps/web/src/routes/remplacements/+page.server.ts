@@ -3,6 +3,7 @@ import { marquerAvisRemplacementLus, remplacementsDe } from '@gyro-caserne/socle
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { exigerConnecte, gestesRemplacement, RESULTATS } from '#lib/server/remplacements.ts';
 import { ouRefus } from '#lib/server/planning.ts';
+import { gestesGardes } from '#lib/server/gestes-gardes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const ONGLETS = ['pour-moi', 'miennes', 'a-valider', 'historique'] as const;
@@ -23,4 +24,4 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return { personne: true as const, ...listes, avecValider, onglet, fait: fait !== null && Object.hasOwn(RESULTATS, fait) ? RESULTATS[fait as keyof typeof RESULTATS] : null };
 };
 
-export const actions: Actions = gestesRemplacement;
+export const actions: Actions = { ...gestesRemplacement, ...gestesGardes };

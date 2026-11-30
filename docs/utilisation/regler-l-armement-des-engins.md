@@ -8,7 +8,12 @@ Réservé à qui gère les rôles du centre : le chef de centre, son adjoint, le
 4. Réglez chaque poste avec − et + (CA tout engins, CA 1 agrès, conducteur, CE, agent) : de 1 à 8 postes en tout.
 5. Appuyez sur « Enregistrer ». Le message « Règles d'armement enregistrées. » apparaît.
 
-Le FPT guide le planning d'été. S'il est armé, les autres le sont.
+Pour choisir l'engin témoin, celui qui est calculé (s'il est armé, les autres le sont) :
+
+1. Sous « Engin témoin », choisissez l'engin (par défaut, le FPT).
+2. Appuyez sur « Enregistrer le témoin ». Le message « Engin témoin enregistré. » apparaît.
+
+Le témoin sert à l'armement des gardes des 7 prochains jours, au planning d'été et à la proposition de l'année suivante. Les gardes sont recalculées aussitôt.
 
 Un type ajouté par le centre (un CCF, par exemple) a aussi sa ligne. Tant qu'il n'est pas réglé, il compte un CA 1 agrès, un CE et un agent. Depuis la page d'un engin à la fiche vide, **Régler son armement** ouvre directement son réglage.
 

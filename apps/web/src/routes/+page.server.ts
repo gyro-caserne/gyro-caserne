@@ -4,6 +4,7 @@ import { accueilDe, astreinteDe, apercusDesMurs, fetesPourMoi, lienPriseOuvert, 
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { aNePasManquerDe } from '#lib/server/a-faire.ts';
 import { gestes } from '#lib/server/gestes-mur.ts';
+import { gestesGardes } from '#lib/server/gestes-gardes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -34,5 +35,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 // « À ne pas manquer » : prise de connaissance et réponse à un événement sur place. Le socle vérifie les droits.
 export const actions: Actions = {
 	prendreConnaissance: ({ locals, request }) => gestes.prendreConnaissance({ locals, params: {}, request }),
-	repondre: ({ locals, request }) => gestes.repondre({ locals, params: {}, request })
+	repondre: ({ locals, request }) => gestes.repondre({ locals, params: {}, request }),
+	// La carte d'une garde non armée : venir en renfort, confirmer ou décliner, se retirer.
+	...gestesGardes
 };

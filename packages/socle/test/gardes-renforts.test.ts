@@ -4,6 +4,9 @@ import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { gardesDuMatin } from '../src/gardes/reveil.ts';
 import { deciderRenfort, proposerRenfort, retirerRenfort } from '../src/gardes/renforts.ts';
 import { avisArmement, gardeArmement, renfortGarde } from '../src/schema.ts';
+import { planningDe } from '../src/planning/annee.ts';
+import { astreinteDe } from '../src/planning/astreinte.ts';
+import { agendaDe, monLienAgenda } from '../src/planning/agenda.ts';
 import { jeuGardes, maintenant, reglage } from './gardes-jeu.ts';
 
 const VENDREDI = '2026-11-13T18:00';
@@ -59,5 +62,18 @@ describe('renforts « Je peux venir »', () => {
 		const [r] = await base.select().from(renfortGarde);
 		await deciderRenfort(base, a(p.chef), r!.id, false, maintenant, reglage);
 		expect(await avis()).toContainEqual({ personneId: p.alice, titre: 'Renfort non retenu', texte: 'Votre renfort n’est pas retenu, nuit du vendredi 13 novembre, de 18 h à 6 h.' });
+	});
+
+	it('confirmé : au planning (à part de l’équipe), sur la plaque et dans l’agenda de l’agent ; sans renfort, le planning ne change pas', async () => {
+		const { base, p, a } = await jeu();
+		expect(await planningDe(base, a(p.chloe), 2026, maintenant, reglage)).not.toHaveProperty('renforts');
+		await proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage);
+		const [r] = await base.select().from(renfortGarde);
+		await deciderRenfort(base, a(p.chef), r!.id, true, maintenant, reglage);
+		expect(await planningDe(base, a(p.chloe), 2026, maintenant, reglage)).toMatchObject({ renforts: [{ debut: VENDREDI, fin: '2026-11-14T06:00', nom: 'Chloe Test', moi: true }] });
+		expect(await planningDe(base, a(p.bruno), 2026, maintenant, reglage)).toMatchObject({ renforts: [{ nom: 'Chloe Test', moi: false }] });
+		expect((await astreinteDe(base, a(p.chloe), maintenant, reglage))?.renforts).toEqual([{ debut: VENDREDI, fin: '2026-11-14T06:00' }]);
+		const lien = await monLienAgenda(base, a(p.chloe), maintenant);
+		expect(await agendaDe(base, lien, maintenant, reglage)).toContain('SUMMARY:Renfort\r\n');
 	});
 });

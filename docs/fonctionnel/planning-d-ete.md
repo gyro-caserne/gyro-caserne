@@ -42,7 +42,7 @@ Les règles d'armement sont dans Réglages, « Armement des engins » (droit `GE
 - Une personne tient **un seul poste** ; l'appli cherche la meilleure répartition des présents sur les postes.
 - Un agent **plus qualifié tient un poste en dessous** : un CA tout engins peut être CA 1 agrès ou CE, un CA 1 agrès peut être CE, un COD2 tient le poste COD1 ; tout le monde peut être agent.
 - Les aptitudes du centre sont reliées à chaque niveau (CA2, CA1, CE, COD2, COD1 par défaut) : les noms varient d'un centre à l'autre.
-- Seul le **FPT** est calculé : s'il est armé, les autres le sont. VSAV et VTU sont enregistrés pour plus tard.
+- Seul l'**engin témoin** est calculé (le FPT par défaut, réglable dans Réglages, « Armement des engins ») : s'il est armé, les autres le sont. Voir [Composition des gardes](composition-des-gardes.md).
 - Un agent inapte temporaire peut être présent mais ne tient aucun poste.
 
 ## Après la publication

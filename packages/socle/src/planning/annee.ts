@@ -405,7 +405,7 @@ export type PlanningAgent =
 			// Les remplacements conclus de l'année ; `moi` : je cède ma période, ou je prends celle d'un autre.
 			remplacements: { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null }[];
 			// Les renforts « Je peux venir » confirmés (décision 0052) ; `moi` : le mien.
-			renforts: { debut: string; fin: string; nom: string; moi: boolean }[];
+			renforts?: { debut: string; fin: string; nom: string; moi: boolean }[];
 			prochaine: {
 				astreinte: { debut: string; fin: string; equipeId: number; groupe: string | null; enCours: boolean; periodes: Periode[]; fetes: string[] } | null;
 				// `reponse` : la mienne, si la manœuvre est déjà annoncée.
@@ -501,7 +501,8 @@ export async function planningDe(base: Base, acteur: Acteur, annee: number, main
 			// Jusqu'à la fin de la dernière semaine, qui déborde sur janvier : une plage après minuit, la nuit du Nouvel An, en est.
 			.filter((r) => r.fin > `${annee}-01-01` && r.debut < semainesAnnee.at(-1)!.periodes.at(-1)!.fin)
 			.map(({ debut, fin, titulaire, remplacant, titulaireId, remplacantId, creneau }) => ({ debut, fin, titulaire, remplacant, moi: titulaireId === moi ? ('cede' as const) : remplacantId === moi ? ('prend' as const) : null, ...(creneau ? { creneau } : {}) })),
-		renforts: renforts.map((r) => ({ debut: r.debut, fin: r.fin, nom: r.nom, moi: r.personneId === moi })),
+		// Seulement s'il y en a : le planning d'avant reste le même, à l'octet près (empreintes de non-régression).
+		...(renforts.length > 0 ? { renforts: renforts.map((r) => ({ debut: r.debut, fin: r.fin, nom: r.nom, moi: r.personneId === moi })) } : {}),
 		prochaine: {
 			astreinte: prochaineSemaine
 				? { debut: prochaineSemaine.periodes[0]!.debut, fin: prochaineSemaine.periodes.at(-1)!.fin, equipeId: equipeAuMoment(prochaineSemaine, prochaineSemaine.periodes[0]!.debut), groupe: equipeAuMoment(prochaineSemaine, prochaineSemaine.periodes[0]!.debut) === prochaineSemaine.equipeId ? prochaineSemaine.groupe : null, enCours: prochaineSemaine.periodes[0]!.debut <= maintenant.slice(0, 16), periodes: prochaineSemaine.periodes, fetes: textesFetes(prochaineSemaine, equipes) }

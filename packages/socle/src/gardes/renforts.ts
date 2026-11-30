@@ -85,6 +85,7 @@ export async function deciderRenfort(base: Base, acteur: Acteur, id: number, oui
 	const m = maintenant.slice(0, 16);
 	const { r, ctx } = await lireRenfort(base, id, maintenant, reglage);
 	if (!chefsDeLaGarde(ctx.chefs, r.equipeId ?? 0).includes(moi)) throw new RefusDroit('VALIDER_REMPLACEMENT', r.equipeId === null ? { type: 'centre' } : { type: 'equipe', id: r.equipeId }, 'Réservé au chef de garde, au chef de centre et à l’adjoint');
+	if (r.personneId === moi) throw new RefusDroit('VALIDER_REMPLACEMENT', { type: 'centre' }, 'Un autre chef confirme votre renfort');
 	if (r.etat !== 'propose') throw dejaTraite(ctx, r);
 	if (r.debut <= m) throw new DonneeInvalide('Garde déjà commencée');
 	const etat: 'confirme' | 'decline' = oui ? 'confirme' : 'decline';
