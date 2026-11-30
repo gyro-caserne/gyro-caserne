@@ -7,6 +7,7 @@ import type { Acteur } from './droits.ts';
 import { STATUTS_AVEC_ACCES, type ReponseEvenement } from './listes.ts';
 import { estConvoque, estMembre, mursEtAppartenances, type CleMur, type Mur } from './murs.ts';
 import { requetePourMoi } from './remplacements/lectures.ts';
+import { besoinsDe, requeteBesoins, type Besoin } from './gardes/lectures.ts';
 import { texteDemande } from './remplacements/tranches.ts';
 import { PALIERS_PAR_DEFAUT } from './anciennete-calcul.ts';
 import { avisAnciennete, personne, priseConnaissance, profil, publication, reglageAnciennete, reponseEvenement, souhaitAnniversaire, visiteMur, voteSondage } from './schema.ts';
@@ -21,6 +22,8 @@ export type ANePasManquer = {
 	nouveautes: { cle: CleMur; nom: string; nombre: number }[];
 	// Les demandes de remplacement reçues qui attendent une réponse.
 	remplacements: { id: number; titre: string; sous: string; debut: string }[];
+	// Les gardes non armées où la personne peut agir (décision 0052) : venir, répondre, confirmer un renfort.
+	besoins: Besoin[];
 };
 
 const RECENT = 30;
@@ -39,7 +42,7 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 	exigerDate(aujourdhui);
 	exigerDateHeure(maintenant, 'Date');
 	const { murs, appartenances } = await mursEtAppartenances(base, acteur, aujourdhui);
-	if (murs.length === 0) return { annonces: [], evenements: [], sondages: [], epinglees: [], nouveautes: [], remplacements: [] };
+	if (murs.length === 0) return { annonces: [], evenements: [], sondages: [], epinglees: [], nouveautes: [], remplacements: [], besoins: [] };
 
 	// Le super administrateur n'a pas de fiche : 0 ne désigne personne.
 	const moi = acteur.type === 'personne' ? acteur.id : 0;
@@ -54,7 +57,7 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 	const aTraiter = murs.filter((m) => !m.lectureSeule && estMembre(appartenances, m.cle)).map((m) => m.cle);
 	const surSesMurs = inArray(publication.mur, aTraiter);
 
-	const [annonces, evenements, sondages, epinglees, nouveautes, remplacements] = await base.batch([
+	const [annonces, evenements, sondages, epinglees, nouveautes, remplacements, besoins] = await base.batch([
 		base
 			.select(champs)
 			.from(publication)
@@ -85,7 +88,9 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 			.leftJoin(visiteMur, and(eq(visiteMur.personneId, moi), eq(visiteMur.mur, publication.mur)))
 			.where(and(pasDeMoi, sql`${publication.creeLe} > coalesce(${visiteMur.vueLe}, ${ajouterJours(aujourdhui, -SANS_VISITE)})`))
 			.groupBy(publication.mur),
-		requetePourMoi(base, moi, maintenant)
+		requetePourMoi(base, moi, maintenant),
+		// L'état stocké des gardes : lu, jamais recalculé.
+		requeteBesoins(base, moi, maintenant)
 	]);
 
 	const parCle = new Map<string, Mur>(murs.map((m) => [m.cle, m]));
@@ -111,6 +116,7 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 			sous: r.genre === 'manoeuvre' ? 'Échange de manœuvre' : texteDemande(JSON.parse(r.periodes), r.creneau === 1),
 			debut: r.debut
 		})),
+		besoins: acteur.type === 'personne' ? besoinsDe(besoins, moi) : [],
 		nouveautes: murs.flatMap((m) => {
 			const nombre = nouveautes.find((n) => n.mur === m.cle)?.nombre ?? 0;
 			return nombre > 0 ? [{ cle: m.cle, nom: m.nom, nombre }] : [];

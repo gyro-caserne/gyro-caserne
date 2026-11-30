@@ -4,6 +4,7 @@ import { maintenantParis } from '#lib/aujourdhui.ts';
 import { champ, echecPlanning } from '#lib/server/formulaire-planning.ts';
 import { anneeDe, connecte, ouRefus } from '#lib/server/planning.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 // Par-dessus l'été (+layout.server.ts) : ?plage= ouvre une plage pour y ajouter ou retirer un agent, calculée seule ;
 // ?panneau= ouvre la période ou la confirmation de « Recalculer ».
@@ -44,7 +45,7 @@ export const actions: Actions = {
 	ajuster: async ({ locals, request, url }) => {
 		const f = await request.formData();
 		const present = champ(f, 'present') === 'oui';
-		return agir(locals, 'plage', present ? 'Agent ajouté.' : 'Agent retiré.', (m) => ajusterPlage(locals.base, locals.acteur!, anneeDe(url), champ(f, 'debut'), Number(champ(f, 'personne')), present, m, centre.astreinte));
+		return agir(locals, 'plage', present ? 'Agent ajouté.' : 'Agent retiré.', (m) => etRecalculer(locals, ajusterPlage(locals.base, locals.acteur!, anneeDe(url), champ(f, 'debut'), Number(champ(f, 'personne')), present, m, centre.astreinte)));
 	},
 	relancer: async ({ locals, url }) => {
 		connecte(locals);
@@ -55,5 +56,5 @@ export const actions: Actions = {
 			return echecPlanning(erreur, 'relancer');
 		}
 	},
-	publier: async ({ locals, url }) => agir(locals, 'publier', 'L’été est publié. Le planning de chacun le suit.', (m) => publierEte(locals.base, locals.acteur!, anneeDe(url), m, centre.astreinte))
+	publier: async ({ locals, url }) => agir(locals, 'publier', 'L’été est publié. Le planning de chacun le suit.', (m) => etRecalculer(locals, publierEte(locals.base, locals.acteur!, anneeDe(url), m, centre.astreinte)))
 };

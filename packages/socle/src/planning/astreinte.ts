@@ -9,12 +9,14 @@ import { releveDe } from '../prises.ts';
 import { groupeDeLaSemaine, nomsDeGroupes, requeteEtes } from './groupes.ts';
 import { heuresDe, lirePlage, requeteFetes, requetePlagesPubliees, textesFetes } from './plages.ts';
 import { courtsCedes, requeteCourtsCedes } from '../remplacements/effectifs.ts';
+import { requeteRenforts } from '../gardes/lectures.ts';
 
 // `fetes` : les fêtes du centre de la semaine, avec l'équipe imposée (« Sainte-Barbe, samedi 5 décembre, Équipe 3 de 18 h à 2 h »).
 export type Astreinte = { debut: string; fin: string; equipe: EquipePlanning; enCours: boolean; mienne: boolean; periodes: Periode[]; fetes?: string[] };
 // À l'Accueil, en plus : mes plages courtes cédées du jour, pas encore finies (qui me remplace quelques heures), et la relève en cours
 // (prise de garde), aux horaires de son année.
-export type AstreinteAccueil = Astreinte & { courtsCedes: (Periode & { remplacant: string; creneau?: true })[]; releve: string };
+// `renforts` : mes renforts confirmés pas encore finis (décision 0052).
+export type AstreinteAccueil = Astreinte & { courtsCedes: (Periode & { remplacant: string; creneau?: true })[]; releve: string; renforts: Periode[] };
 
 // La fenêtre cherchée d'abord, en semaines après aujourd'hui.
 const FENETRE_SEMAINES = 8;
@@ -29,7 +31,7 @@ export async function astreinteDe(base: Base, acteur: Acteur, maintenant: string
 	const moi = acteur.type === 'personne' ? acteur.id : 0;
 	// La semaine en cours a pu commencer l'année d'avant.
 	// Dans le même batch : mes courts cédés, lus seulement pour aujourd'hui (pas d'aller-retour de plus).
-	const [annees, changees, equipes, affectations, lignesPlages, etes, lignesCourts, fetes] = await base.batch([
+	const [annees, changees, equipes, affectations, lignesPlages, etes, lignesCourts, fetes, renforts] = await base.batch([
 		// Jusqu'à l'année d'après la suivante : ses horaires règlent la fin de la dernière semaine de la suivante.
 		base.select().from(anneePlanning).where(and(gte(anneePlanning.annee, annee - 1), lte(anneePlanning.annee, annee + 2))),
 		base.select().from(semaineChangee).where(and(gte(semaineChangee.debut, `${annee - 1}-12-01`), lte(semaineChangee.debut, `${annee + 1}-12-31`))),
@@ -39,7 +41,9 @@ export async function astreinteDe(base: Base, acteur: Acteur, maintenant: string
 		requeteEtes(base),
 		requeteCourtsCedes(base, moi, m.slice(0, 10), ajouterJours(m.slice(0, 10), -1)),
 		// Les fêtes du centre de ces années : quelques lignes.
-		requeteFetes(base, `${annee - 1}-12-01`, `${annee + 1}-12-31`)
+		requeteFetes(base, `${annee - 1}-12-01`, `${annee + 1}-12-31`),
+		// Mes renforts confirmés de la semaine qui vient (quelques lignes au plus).
+		requeteRenforts(base, ajouterJours(m.slice(0, 10), -1), ajouterJours(m.slice(0, 10), 8), moi)
 	]);
 	const plages = lignesPlages.map(lirePlage);
 	const fin = (s: SemaineCalculee) => s.periodes.at(-1)!.fin;
@@ -85,5 +89,5 @@ export async function astreinteDe(base: Base, acteur: Acteur, maintenant: string
 	const trouvee = equipes.find((x) => x.id === id);
 	const groupe = id === semaine.equipeId ? groupeDeLaSemaine(etes, nomsDeGroupes(equipes), semaine) : null;
 	const e = trouvee ? { id: trouvee.id, nom: groupe ?? trouvee.nom, couleur: trouvee.couleur } : { id, nom: 'Équipe archivée', couleur: '#8a949e' };
-	return { debut: semaine.periodes[0]!.debut, fin: fin(semaine), equipe: e, enCours: semaine.periodes[0]!.debut <= m, mienne: aMoi, periodes: semaine.periodes, fetes: textesFetes(semaine, equipes), courtsCedes: courtsCedes(lignesCourts, m), releve: releveDe(m, reglages) };
+	return { debut: semaine.periodes[0]!.debut, fin: fin(semaine), equipe: e, enCours: semaine.periodes[0]!.debut <= m, mienne: aMoi, periodes: semaine.periodes, fetes: textesFetes(semaine, equipes), courtsCedes: courtsCedes(lignesCourts, m), releve: releveDe(m, reglages), renforts: renforts.filter((r) => r.fin > m).map(({ debut, fin }) => ({ debut, fin })) };
 }

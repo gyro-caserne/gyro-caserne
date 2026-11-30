@@ -1,4 +1,5 @@
 import { and, sql, type SQL } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { Base } from '../base.ts';
 import { instruction } from '../base.ts';
 import { LIBELLES_POSTE, type Poste } from '../armement.ts';
@@ -51,10 +52,10 @@ export function texteAlerte(t: TrancheGarde, temoin: string): string {
 }
 
 // Les écritures d'un état calculé : ses morceaux remplacent ceux des mêmes tranches, puis les alertes. `recapitulatif` : au réveil.
-export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoin'>, tranches: TrancheGarde[], maintenant: string, si?: SQL) {
+export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoin'>, tranches: TrancheGarde[], maintenant: string, si?: SQL): BatchItem<'sqlite'>[] {
 	if (tranches.length === 0) return [];
 	const lignes = tranches.flatMap((t) => t.morceaux.map((m) => ({ debut: m.debut, fin: m.fin, tranche: t.debut, trancheFin: t.fin, equipeId: t.equipeId, arme: m.arme ? 1 : 0, manque: JSON.stringify(m.manque), candidats: JSON.stringify(m.candidats) })));
-	const ecritures = [
+	const ecritures: BatchItem<'sqlite'>[] = [
 		instruction(base, sql`delete from ${gardeArmement} where ${gardeArmement.tranche} in (select value from json_each(${JSON.stringify(tranches.map((t) => t.debut))})) and ${et(si)}`),
 		// Une seule valeur liée pour toutes les lignes (D1 : 100 paramètres au plus par requête).
 		instruction(
@@ -115,7 +116,7 @@ export async function recalculerGardes(base: Base, maintenant: string, reglage: 
 	if (periodes && !touche(maintenant.slice(0, 16), periodes)) return;
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const ecritures = ecrituresGardes(base, ctx, gardesDe(ctx, periodes), maintenant.slice(0, 16));
-	if (ecritures.length > 0) await base.batch(ecritures as unknown as Parameters<Base['batch']>[0]);
+	if (ecritures.length > 0) await base.batch(ecritures as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
 }
 
 // Les dates d'un fait qui ne se dit qu'en jours (vacances, aptitude) : de la veille au lendemain, pour couvrir les nuits.

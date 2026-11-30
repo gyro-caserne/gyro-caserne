@@ -6,6 +6,7 @@ import { anneeValide, estFichierPlanningLu, exigerPlanning, json } from '#lib/se
 import { annoncerSiJournee } from '#lib/server/planning.ts';
 import { enArrierePlan } from '#lib/server/notifier.ts';
 import type { RequestHandler } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 // Corps : { annee, lu }. Tout est appliqué d'un bloc ; les convoqués des manœuvres annoncées qui changent sont prévenus.
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -14,7 +15,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	if (corps === undefined) return pasDuJson();
 	if (!estFichierPlanningLu(corps?.lu)) return json({ message: 'Fichier mal formé' }, { status: 400 });
 	try {
-		const { changees } = await appliquerPlanning(locals.base, acteur, anneeValide(corps.annee), corps.lu, maintenantParis(), centre.astreinte, centre.manoeuvres);
+		const { changees } = await etRecalculer(locals, appliquerPlanning(locals.base, acteur, anneeValide(corps.annee), corps.lu, maintenantParis(), centre.astreinte, centre.manoeuvres));
 		for (const id of changees) enArrierePlan(locals, () => manoeuvreChangee(locals.base, id, maintenantParis(), acteur));
 		annoncerSiJournee(locals);
 		return json({ ok: true });

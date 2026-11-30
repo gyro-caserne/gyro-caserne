@@ -3,6 +3,7 @@ import { enregistrerAptitude, listerAptitudes, retirerAptitude } from '@gyro-cas
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { accesReglages, echec, numero, texte } from '#lib/server/formulaire-reglages.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const { listes, base } = await accesReglages(locals, aujourdhuiParis());
@@ -29,7 +30,7 @@ export const actions: Actions = {
 		const { acteur, base } = await accesReglages(locals, aujourdhuiParis());
 		const id = numero(texte(await request.formData(), 'id')) ?? 0;
 		try {
-			await retirerAptitude(base, acteur, id, maintenantParis());
+			await etRecalculer(locals, retirerAptitude(base, acteur, id, maintenantParis()));
 		} catch (erreur) {
 			return echec(erreur, `aptitude:${id}`);
 		}

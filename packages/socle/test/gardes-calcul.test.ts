@@ -60,7 +60,7 @@ describe('armement des gardes, le calcul', () => {
 
 	it('un renfort confirmé compte ; proposé, non, et il ne peut plus proposer', async () => {
 		const { base, p, equipes } = await jeuGardes();
-		const ligne = { debut: NUIT_VENDREDI_13, fin: '2026-11-14T06:00', tranche: NUIT_VENDREDI_13, equipeId: equipes[1]!, creeLe: maintenant };
+		const ligne = { debut: NUIT_VENDREDI_13, fin: '2026-11-14T06:00', tranche: NUIT_VENDREDI_13, trancheFin: '2026-11-14T06:00', equipeId: equipes[1]!, creeLe: maintenant };
 		await base.insert(renfortGarde).values({ ...ligne, personneId: p.chloe, etat: 'propose' });
 		let vendredi = gardesDe(await lireContexte(base, maintenant, reglage))[4]!;
 		expect(vendredi.morceaux[0]).toMatchObject({ arme: false });

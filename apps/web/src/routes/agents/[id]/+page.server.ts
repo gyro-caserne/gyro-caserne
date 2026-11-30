@@ -30,6 +30,7 @@ import { maintenantParis } from '#lib/aujourdhui.ts';
 import { finir, nommer, terminer } from '#lib/server/actions-attribution.ts';
 import { echec, exigerGestion, lireFormulaire, type Reponse } from '#lib/server/formulaire-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 async function lireFiche(locals: App.Locals, brut: string) {
 	const { acteur, aujourdhui } = await exigerGestion(locals);
@@ -128,7 +129,7 @@ export const actions: Actions = {
 		return geste(
 			locals,
 			params.id,
-			(acteur, id) => donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()),
+			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis())),
 			'Aptitude enregistrée',
 			valeurs
 		);
@@ -137,7 +138,7 @@ export const actions: Actions = {
 	oterAptitude: async ({ locals, params, request }) => {
 		const formulaire = await request.formData();
 		const aptitudeId = Number(formulaire.get('aptitudeId'));
-		return geste(locals, params.id, (acteur, id) => oterAptitude(locals.base, acteur, id, aptitudeId, maintenantParis()), 'Aptitude retirée');
+		return geste(locals, params.id, (acteur, id) => etRecalculer(locals, oterAptitude(locals.base, acteur, id, aptitudeId, maintenantParis())), 'Aptitude retirée');
 	},
 
 	fiche: async ({ locals, params, request }) => {
@@ -186,8 +187,8 @@ export const actions: Actions = {
 		if (brut !== 'aucune' && !/^\d+$/.test(brut)) return fail<Reponse>(400, { erreurs: { equipeId: 'Choix inconnu' } });
 		const equipeId = brut === 'aucune' ? null : Number(brut);
 		try {
-			if (equipeId === null) await retirerEquipe(locals.base, acteur, id, aujourdhui);
-			else await affecterEquipe(locals.base, acteur, id, equipeId, aujourdhui, aujourdhui);
+			if (equipeId === null) await etRecalculer(locals, retirerEquipe(locals.base, acteur, id, aujourdhui));
+			else await etRecalculer(locals, affecterEquipe(locals.base, acteur, id, equipeId, aujourdhui, aujourdhui));
 		} catch (erreur) {
 			if (erreur instanceof DonneeInvalide && erreur.message === 'Aucune équipe en cours') return { succes: true, message: 'Aucune équipe à retirer.', bloc: 'equipe' };
 			return echec(erreur, { valeurs: { equipeId: brut } });
@@ -205,7 +206,7 @@ export const actions: Actions = {
 		if (statut === 'parti' && formulaire.get('confirmation') !== 'oui')
 			return fail<Reponse>(400, { erreurs: { confirmation: 'Cochez « Je confirme » pour déclarer le départ.' }, valeurs });
 		try {
-			await changerStatut(locals.base, locals.basePhotos, acteur, id, statut, maintenantParis());
+			await etRecalculer(locals, changerStatut(locals.base, locals.basePhotos, acteur, id, statut, maintenantParis()));
 		} catch (erreur) {
 			return echec(erreur, { valeurs });
 		}

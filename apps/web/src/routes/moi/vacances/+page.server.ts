@@ -3,6 +3,7 @@ import { ajouterMesVacances, DonneeInvalide, mesVacances, retirerMesVacances, to
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { champ } from '#lib/server/formulaire-planning.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const { acteur, base } = locals;
@@ -33,11 +34,11 @@ export const actions: Actions = {
 	ajouter: async ({ locals, request }) => {
 		const f = await request.formData();
 		const valeurs = { debut: champ(f, 'debut'), fin: champ(f, 'fin') };
-		return agir(locals, 'Période ajoutée.', (m) => ajouterMesVacances(locals.base, locals.acteur!, Number(champ(f, 'annee')), valeurs, m), valeurs);
+		return agir(locals, 'Période ajoutée.', (m) => etRecalculer(locals, ajouterMesVacances(locals.base, locals.acteur!, Number(champ(f, 'annee')), valeurs, m)), valeurs);
 	},
 	retirer: async ({ locals, request }) => {
 		const id = Number(champ(await request.formData(), 'id'));
-		return agir(locals, 'Période retirée.', (m) => retirerMesVacances(locals.base, locals.acteur!, id, m));
+		return agir(locals, 'Période retirée.', (m) => etRecalculer(locals, retirerMesVacances(locals.base, locals.acteur!, id, m)));
 	},
 	toutLete: async ({ locals, request }) => {
 		const annee = Number(champ(await request.formData(), 'annee'));

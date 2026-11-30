@@ -1186,6 +1186,7 @@ export const renfortGarde = sqliteTable(
 		debut: text('debut').notNull(),
 		fin: text('fin').notNull(),
 		tranche: text('tranche').notNull(),
+		trancheFin: text('tranche_fin').notNull(),
 		equipeId: integer('equipe_id'),
 		etat: text('etat', { enum: ETATS_RENFORT }).notNull(),
 		creeLe: text('cree_le').notNull(),

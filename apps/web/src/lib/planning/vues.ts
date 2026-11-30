@@ -9,9 +9,11 @@ import { dansLaSemaine, finDeSemaine, jourLong } from './dates.ts';
 export type Mode = 'moi' | 'equipes';
 // `creneau` : un remplacement sur un créneau, dit par ses heures.
 export type Remplacement = { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: boolean };
-export type Donnees = { annee: number; feries: { date: string; nom: string }[]; vacances: Vacances[]; manoeuvres: { id: number; debut: string; theme: string; convoque: boolean }[]; remplacements: Remplacement[]; equipes?: { id: number; nom: string }[] };
-export type Repere = { genre: 'ferie' | 'vacances' | 'manoeuvre' | 'fete' | 'remplacement'; texte: string; date: string };
-export const SIGNES: Record<Repere['genre'], string> = { ferie: 'Férié', vacances: 'Vacances', manoeuvre: 'Manœuvre', fete: 'Fête', remplacement: 'Remplacement' };
+// Un renfort « Je peux venir » confirmé (décision 0052) : `moi` s'il s'agit de moi.
+export type Renfort = { debut: string; fin: string; nom: string; moi: boolean };
+export type Donnees = { annee: number; feries: { date: string; nom: string }[]; vacances: Vacances[]; manoeuvres: { id: number; debut: string; theme: string; convoque: boolean }[]; remplacements: Remplacement[]; renforts?: Renfort[]; equipes?: { id: number; nom: string }[] };
+export type Repere = { genre: 'ferie' | 'vacances' | 'manoeuvre' | 'fete' | 'remplacement' | 'renfort'; texte: string; date: string };
+export const SIGNES: Record<Repere['genre'], string> = { ferie: 'Férié', vacances: 'Vacances', manoeuvre: 'Manœuvre', fete: 'Fête', remplacement: 'Remplacement', renfort: 'Renfort' };
 
 const lendemain = (date: string) => ajouterJours(date, 1);
 const contient = (s: SemaineCalculee, moment: string) => s.periodes.some((p) => p.debut <= moment && moment < p.fin);
@@ -41,6 +43,12 @@ export function reperesDe(s: SemaineCalculee, d: Donnees, mode: Mode, jour = fal
 		if (!p || (mode === 'moi' && r.moi === null)) continue;
 		// Une plage après minuit va au jour de sa nuit, celui où la nuit est dite.
 		liste.push({ genre: 'remplacement', texte: texteRemplacement(r, true), date: (estNuit(p) ? p.debut : r.debut).slice(0, 10) });
+	}
+	// Les renforts confirmés, rangés à part des plages d'été ; en mode « moi », seulement les miens.
+	for (const r of d.renforts ?? []) {
+		const p = s.periodes.find((x) => x.debut <= r.debut && r.debut < x.fin);
+		if (!p || (mode === 'moi' && !r.moi)) continue;
+		liste.push({ genre: 'renfort', texte: `${r.moi ? 'je viens' : `${r.nom} vient`} en renfort, ${texteCreneau(r)}`, date: (estNuit(p) ? p.debut : r.debut).slice(0, 10) });
 	}
 	// Les fêtes du centre : l'équipe imposée pendant leurs heures, dites au jour où elles commencent.
 	for (const i of s.imposees ?? []) {

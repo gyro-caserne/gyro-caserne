@@ -3,6 +3,7 @@ import { armementDuCentre, enginTemoin, enregistrerArmement, listerAptitudes, NI
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { accesReglages, echec, numero, texte } from '#lib/server/formulaire-reglages.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 // ?engin= ouvre le panneau de cet engin.
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -24,7 +25,7 @@ export const actions: Actions = {
 			...(f.has('temoin') ? { temoin: texte(f, 'temoin') ?? '' } : actuel.temoin === undefined ? {} : { temoin: actuel.temoin })
 		};
 		try {
-			await enregistrerArmement(base, acteur, voulu, maintenantParis());
+			await etRecalculer(locals, enregistrerArmement(base, acteur, voulu, maintenantParis()));
 		} catch (erreur) {
 			return echec(erreur, 'armement');
 		}

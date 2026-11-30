@@ -1,4 +1,4 @@
-import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from './lib/aujourdhui.ts';
 import { envoyerCourriel, type EnvCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
@@ -53,6 +53,8 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 					taches.push(rappelsEte(base, maintenant).catch((e) => console.error('Rappels de l’été', resumeErreur(e))));
 					// La veille d'une relève : l'équipe d'astreinte sans chef de garde, en urgence au chef de centre et à l'adjoint (rien n'est lu les autres jours).
 					taches.push(equipeSansChefDemain(base, maintenant, centre.astreinte).catch((e) => console.error('Équipe sans chef', resumeErreur(e))));
+					// L'armement des gardes des 7 prochains jours : refait pour le jour qui entre, urgence aux chefs pour une garde non armée (décision 0052).
+					taches.push(gardesDuMatin(base, maintenant, centre.astreinte).catch((e) => console.error('Armement des gardes', resumeErreur(e))));
 					// Les paliers d'ancienneté dans 30 jours : la cloche du chef et de l'adjoint, et un e-mail qui les liste (rien sans palier, jamais deux fois).
 					taches.push(
 						ancienneteDuMatin(base, maintenant)

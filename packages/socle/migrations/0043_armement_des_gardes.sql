@@ -35,6 +35,7 @@ CREATE TABLE `renfort_garde` (
 	`debut` text NOT NULL,
 	`fin` text NOT NULL,
 	`tranche` text NOT NULL,
+	`tranche_fin` text NOT NULL,
 	`equipe_id` integer,
 	`etat` text NOT NULL,
 	`cree_le` text NOT NULL,

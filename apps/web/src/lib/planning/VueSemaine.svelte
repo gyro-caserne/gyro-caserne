@@ -246,7 +246,8 @@
 	.manoeuvre .signe {
 		color: var(--statut-info-texte);
 	}
-	.remplacement .signe {
+	.remplacement .signe,
+	.renfort .signe {
 		color: var(--statut-alerte-texte);
 	}
 </style>

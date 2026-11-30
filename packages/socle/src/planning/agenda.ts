@@ -6,6 +6,7 @@ import { DonneeInvalide } from '../erreurs.ts';
 import { affectationEquipe, cleAgenda } from '../schema.ts';
 import { equipeAuMoment, fetes, reglagesDe, type Reglage } from './calendrier.ts';
 import { effectifs, requeteConclues } from '../remplacements/effectifs.ts';
+import { requeteRenforts } from '../gardes/lectures.ts';
 import { soustraire } from '../remplacements/tranches.ts';
 import { anneesPubliees, convoque, equipeLe, lectures, vueManoeuvre } from './annee.ts';
 import { groupeDeLaSemaine, nomsDeGroupes, requeteEtes } from './groupes.ts';
@@ -133,8 +134,8 @@ export async function agendaDe(base: Base, fichier: string, maintenant: string, 
 	if (!(await aLeDroit(base, { type: 'personne', id }, 'VOIR_PLANNING', { type: 'centre' }, aujourdhui))) return null;
 
 	const annee = Number(aujourdhui.slice(0, 4));
-	const [[annees, changees, manoeuvres, , equipes, , conclues, lignesPlages, etes, lignesFetes], affectations] = await Promise.all([
-		base.batch([...lectures(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`), requeteConclues(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`, id), requetePlagesPubliees(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`), requeteEtes(base), requeteFetes(base, `${annee - 1}-01-01`, ajouterJours(`${annee + 1}-12-31`, 8))]),
+	const [[annees, changees, manoeuvres, , equipes, , conclues, lignesPlages, etes, lignesFetes, renforts], affectations] = await Promise.all([
+		base.batch([...lectures(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`), requeteConclues(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`, id), requetePlagesPubliees(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`), requeteEtes(base), requeteFetes(base, `${annee - 1}-01-01`, ajouterJours(`${annee + 1}-12-31`, 8)), requeteRenforts(base, `${annee - 1}-01-01`, `${annee + 1}-12-31`, id)]),
 		base.select({ equipeId: affectationEquipe.equipeId, debut: affectationEquipe.debut, fin: affectationEquipe.fin }).from(affectationEquipe).where(eq(affectationEquipe.personneId, id))
 	]);
 	const nom = (equipeId: number) => equipes.find((e) => e.id === equipeId)?.nom ?? 'Équipe';
@@ -146,6 +147,8 @@ export async function agendaDe(base: Base, fichier: string, maintenant: string, 
 	const remplacements = effectifs(conclues);
 	const cedees = remplacements.filter((r) => r.titulaireId === id);
 	for (const r of remplacements.filter((x) => x.remplacantId === id)) evenements.push({ uid: `remplacement-${r.debut}`, debut: r.debut, fin: r.fin, titre: `Remplacement de ${r.titulaire}` });
+	// Ses renforts confirmés (décision 0052).
+	for (const r of renforts) evenements.push({ uid: `renfort-${r.debut}`, debut: r.debut, fin: r.fin, titre: 'Renfort' });
 	for (const [a, semaines] of publiees) {
 		for (const s of semaines) {
 			// En été publié, mes plages seulement (renfort compris).
