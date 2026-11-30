@@ -7,8 +7,8 @@ import { lecturesAgents } from '../murs.ts';
 import { appliquerFetes, reglagesDe, type FeteCentre, type Periode, type Reglage, type SemaineCalculee } from '../planning/calendrier.ts';
 import { equipeLe, semainesCalculees } from '../planning/annee.ts';
 import { validesLe } from '../aptitudes.ts';
-import { aptitudesCouvertes, reglageArmementDe, requeteArmement } from '../armement.ts';
-import { affectationEquipe, anneePlanning, aptitude, aptitudeAgent, attribution, demandeRemplacement, equipe, personne, responsabilite, semaineChangee, vacancesAgent } from '../schema.ts';
+import { aptitudesCouvertes, enginTemoin, reglageArmementDe, requeteArmement } from '../armement.ts';
+import { affectationEquipe, anneePlanning, aptitude, aptitudeAgent, attribution, demandeRemplacement, equipe, personne, renfortGarde, responsabilite, semaineChangee, vacancesAgent } from '../schema.ts';
 import { enVacances, heuresDe, lirePlage, requeteFetes, requetePlagesPubliees } from '../planning/plages.ts';
 import { chevauche, heure, jourEnLettres, reunir, tranchesDe } from './tranches.ts';
 import { dureesDe, requeteDureesCourt } from './court.ts';
@@ -25,7 +25,7 @@ export const periodesDe = (json: string | null): Periode[] => (json ? (JSON.pars
 // `court` : avec les durées du remplacement court du centre (dans le même batch).
 export async function lireContexte(base: Base, maintenant: string, reglage: Reglage, court = false) {
 	const aujourdhui = maintenant.slice(0, 10);
-	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, armement, lignesCourt = []] = await base.batch([
+	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, armement, renforts, lignesCourt = []] = await base.batch([
 		base.select().from(anneePlanning),
 		base.select().from(semaineChangee),
 		base.select({ personneId: affectationEquipe.personneId, equipeId: affectationEquipe.equipeId, debut: affectationEquipe.debut, fin: affectationEquipe.fin }).from(affectationEquipe),
@@ -49,6 +49,11 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		requeteFetes(base, ajouterJours(aujourdhui, -15), ajouterJours(aujourdhui, SEMAINES_PROPOSEES * 7 + 8)),
 		// Les niveaux d'aptitudes de Réglages, Armement : un niveau couvre ceux en dessous (décision 0051).
 		requeteArmement(base),
+		// Les renforts proposés ou confirmés pas encore finis (armement des gardes) : quelques lignes.
+		base
+			.select({ id: renfortGarde.id, personneId: renfortGarde.personneId, debut: renfortGarde.debut, fin: renfortGarde.fin, tranche: renfortGarde.tranche, equipeId: renfortGarde.equipeId, etat: renfortGarde.etat, trancheePar: renfortGarde.trancheePar })
+			.from(renfortGarde)
+			.where(and(inArray(renfortGarde.etat, ['propose', 'confirme']), gte(renfortGarde.fin, aujourdhui))),
 		...(court ? [requeteDureesCourt(base)] : ([] as unknown as [ReturnType<typeof requeteDureesCourt>]))
 	]);
 	// Les semaines publiées utiles, calculées seulement si on s'en sert (l'échange de manœuvre ou la liste des demandes, non) :
@@ -62,6 +67,8 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 	const fenetre = { debut: du, fin: ajouterJours(au, 1) };
 	// Le réglage de chaque année, ses horaires compris.
 	const reglages = reglagesDe(reglage, annees);
+	// Sans réglage, les niveaux reliés aux aptitudes du même nom : celles des agents suffisent, les autres ne servent à personne.
+	const reglageArmement = reglageArmementDe(armement, aptitudes.map((a) => ({ id: a.aptitudeId, nom: a.nom })));
 	return {
 		maintenant: maintenant.slice(0, 16),
 		reglages,
@@ -77,8 +84,10 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		engages: engagesDe(demandes),
 		agents,
 		aptitudes,
-		// Sans réglage, les niveaux reliés aux aptitudes du même nom : celles des agents suffisent, les autres ne servent à personne.
-		niveaux: reglageArmementDe(armement, aptitudes.map((a) => ({ id: a.aptitudeId, nom: a.nom }))).niveaux,
+		niveaux: reglageArmement.niveaux,
+		// L'engin témoin, pour l'armement des gardes.
+		temoin: enginTemoin(reglageArmement),
+		renforts,
 		chefs,
 		equipes,
 		plages: plages.map(lirePlage),
