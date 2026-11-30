@@ -122,13 +122,15 @@ export async function ajouterMesVacances(base: Base, acteur: Acteur, annee: numb
 	return lignes[0]!.id;
 }
 
-export async function retirerMesVacances(base: Base, acteur: Acteur, id: number, maintenant: string): Promise<void> {
+// Rend la période retirée (l'armement des gardes recalcule ses jours).
+export async function retirerMesVacances(base: Base, acteur: Acteur, id: number, maintenant: string): Promise<{ debut: string; fin: string }> {
 	exigerDateHeure(maintenant, 'Date');
 	const moi = moiDe(acteur);
 	const [ligne] = await base.select().from(vacancesAgent).where(and(eq(vacancesAgent.id, id), eq(vacancesAgent.personneId, moi)));
 	if (!ligne) throw new DonneeInvalide('Période inconnue');
 	const e = await exigerEteOuvert(base, ligne.annee);
 	await base.batch([base.delete(vacancesAgent).where(eq(vacancesAgent.id, id)), repondu(base, ligne.annee, moi, 0, maintenant), ...(await prevenirSiPublie(base, e, moi, maintenant))]);
+	return { debut: ligne.debut, fin: ligne.fin };
 }
 
 // « Je suis disponible tout l'été » : les périodes données sont effacées.

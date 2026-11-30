@@ -30,7 +30,7 @@ import { maintenantParis } from '#lib/aujourdhui.ts';
 import { finir, nommer, terminer } from '#lib/server/actions-attribution.ts';
 import { echec, exigerGestion, lireFormulaire, type Reponse } from '#lib/server/formulaire-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
-import { etRecalculer } from '#lib/server/gardes.ts';
+import { etRecalculer, jours } from '#lib/server/gardes.ts';
 
 async function lireFiche(locals: App.Locals, brut: string) {
 	const { acteur, aujourdhui } = await exigerGestion(locals);
@@ -129,7 +129,7 @@ export const actions: Actions = {
 		return geste(
 			locals,
 			params.id,
-			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis())),
+			(acteur, id) => etRecalculer(locals, donnerAptitude(locals.base, acteur, id, { aptitudeId: Number(valeurs.aptitudeId), obtenueLe: valeurs.obtenueLe, expireLe: valeurs.expireLe || null }, maintenantParis()), jours(valeurs.obtenueLe, valeurs.expireLe || null)),
 			'Aptitude enregistrée',
 			valeurs
 		);
@@ -152,7 +152,9 @@ export const actions: Actions = {
 			if (vise?.type === 'exterieur' && valeurs.passage !== 'oui') return fail<Reponse>(400, { erreurs: { passage: 'Cochez « Je confirme » pour changer de profil.' }, valeurs });
 		}
 		try {
-			await modifierFiche(locals.base, acteur, id, { ...autres, ...(profilId != null && { profilId }) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			// Un changement de profil peut faire quitter l'équipe (passage à un profil extérieur) : les gardes sont recalculées.
+			const ecrit = modifierFiche(locals.base, acteur, id, { ...autres, ...(profilId != null && { profilId }) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			await (profilId != null && profilId !== fiche.profil?.id ? etRecalculer(locals, ecrit) : ecrit);
 		} catch (erreur) {
 			return echec(erreur, { valeurs });
 		}
@@ -173,7 +175,7 @@ export const actions: Actions = {
 		if (vise?.type !== 'exterieur') return fail<Reponse>(400, { bloc: 'depart', erreurs: { retraiteProfil: 'Choisissez un profil extérieur.' }, valeurs });
 		if (formulaire.get('confirmation') !== 'oui') return fail<Reponse>(400, { bloc: 'depart', erreurs: { retraite: 'Cochez « Je confirme » pour le passage à la retraite.' }, valeurs });
 		try {
-			await modifierFiche(locals.base, acteur, id, { profilId: Number(brut) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() });
+			await etRecalculer(locals, modifierFiche(locals.base, acteur, id, { profilId: Number(brut) }, aujourdhui, locals.superAdmins, { basePhotos: locals.basePhotos, maintenant: maintenantParis() }));
 		} catch (erreur) {
 			return echec(erreur, { bloc: 'depart', valeurs }, { 'Le chef de centre et son adjoint restent agents': 'retraite', 'Profil inconnu': 'retraiteProfil' });
 		}

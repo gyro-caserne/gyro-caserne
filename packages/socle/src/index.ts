@@ -102,7 +102,7 @@ export {
 } from './demandes.ts';
 export { DUREES_COURT, DUREES_COURT_PAR_DEFAUT, lireDureesCourt, reglerDureesCourt, texteDurees } from './remplacements/court.ts';
 export { fenetreGardes, gardesDe, type Morceau, type TrancheGarde } from './gardes/calcul.ts';
-export { recalculerGardes, texteDesPlaces, urlGarde } from './gardes/ecritures.ts';
+export { joursTouches, recalculerGardes, texteDesPlaces, urlGarde } from './gardes/ecritures.ts';
 export { gardesDuMatin } from './gardes/reveil.ts';
 export { deciderRenfort, proposerRenfort, retirerRenfort } from './gardes/renforts.ts';
 export { besoinsDe, requeteBesoins, type Besoin, type RenfortVu } from './gardes/lectures.ts';

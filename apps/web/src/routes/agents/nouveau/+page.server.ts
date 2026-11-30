@@ -3,6 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { ajouterPersonne, equipe, grade, profil, STATUTS_OPERATIONNELS } from '@gyro-caserne/socle';
 import { echec, exigerGestion, lireFormulaire, type Reponse } from '#lib/server/formulaire-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { etRecalculer } from '#lib/server/gardes.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	await exigerGestion(locals);
@@ -26,7 +27,9 @@ export const actions: Actions = {
 		const { email, prenom, nom, profilId, equipeId, ...complements } = champs;
 		let id: number;
 		try {
-			id = await ajouterPersonne(locals.base, acteur, { email: email!, prenom: prenom!, nom: nom!, profilId: profilId!, ...(equipeId != null && { equipeId }), ...complements }, aujourdhui, locals.superAdmins);
+			const ajout = ajouterPersonne(locals.base, acteur, { email: email!, prenom: prenom!, nom: nom!, profilId: profilId!, ...(equipeId != null && { equipeId }), ...complements }, aujourdhui, locals.superAdmins);
+			// Avec une équipe, il compte dans ses gardes.
+			id = await (equipeId != null ? etRecalculer(locals, ajout) : ajout);
 		} catch (erreur) {
 			return echec(erreur, { valeurs });
 		}
