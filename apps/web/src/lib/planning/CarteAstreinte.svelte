@@ -62,8 +62,9 @@
 				<p class="grand">{#if forme === 'releve'}<span class="masque">{'Début de l’astreinte : '}</span>{/if}{forme === 'encours' ? 'En cours' : quandRelatif(a.debut, maintenant)}</p>
 				{#if p.plage}<p class="plage">{p.plage}</p>{/if}
 				{#each remplacants as qui (qui)}<p class="plage">Remplacé par {qui}</p>{/each}
-				{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
 			{/if}
+			<!-- Mes renforts, quelle que soit la forme : à venir, en cours, ou la semaine d'une autre équipe. -->
+			{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
 			{#each a.fetes ?? [] as f (f)}<p class="plage">{f}</p>{/each}
 			{#if prise}
 				<a class="prise" href="/engins/prise">{@render icone(PRISE)}Faire la prise de garde{@render icone(SUITE)}</a>

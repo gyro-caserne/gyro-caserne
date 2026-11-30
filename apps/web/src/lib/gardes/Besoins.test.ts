@@ -47,6 +47,12 @@ describe('la carte « Gardes à armer »', () => {
 		expect(texte(body)).not.toContain('Gardes à armer 1');
 	});
 
+	it('la dernière carte disparue, le message de réussite reste', () => {
+		const { body } = render(Besoins, { props: { besoins: [], retour: { cible: 'garde', succes: 'Renfort confirmé. L’agent est prévenu.' } } });
+		expect(texte(body)).toContain('Renfort confirmé. L’agent est prévenu.');
+		expect(texte(body)).not.toContain('Gardes à armer');
+	});
+
 	it('rien à faire : rien d’affiché', () => {
 		expect(texte(render(Besoins, { props: { besoins: [] } }).body).trim()).toBe('');
 	});

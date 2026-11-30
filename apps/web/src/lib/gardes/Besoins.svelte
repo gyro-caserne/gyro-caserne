@@ -60,9 +60,10 @@
 			</li>
 		{/each}
 	</ListeRangees>
-	{#if avecRetour && retour?.succes}<p class="succes" role="status">{retour.succes}</p>{/if}
-	{#if avecRetour && retour?.message}<p class="echec" role="alert">{retour.message}</p>{/if}
 {/if}
+<!-- Le retour reste quand la dernière carte disparaît (garde armée par le renfort confirmé). -->
+{#if avecRetour && retour?.succes}<p class="succes" role="status">{retour.succes}</p>{/if}
+{#if avecRetour && retour?.message}<p class="echec" role="alert">{retour.message}</p>{/if}
 
 <style>
 	.gestes {
