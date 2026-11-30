@@ -111,7 +111,7 @@ const PHRASES_APTITUDE: Record<string, string> = {
 
 // Les aptitudes : donner (ou corriger ses dates), ôter.
 // Après un refus, `valeurs` rend au formulaire ce qui a été saisi.
-async function geste(locals: App.Locals, brut: string, faire: (acteur: Acteur, id: number) => Promise<void>, message: string, valeurs?: Record<string, string>) {
+async function geste(locals: App.Locals, brut: string, faire: (acteur: Acteur, id: number) => Promise<unknown>, message: string, valeurs?: Record<string, string>) {
 	const { acteur, id } = await lireFiche(locals, brut);
 	try {
 		await faire(acteur, id);
