@@ -8,9 +8,12 @@ import { photo as octetsPhoto } from './schema-photos.ts';
 
 // Outils partagés par les murs et la messagerie.
 
+// Le navigateur envoie les retours à la ligne d'une zone de texte en \r\n : ramenés à \n, ils comptent pour un, comme sur l'écran.
+export const sansRetourChariot = (valeur: string) => valeur.replace(/\r\n?/g, '\n');
+
 // `feminin` : accord du message (« Question trop longue »).
 export function texte(valeur: unknown, libelle: string, max: number, feminin = false): string {
-	const propre = typeof valeur === 'string' ? valeur.trim() : '';
+	const propre = typeof valeur === 'string' ? sansRetourChariot(valeur).trim() : '';
 	if (!propre) throw new DonneeInvalide(`${libelle} vide`);
 	if (propre.length > max) throw new DonneeInvalide(`${libelle} trop long${feminin ? 'ue' : ''}`);
 	return propre;

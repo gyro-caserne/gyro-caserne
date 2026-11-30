@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { instruction, type Base } from './base.ts';
+import { sansRetourChariot } from './commun.ts';
 import { enCours, exigerDate, exigerDateHeure } from './dates.ts';
 import { aLeDroit, type Acteur } from './droits.ts';
 import { DonneeInvalide, RefusDroit } from './erreurs.ts';
 import { ligneJournalSi } from './journal.ts';
 import { STATUTS_AVEC_ACCES, type FilDemande, type QuestionDemande, type ReglageDemandes } from './listes.ts';
-import { mettreEnFile } from './notifications.ts';
+import { extrait, mettreEnFile } from './notifications.ts';
 import { attribution, avisDemandeReferent, demandeReferent, filDemandeReferent, personne, profil, responsabilite } from './schema.ts';
 
 // Demandes aux référents : un rôle de centre qui « reçoit des demandes » (pharmacie, matériel, habillement…) les suit, avec des étapes
@@ -141,7 +142,7 @@ const TERMINEES_MAX = 50;
 const CHEFS = ['chef_centre', 'chef_centre_adjoint'] as const;
 const NOMS_ETAPES_FIXES: Record<string, string> = { demandee: 'Demandée', prise: 'Prise en compte', refusee: 'Refusée', annulee: 'Annulée' };
 
-const propre = (texte: unknown) => (typeof texte === 'string' ? texte.trim().replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n') : '');
+const propre = (texte: unknown) => (typeof texte === 'string' ? sansRetourChariot(texte).trim().replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n') : '');
 const nomDe = (p: { prenom: string; nom: string } | undefined | null) => (p ? `${p.prenom} ${p.nom}` : 'Un ancien agent');
 // « de Paul Martin », « d’Alice Martin ».
 const de = (nom: string) => (/^[aeiouyhàâéèêëîïôöûü]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
@@ -183,7 +184,8 @@ function destinataires(g: { titulaires: number[]; chefs: number[] }, auteur: num
 	return titulaires.length ? titulaires : g.chefs.filter((id) => id !== auteur);
 }
 
-// Écritures à placer dans un batch : la ligne de la cloche et l'envoi au téléphone (lieu « demandes » : seul « tout » le coupe).
+// Écritures à placer dans un batch : la ligne de la cloche (texte entier) et l'envoi au téléphone (son extrait, comme les autres ;
+// lieu « demandes » : seul « tout » le coupe).
 function avis(base: Base, ids: number[], a: { titre: string; texte: string; url: string }, maintenant: string, si?: SQL) {
 	if (ids.length === 0) return [];
 	return [
@@ -201,7 +203,7 @@ function avis(base: Base, ids: number[], a: { titre: string; texte: string; url:
 				.from(personne)
 				.where(and(inArray(personne.id, parmi(ids)), si))
 		),
-		mettreEnFile(base, ids, 'demandes', { ...a, tag: `demande:${a.url}` }, maintenant, si, 'demande')
+		mettreEnFile(base, ids, 'demandes', { ...a, texte: extrait(a.texte), tag: `demande:${a.url}` }, maintenant, si, 'demande')
 	] as const;
 }
 

@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, inArray, isNull, lt, ne, sql, type SQL } from 'drizzle-orm';
 import type { Base } from './base.ts';
+import { sansRetourChariot } from './commun.ts';
 import { gere } from './reservations-gestion.ts';
 import { ajouterJours, exigerDate, exigerDateHeure } from './dates.ts';
 import { accorde, droitsDe, type Acteur } from './droits.ts';
@@ -219,7 +220,7 @@ export async function calendrier(base: Base, acteur: Acteur, id: number, du: str
 }
 
 function texteFacultatif(valeur: unknown, libelle: string, max: number): string | null {
-	const propre = typeof valeur === 'string' ? valeur.trim() : '';
+	const propre = typeof valeur === 'string' ? sansRetourChariot(valeur).trim() : '';
 	if (propre.length > max) throw new DonneeInvalide(`${libelle} trop long`);
 	return propre || null;
 }

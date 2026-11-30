@@ -58,7 +58,7 @@ type LigneMur = {
 };
 
 // Le début du texte, sur une ligne ; coupé, il finit par « … ».
-function extrait(texte: string): string {
+export function extrait(texte: string): string {
 	const ligne = texte.replace(/\s+/g, ' ').trim();
 	return ligne.length > EXTRAIT ? `${ligne.slice(0, EXTRAIT - 1).trimEnd()}…` : ligne;
 }

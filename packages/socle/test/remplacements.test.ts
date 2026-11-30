@@ -75,7 +75,9 @@ describe('demande ouverte', () => {
 			['Bruno', false],
 			['Chef', false]
 		]);
-		const id = await demanderRemplacement(base, alice, { periodes: [nuitLundi9], cibleId: null, mot: 'Mariage' }, maintenant, reglage);
+		await expect(demanderRemplacement(base, alice, { periodes: [nuitLundi9], cibleId: null, mot: 'x'.repeat(201) }, maintenant, reglage)).rejects.toThrow('Mot trop long');
+		// Un retour à la ligne envoyé en \r\n compte pour un, comme le compteur de l'écran.
+		const id = await demanderRemplacement(base, alice, { periodes: [nuitLundi9], cibleId: null, mot: `Mariage${'x'.repeat(92)}\r\n${'x'.repeat(100)}` }, maintenant, reglage);
 		expect(await destinataires(id)).toEqual([n.chef, n.bruno, n.chloe].sort());
 		expect(await avisDe(n.bruno)).toEqual(['recue']);
 		expect(await avisDe(n.david)).toEqual([]);

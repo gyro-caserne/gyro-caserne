@@ -110,6 +110,9 @@ describe('faire une demande', () => {
 		await expect(demanderAuReferent(j.base, j.superAdmin, j.pharmacie, 'Compresses', QUAND)).rejects.toThrow('Réservé aux agents du centre');
 		await expect(j.demander(j.ids.alice, 'Veste', 999)).rejects.toThrow('Ce rôle ne reçoit pas de demandes');
 		expect(await j.base.select().from(demandeReferent)).toEqual([]);
+		// Le navigateur envoie les retours à la ligne en \r\n : comptés pour un, comme le compteur de l'écran.
+		const longue = await j.demander(j.ids.alice, `${'x'.repeat(500)}\r\n${'x'.repeat(499)}`);
+		expect((await j.demande(longue)).texte).toBe(`${'x'.repeat(500)}\n${'x'.repeat(499)}`);
 	});
 
 	it('plusieurs demandes en cours pour un même agent ; les rôles qui en reçoivent, à choisir', async () => {
@@ -340,6 +343,7 @@ describe('le suivi d’une demande', () => {
 		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: ' ' })).rejects.toThrow('Message vide');
 		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'x'.repeat(1001) })).rejects.toThrow('Texte trop long');
 		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'x'.repeat(1000) });
+		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: `${'y'.repeat(500)}\r\n${'y'.repeat(499)}` });
 		await j.geste(j.ids.alice, id, { quoi: 'repondre', texte: '10 x 10' });
 		expect((await j.demande(id)).question).toBe('repondue');
 		await j.geste(j.ids.paul, id, { quoi: 'avancer', vers: j.commandee, texte: '' });
@@ -350,6 +354,7 @@ describe('le suivi d’une demande', () => {
 			['Question de Paul Fictif', 'Quelle taille ?'],
 			['Précision de Paul Fictif', 'Il reste du 10 x 10 au centre.'],
 			['Précision de Paul Fictif', 'x'.repeat(1000)],
+			['Précision de Paul Fictif', `${'y'.repeat(500)}\n${'y'.repeat(499)}`],
 			['Demande passée à l’étape Commandée', 'Compresses stériles'],
 			['Précision de Paul Fictif', 'Livraison jeudi.']
 		]);
@@ -360,10 +365,17 @@ describe('le suivi d’une demande', () => {
 		expect(vue.fil.filter((f) => f.quoi === 'precision').map((f) => [f.texte?.slice(0, 20), f.deLAgent])).toEqual([
 			['Il reste du 10 x 10 ', false],
 			['xxxxxxxxxxxxxxxxxxxx', false],
+			['yyyyyyyyyyyyyyyyyyyy', false],
 			['Livraison jeudi.', false]
 		]);
 		// Pas au journal, comme les précisions de l'agent.
 		expect((await j.base.select().from(journal)).filter((l) => l.cibleType === 'demande_referent').map((l) => l.action)).toEqual(['questionner_demande', 'avancer_demande']);
+		// Au téléphone, l'extrait sur une ligne, comme pour les autres notifications ; la cloche garde le texte entier.
+		await j.base.insert(abonnementPush).values({ personneId: j.ids.alice, endpoint: 'https://fcm.googleapis.com/a', p256dh: 'p', auth: 'a', appareil: 'Téléphone', creeLe: QUAND });
+		await j.geste(j.ids.paul, id, { quoi: 'preciser', texte: `Livraison\n${'z'.repeat(300)}` });
+		const pousse = JSON.parse((await j.base.select().from(envoiPush)).at(-1)!.donnees);
+		expect(pousse.texte).toBe(`Livraison ${'z'.repeat(89)}…`);
+		expect((await j.avis(j.ids.alice)).at(-1)!.texte).toBe(`Livraison\n${'z'.repeat(300)}`);
 		// Finie : plus de précision.
 		await j.geste(j.ids.paul, id, { quoi: 'avancer', vers: 'faite', texte: '' });
 		await expect(j.geste(j.ids.paul, id, { quoi: 'preciser', texte: 'Encore' })).rejects.toThrow('Geste impossible');
