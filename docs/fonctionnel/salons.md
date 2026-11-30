@@ -68,7 +68,7 @@ Couleurs, visages et cartes restent à tous les niveaux. Gyro (en-tête, bravo) 
 
 ## La prise de connaissance
 
-Sur une annonce, l'auteur (modérateur) coche « Demander une prise de connaissance ». Chaque agent du mur voit le bouton **« Pris connaissance »**, sur le mur et dans « À ne pas manquer ». L'auteur et les modérateurs voient, dans le **suivi** de la publication, qui l'a fait et qui pas encore. Pour un événement, le suivi liste présents, absents, incertains et sans réponse. Ils l'ouvrent d'un geste en appuyant sur la ligne de confirmation (« 12 sur 38 ont confirmé ») ou de présence (« 4 présents, 1 absent, 0 incertain »), marquée d'un chevron ; pour les autres, la ligne reste du texte.
+Sur une annonce, l'auteur (modérateur) coche « Demander une prise de connaissance ». Chaque agent du mur voit le bouton **« Pris connaissance »**, sur le mur et dans « À ne pas manquer ». L'auteur et les modérateurs voient, dans le **suivi** de la publication, qui l'a fait et qui pas encore. Pour un événement, le suivi liste présents, absents, incertains et sans réponse. Ils l'ouvrent d'un geste en appuyant sur la ligne de confirmation (« 12 sur 38 ont confirmé ») ou de présence (« 4 présents, 1 absent, 0 incertain »), marquée d'un chevron ; pour les autres, la ligne reste du texte. Quand personne n'est attendu, ils gardent la ligne « Aucune confirmation attendue » vers le suivi.
 
 ## « À ne pas manquer » sur l'accueil
 

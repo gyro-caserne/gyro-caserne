@@ -2,9 +2,11 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
+	import { untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
+	import { texteSuivi } from '#lib/murs/modification.ts';
 	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import Bouton from './Bouton.svelte';
@@ -66,8 +68,16 @@
 	// « J'aime » devient « Applaudir » sur un bravo : même donnée.
 	const aimer = $derived(bravo ? 'Applaudir' : 'J’aime');
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
+	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
 	// svelte-ignore state_referenced_locally
 	let texteModifie = $state(p.texte);
+	// svelte-ignore state_referenced_locally
+	let texteLu = p.texte;
+	$effect.pre(() => {
+		const nouveau = p.texte;
+		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
+		texteLu = nouveau;
+	});
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
@@ -147,8 +157,8 @@
 				{#if e.presents.length > 0}
 					<span class="visages">{#each e.presents as v, i (i)}<Visage prenom={v.prenom} nom={v.nom} couleur={v.couleur} taille={30} />{/each}</span>
 				{/if}
-				<span class="doux">{pluriel(e.compte.present, 'présent')}, {pluriel(e.compte.absent, 'absent')}, {pluriel(e.compte.incertain, 'incertain')}</span>
-				{#if suivi}{@render versSuivi()}{/if}
+				<!-- Le chevron au bout du texte : ils passent à la ligne ensemble. -->
+				<span class="compte"><span class="doux">{pluriel(e.compte.present, 'présent')}, {pluriel(e.compte.absent, 'absent')}, {pluriel(e.compte.incertain, 'incertain')}</span>{#if suivi}{@render versSuivi()}{/if}</span>
 			</svelte:element>
 			<!-- Commencé, on n'y répond plus (le serveur refuse). -->
 			{#if agir && e.convoque && !p.annulee && e.moment === 'avenir'}
@@ -174,6 +184,9 @@
 					<span class="doux">{prise.faites} sur {prise.attendues} {prise.attendues === 1 ? 'a' : 'ont'} confirmé</span>
 					{#if suivi}{@render versSuivi()}{/if}
 				</svelte:element>
+			{:else if suivi}
+				<!-- Personne n'est attendu : le suivi reste à portée de qui le voit. -->
+				<a href={suivi} class="lecture vers-suivi"><span class="doux">Aucune confirmation attendue</span>{@render versSuivi()}</a>
 			{/if}
 			{#if prise.le}
 				<p class="fait">Vous avez pris connaissance le {quand(prise.le)}.</p>
@@ -424,6 +437,13 @@
 		min-height: var(--cible);
 		color: inherit;
 		text-decoration: none;
+	}
+	.compte {
+		flex: 1 1 12rem;
+		display: flex;
+		align-items: center;
+		gap: var(--espace-8);
+		min-width: 0;
 	}
 	.vers-suivi .chevron {
 		flex: none;

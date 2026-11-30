@@ -356,6 +356,12 @@ describe('cartes par type', () => {
 		expect(agent).toMatch(/<p class="presents[^"]*">[\s\S]*?4 présents, 1 absent, 0 incertain/);
 		expect(agent).not.toContain('#suivi');
 		expect(agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 12, attendues: 38 } }))).not.toContain('#suivi');
+		// Le chevron reste au bout du texte : ils passent à la ligne ensemble.
+		expect(moderateur).toMatch(/<span class="compte[^"]*"><span class="doux[^"]*">4 présents, 1 absent, 0 incertain<\/span>[^]*?class="chevron[^]*?<\/svg>(<!--[^>]*-->)?<\/span>/);
+		// Personne n'est attendu : le suivi reste accessible à qui le voit, rien pour les autres.
+		const vide = { type: 'annonce' as const, priseDeConnaissance: { le: null, faites: 0, attendues: 0 } };
+		expect(agir(pub({ ...vide, droits }))).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="lecture vers-suivi[^"]*"><span class="doux[^"]*">Aucune confirmation attendue<\/span>/);
+		expect(agir(pub(vide))).not.toContain('Aucune confirmation attendue');
 	});
 
 	it('bravo : « Applaudir » à la place de « J’aime » ; Gyro en victoire et confettis selon le niveau', () => {

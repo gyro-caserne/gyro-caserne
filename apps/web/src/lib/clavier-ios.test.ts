@@ -8,8 +8,9 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.1
 
 // Une fenêtre de test : ses écouteurs, l'image suivante à la main, le champ qui a le focus.
 function fenetre(userAgent: string, maxTouchPoints = 5) {
-	const ecouteurs = new Map<string, () => void>();
+	const ecouteurs = new Map<string, (e: { target: unknown }) => void>();
 	const vue = new Map<string, () => void>();
+	const horloge = { t: 1000 };
 	const images: (() => void)[] = [];
 	const actif = { matches: (s: string) => s.includes('input') && champ };
 	let champ = false;
@@ -20,10 +21,25 @@ function fenetre(userAgent: string, maxTouchPoints = 5) {
 		scrollTo: vi.fn(),
 		requestAnimationFrame: (f: () => void) => images.push(f),
 		cancelAnimationFrame: vi.fn(),
-		document: { get activeElement() { return actif; }, addEventListener: (t: string, f: () => void) => ecouteurs.set(t, f), removeEventListener: (t: string) => ecouteurs.delete(t) },
+		performance: { now: () => horloge.t },
+		document: { get activeElement() { return actif; }, addEventListener: (t: string, f: (e: { target: unknown }) => void) => ecouteurs.set(t, f), removeEventListener: (t: string) => ecouteurs.delete(t) },
 		visualViewport: { addEventListener: (t: string, f: () => void) => vue.set(t, f), removeEventListener: (t: string) => vue.delete(t) }
 	};
-	return { win: win as unknown as Window, ecouteurs, vue, images, focus: (oui: boolean) => (champ = oui), imageSuivante: () => images.splice(0).forEach((f) => f()) };
+	// Un vrai champ, et un bouton (pas de clavier).
+	const zone = { matches: (s: string) => s.includes('textarea') };
+	const bouton = { matches: () => false };
+	return {
+		win: win as unknown as Window,
+		ecouteurs,
+		vue,
+		images,
+		focus: (oui: boolean) => (champ = oui),
+		imageSuivante: () => images.splice(0).forEach((f) => f()),
+		perte: (cible: unknown = zone) => ecouteurs.get('focusout')!({ target: cible }),
+		redimension: () => vue.get('resize')!(),
+		attendre: (ms: number) => (horloge.t += ms),
+		bouton
+	};
 }
 
 describe('la page remise en place après le clavier (iPhone)', () => {
@@ -49,11 +65,13 @@ describe('la page remise en place après le clavier (iPhone)', () => {
 	it('plus aucun champ n’a le focus : la page est remise à sa place, à l’image suivante', () => {
 		const f = fenetre(IPHONE);
 		remettreEnPlaceApresClavier(f.win);
-		f.ecouteurs.get('focusout')!();
+		f.perte();
 		expect(f.win.scrollTo).not.toHaveBeenCalled();
 		f.imageSuivante();
 		expect(f.win.scrollTo).toHaveBeenCalledWith(0, 320);
-		f.vue.get('resize')!();
+		// Le clavier finit de se fermer juste après : encore une remise en place.
+		f.attendre(300);
+		f.redimension();
 		f.imageSuivante();
 		expect(f.win.scrollTo).toHaveBeenCalledTimes(2);
 	});
@@ -62,8 +80,32 @@ describe('la page remise en place après le clavier (iPhone)', () => {
 		const f = fenetre(IPHONE);
 		remettreEnPlaceApresClavier(f.win);
 		f.focus(true);
-		f.ecouteurs.get('focusout')!();
-		f.vue.get('resize')!();
+		f.perte();
+		f.redimension();
+		f.imageSuivante();
+		expect(f.win.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it('hors clavier (barre de Safari qui se rétracte au défilement, zoom) : un redimensionnement sans perte de focus récente ne fait rien', () => {
+		const f = fenetre(IPHONE);
+		remettreEnPlaceApresClavier(f.win);
+		f.redimension();
+		f.imageSuivante();
+		expect(f.win.scrollTo).not.toHaveBeenCalled();
+		// Longtemps après la fermeture du clavier : plus rien non plus.
+		f.perte();
+		f.imageSuivante();
+		f.attendre(2000);
+		f.redimension();
+		f.imageSuivante();
+		expect(f.win.scrollTo).toHaveBeenCalledTimes(1);
+	});
+
+	it('un bouton qui perd le focus (pas de clavier) : rien, ni sur le moment ni au redimensionnement', () => {
+		const f = fenetre(IPHONE);
+		remettreEnPlaceApresClavier(f.win);
+		f.perte(f.bouton);
+		f.redimension();
 		f.imageSuivante();
 		expect(f.win.scrollTo).not.toHaveBeenCalled();
 	});
