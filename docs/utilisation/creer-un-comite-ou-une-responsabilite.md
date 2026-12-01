@@ -17,7 +17,7 @@ Réservé au chef de centre, à son adjoint, au référent technique et au super
 4. Vérifiez son identité.
    - **Nom**.
    - **Doit toujours être tenu** : activé pour un rôle comme le référent technique. Sans titulaire, il est signalé à pourvoir et rappelé au chef de centre, sauf pour un rôle de comité. Désactivé pour un rôle confié quand il y a besoin, comme le référent pharmacie. Sans titulaire, rien n'est rappelé.
-   - **Tenu pour** : tout le centre, chaque équipe ou chaque comité.
+   - **Tenu pour** : tout le centre, chaque équipe ou chaque comité. Un rôle tenu pour chaque comité vaut pour tous les comités : « Membre de comité » sert à l'Amicale comme au comité du centre.
    - **Qui nomme** : le chef de centre, son comité, ou un comité choisi.
    - **Icône** : celle du modèle. Pour en choisir une autre, appuyez sur « Changer d’icône », puis sur l'icône.
 5. Appuyez sur « Créer le rôle ». La page du rôle s'ouvre et demande qui le tiendra.
@@ -47,4 +47,13 @@ Réservé au chef de centre, à son adjoint et au super administrateur.
 2. En bas de page, appuyez sur « Dissoudre le comité » ou « Archiver le rôle ».
 3. Lisez l'avertissement, cochez « Je confirme », puis appuyez sur « Dissoudre le comité » ou « Confirmer l’archivage ».
 
-Ceux qui tenaient le rôle le perdent dès aujourd'hui, avec ses droits. Rien n'est effacé : le comité ou le rôle reste dans « Archivés ». Pour les rôles qu'un comité dissous nommait, c'est désormais le chef de centre qui nomme. Si le comité nomme encore à un rôle tenu pour chaque comité, la dissolution est refusée. Changez d'abord qui nomme à ce rôle (message « Changez d’abord qui nomme au rôle », suivi de son nom).
+Ceux qui tenaient le rôle le perdent dès aujourd'hui, avec ses droits. Rien n'est effacé : le comité ou le rôle reste dans « Archivés ». Archiver le dernier rôle de comité (« Membre de comité », par exemple) retire à tous les comités leurs cartes de rôle et le bouton « Ajouter un membre » dans Qui fait quoi. L'avertissement le dit, avec le nombre de mandats qui se terminent. Pour les rôles qu'un comité dissous nommait, c'est désormais le chef de centre qui nomme. Si le comité nomme encore à un rôle tenu pour chaque comité, la dissolution est refusée. Changez d'abord qui nomme à ce rôle (message « Changez d’abord qui nomme au rôle », suivi de son nom).
+
+## Restaurer un rôle archivé
+
+1. Dans « Réglages », ouvrez « Archivés », puis appuyez sur le rôle.
+2. Appuyez sur « Restaurer le rôle », sous « Ce rôle est archivé ».
+3. Lisez l'avertissement, puis appuyez sur « Confirmer la restauration ».
+4. Nommez de nouveau ses titulaires, depuis la page du rôle ou Qui fait quoi.
+
+Le rôle revient sans ses anciens titulaires. Si un rôle actif porte déjà le même nom, la restauration est refusée. Renommez d'abord ce rôle. Un comité dissous, lui, ne se restaure pas.
