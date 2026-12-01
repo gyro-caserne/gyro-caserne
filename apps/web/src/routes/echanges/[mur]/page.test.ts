@@ -24,7 +24,7 @@ const pub = (p: Partial<PublicationVue> = {}): PublicationVue => ({
 	sondage: null,
 	priseDeConnaissance: null,
 	derniersCommentaires: [],
-	droits: { modifier: false, supprimer: false, epingler: false, fermer: false },
+	droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false },
 	...p
 });
 const mur = { cle: 'vie', nom: 'Vie du centre', type: 'vie', peutPublier: true, peutReagir: true, peutModerer: false, lectureSeule: false };
@@ -133,7 +133,7 @@ describe('page d’un mur', () => {
 		const sans = html({ publications: [pub()] });
 		expect(sans).not.toContain('?/epingler');
 		expect(sans).not.toContain('?/supprimer');
-		const tout = html({ publications: [pub({ droits: { modifier: true, supprimer: true, epingler: true, fermer: true } })] });
+		const tout = html({ publications: [pub({ droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true } })] });
 		expect(tout).toContain('action="?/epingler"');
 		expect(tout).toContain('action="?/modifier"');
 		expect(tout).toContain('Confirmer la suppression');
@@ -300,14 +300,14 @@ describe('gestes sur une publication', () => {
 		expect(apres).not.toContain('?/prendreConnaissance');
 		expect(apres).toContain('Vous avez pris connaissance le 28 octobre, 14 h 30.');
 		// L’auteur n’a pas à prendre connaissance de son annonce ; il en voit le suivi.
-		const auteur = agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 0, attendues: 3 }, droits: { modifier: true, supprimer: true, epingler: false, fermer: true } }));
+		const auteur = agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 0, attendues: 3 }, droits: { modifier: true, supprimer: true, epingler: false, fermer: true, suivre: true } }));
 		expect(auteur).not.toContain('?/prendreConnaissance');
 		expect(auteur).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="lecture[^"]*vers-suivi">[\s\S]*?0 sur 3 ont confirmé[\s\S]*?, voir le suivi[\s\S]*?class="chevron[\s\S]*?<\/a>/);
 		expect(auteur).not.toContain('Voir le suivi');
 	});
 
 	it('fermer ou rouvrir les commentaires selon le droit', () => {
-		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true };
+		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true, suivre: true };
 		expect(agir(pub({ droits }))).toMatch(/action="\?\/fermerCommentaires"[\s\S]*Fermer les commentaires/);
 		expect(agir(pub({ droits, commentairesFermes: true }))).toContain('Rouvrir les commentaires');
 		expect(agir(pub())).not.toContain('?/fermerCommentaires');
@@ -348,13 +348,16 @@ describe('cartes par type', () => {
 
 	it('qui voit le suivi (auteur, modérateurs) l’ouvre d’un geste par la ligne de présence ou de confirmation ; les autres lisent la ligne', () => {
 		const evenement = { debut: '2026-11-05T19:00', fin: null, lieu: 'Caserne', convoques: 'tous' as const, convoque: true, moment: 'avenir' as const, reponse: null, compte: { present: 4, absent: 1, incertain: 0 }, presents: [] };
-		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true };
+		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true, suivre: true };
 		const moderateur = agir(pub({ type: 'evenement', evenement, droits }));
 		expect(moderateur).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="presents[^"]*vers-suivi">[\s\S]*?4 présents, 1 absent, 0 incertain[\s\S]*?class="chevron[\s\S]*?<\/a>/);
 		expect(moderateur).not.toContain('Voir le suivi');
 		const agent = agir(pub({ type: 'evenement', evenement }));
 		expect(agent).toMatch(/<p class="presents[^"]*">[\s\S]*?4 présents, 1 absent, 0 incertain/);
 		expect(agent).not.toContain('#suivi');
+		// Qui suit les activités du planning, sans modérer : la ligne y mène aussi.
+		const titulaire = agir(pub({ type: 'evenement', evenement, droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: true } }));
+		expect(titulaire).toMatch(/<a href="\/echanges\/vie\/1#suivi" class="presents[^"]*vers-suivi">/);
 		expect(agir(pub({ type: 'annonce', priseDeConnaissance: { le: null, faites: 12, attendues: 38 } }))).not.toContain('#suivi');
 		// Le chevron reste au bout du texte : ils passent à la ligne ensemble.
 		expect(moderateur).toMatch(/<span class="compte[^"]*"><span class="doux[^"]*">4 présents, 1 absent, 0 incertain<\/span>[^]*?class="chevron[^]*?<\/svg>(<!--[^>]*-->)?<\/span>/);

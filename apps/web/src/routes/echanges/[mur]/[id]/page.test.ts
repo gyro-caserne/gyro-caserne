@@ -24,7 +24,7 @@ const publication: PublicationVue = {
 	sondage: null,
 	priseDeConnaissance: { le: null, faites: 0, attendues: 3 },
 	derniersCommentaires: [],
-	droits: { modifier: true, supprimer: true, epingler: true, fermer: true }
+	droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true }
 };
 const mur = { cle: 'centre', nom: 'Le centre', type: 'centre', peutPublier: true, peutReagir: true, peutModerer: true, lectureSeule: false };
 const commentaires = ['Un', 'Deux', 'Trois'].map((texte, i) => ({ id: i + 1, auteur: { prenom: 'Alice', nom: 'Petit' }, texte, creeLe: '2026-10-28T15:00', supprimable: i === 0 }));
@@ -61,7 +61,7 @@ describe('page d’une publication', () => {
 	});
 
 	it('mur ouvert en lecture seulement (profil extérieur) : confirmer l’annonce, sans aimer ni commenter', () => {
-		const lecteur = html({ mur: { ...mur, peutPublier: false, peutReagir: false, peutModerer: false }, publication: { ...publication, droits: { modifier: false, supprimer: false, epingler: false, fermer: false } } });
+		const lecteur = html({ mur: { ...mur, peutPublier: false, peutReagir: false, peutModerer: false }, publication: { ...publication, droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false } } });
 		expect(lecteur).toContain('?/prendreConnaissance');
 		expect(lecteur).not.toContain('?/aimer');
 		expect(lecteur).not.toContain('?/commenter');
@@ -97,4 +97,23 @@ describe('page d’une publication', () => {
 		expect(page).toMatch(/<li[^>]*>Chloé Test<\/li>\s*(<!--[^>]*-->\s*)*<li[^>]*>David Test<\/li>/);
 		expect(page).toContain('personne');
 	});
+
+	it('relance dans le bloc Suivi : bouton, trace du jour, ou tout le monde a répondu ; rien si fermée', () => {
+		const evenement = { present: [personne('Alice')], absent: [], incertain: [], sans_reponse: [personne('Chloé'), personne('David')] };
+		const page = html({ suivi: { evenement, relance: { ouverte: true, aRelancer: 2, par: null } } });
+		expect(page).toMatch(/<form[^>]*action="\?\/relancer"/);
+		expect(page).toContain('name="id" value="7"');
+		expect(page).toMatch(/Relancer<span class="masque[^"]*"> les 2 convoqués sans réponse<\/span>/);
+		const faite = html({ suivi: { evenement, relance: { ouverte: true, aRelancer: 2, par: 'Marc Petit' } } });
+		expect(faite).not.toContain('?/relancer');
+		expect(faite).toMatch(/id="relance-faite"[^>]*tabindex="-1"[^>]*>Relancé aujourd’hui par Marc Petit</);
+		const personneDAutre = html({ suivi: { evenement: { ...evenement, sans_reponse: [] }, relance: { ouverte: true, aRelancer: 0, par: null } } });
+		expect(personneDAutre).not.toContain('?/relancer');
+		expect(personneDAutre).toContain('Tout le monde a répondu');
+		const fermee = html({ suivi: { evenement, relance: { ouverte: false, aRelancer: 2, par: null } } });
+		expect(fermee).not.toContain('?/relancer');
+		expect(fermee).not.toContain('Tout le monde a répondu');
+		expect(fermee).not.toContain('Relancé aujourd’hui');
+	});
 });
+

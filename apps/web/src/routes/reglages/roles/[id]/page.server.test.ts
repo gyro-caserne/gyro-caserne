@@ -66,6 +66,14 @@ describe('page d’un rôle', () => {
 		expect((await resp('Référent pharmacie')).icone).toBe('coeur');
 	});
 
+	it('le droit de suivi des activités du planning s’attache à un rôle, par son domaine', async () => {
+		const { base, chef, droitsDe } = await preparer();
+		const [suivi] = await base.insert(responsabilite).values({ nom: 'Suivi des activités', nature: 'mission', typePerimetre: 'centre' }).returning();
+		const r = await agir('enregistrer', locaux(base, chef), suivi!.id, [...fiche('Suivi des activités'), ['niveau-activites', '1']]);
+		expect(r).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(suivi!.id)).toEqual(['SUIVRE_PLANNING']);
+	});
+
 	it('un domaine « Sur mesure » non touché garde ses droits', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [mesure] = await base.insert(responsabilite).values({ nom: 'Planificateur', nature: 'mission', typePerimetre: 'centre' }).returning();

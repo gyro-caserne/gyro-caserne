@@ -45,6 +45,14 @@ describe('page des notifications', () => {
 		expect(page).toContain('1 notification non lue.');
 	});
 
+	it('une relance : le visage de qui relance et sa phrase, vers la publication', () => {
+		const page = html({ lignes: [ligne({ id: 5, type: 'relance', publicationId: 12, auteur: { prenom: 'Marc', nom: 'Petit', couleur: null }, phrase: 'Marc Petit vous demande de répondre à la manœuvre du dimanche 13 décembre.', extrait: 'Manœuvre Incendie' })] });
+		expect(page).toContain(`href="${ouvre('relance', 5, '/echanges/centre/12')}"`);
+		expect(page).toMatch(/Marc Petit vous demande de répondre à la manœuvre du dimanche 13 décembre\.[\s\S]*?Manœuvre Incendie/);
+		expect(page).not.toContain('a publié dans');
+		expect(page).toContain('class="visage');
+	});
+
 	it('une publication au nom d’un comité : son icône et « Amicale a publié dans Vie du centre »', () => {
 		const page = html({ lignes: [ligne({ cle: 'vie', nomMur: 'Vie du centre', comite: { nom: 'Amicale', icone: 'coeur' } })] });
 		expect(page).toContain('Amicale a publié dans Vie du centre');

@@ -22,6 +22,7 @@
 	const annonceEchec = $derived(form && !form.succes ? (form.message ?? '') : '');
 	const retour = $derived(form?.cible === `publication:${p.id}` ? form : undefined);
 	const prise = $derived(data.suivi?.priseDeConnaissance);
+	const relance = $derived(data.suivi?.relance);
 	// « 31 ont pris connaissance, 4 pas encore. »
 	const bilan = $derived(
 		prise
@@ -45,6 +46,12 @@
 		await tick();
 		if (result.type === 'failure') champ?.focus();
 		else if (result.type === 'success') (document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
+	};
+	// Relance faite : le bouton laisse place à la trace du jour, qui prend le focus ; sinon (refus), le focus reste au bouton.
+	const surRelance: SubmitFunction = () => async ({ update }) => {
+		await update();
+		await tick();
+		document.getElementById('relance-faite')?.focus();
 	};
 	// Commentaire supprimé : son bouton a disparu, le focus revient au titre de la liste.
 	let titre = $state<HTMLElement>();
@@ -131,7 +138,24 @@
 			<dl class="categories">
 				{#each CATEGORIES as [cle, libelle] (cle)}
 					<div>
-						<dt>{libelle} ({data.suivi.evenement[cle].length})</dt>
+						{#if cle === 'sans_reponse' && relance?.ouverte}
+							<!-- La relance, à côté du nombre de sans-réponse : une par jour pour tous ceux qui peuvent relancer. -->
+							<dt class="sans-reponse-relance">
+								<span>{libelle} ({data.suivi.evenement[cle].length})</span>
+								{#if relance.par}
+									<span id="relance-faite" class="relance-faite" tabindex="-1">Relancé aujourd’hui par {relance.par}</span>
+								{:else if relance.aRelancer === 0}
+									<span class="relance-faite">Tout le monde a répondu</span>
+								{:else}
+									<form method="POST" action="?/relancer" use:enhance={surRelance}>
+										<input type="hidden" name="id" value={p.id} />
+										<Bouton type="submit" variante="secondaire">Relancer<span class="masque">{` les ${relance.aRelancer} ${relance.aRelancer > 1 ? 'convoqués' : 'convoqué'} sans réponse`}</span></Bouton>
+									</form>
+								{/if}
+							</dt>
+						{:else}
+							<dt>{libelle} ({data.suivi.evenement[cle].length})</dt>
+						{/if}
 						<dd>{@render listeNoms(data.suivi.evenement[cle])}</dd>
 					</div>
 				{/each}
@@ -242,6 +266,16 @@
 	}
 	dt {
 		font-weight: 700;
+	}
+	.sans-reponse-relance {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--espace-8) var(--espace-12);
+	}
+	.relance-faite {
+		color: var(--doux);
+		font-weight: 400;
 	}
 	dd {
 		margin: 0;
