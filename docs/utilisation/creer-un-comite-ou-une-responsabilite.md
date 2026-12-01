@@ -31,7 +31,7 @@ Réservé au chef de centre, à son adjoint, au référent technique et au super
 
 Les cases « Administration de l'appli » ne se cochent que par le chef de centre, son adjoint ou le super administrateur. « Gérer les accès », « Gérer les comités » et « Gérer les rôles » sont grisées sur un rôle tenu pour chaque équipe ou chaque comité. Elles sont réservées à un rôle tenu pour tout le centre. Le « Détail droit par droit », en bas de page, sert aux cas particuliers. Les rôles système (chef de centre, adjoint, chef de garde) se lisent sans se modifier.
 
-Pour qu'une personne suive les manœuvres sans être chef de centre ni adjoint, créez un rôle (par exemple « Suivi des activités »), puis dans « Activités du planning » choisissez « Suivre », et nommez-la. Elle voit alors les réponses aux manœuvres nom par nom, avec le petit-déjeuner, et peut [relancer ceux qui n'ont pas répondu](relancer-ceux-qui-n-ont-pas-repondu.md). Ce droit ne s'ajoute qu'à un rôle créé par le centre.
+Pour qu'une personne suive les manœuvres sans être chef de centre ni adjoint, créez un rôle (par exemple « Suivi des activités »), puis dans « Activités du planning » choisissez « Suivre », et nommez-la. Elle voit alors les réponses aux manœuvres nom par nom, avec le petit-déjeuner, et peut [relancer ceux qui n'ont pas répondu](relancer-ceux-qui-n-ont-pas-repondu.md). Ce droit ne s'ajoute qu'à un rôle créé par le centre, tenu pour tout le centre ou pour chaque équipe, jamais à un profil.
 
 ## Régler les droits d'un profil
 

@@ -110,6 +110,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Cet événement est passé': { texte: 'Cet événement est passé. Vous ne pouvez plus répondre.' },
 	'Déjà relancé aujourd’hui': { texte: 'Déjà relancé aujourd’hui.' },
 	'Tout le monde a répondu': { texte: 'Tout le monde a répondu.' },
+	'Personne d’autre à relancer': { texte: 'Personne d’autre à relancer.' },
 	'Cet événement a commencé': { texte: 'Cet événement a commencé. On ne relance plus.' },
 	'Pas un événement': { texte: 'Seul un événement se relance.' },
 	'Ce mur est en lecture seule': { texte: 'Ce mur est en lecture seule.' },

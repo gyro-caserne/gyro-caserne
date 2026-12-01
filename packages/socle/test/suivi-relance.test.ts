@@ -160,6 +160,10 @@ describe('relancer', () => {
 		const id = await manoeuvre();
 		for (const qui of [alice, bruno, chloe, chefDeGarde]) await repondreEvenement(base, acteur(qui), id, 'absent', maintenant);
 		await expect(relancer(base, acteur(marc), id, maintenant)).rejects.toThrow('Tout le monde a répondu');
+		// Le seul sans réponse est celui qui relance : personne d'autre.
+		const seul = await manoeuvre();
+		for (const qui of [alice, bruno, chloe]) await repondreEvenement(base, acteur(qui), seul, 'present', maintenant);
+		await expect(relancer(base, acteur(chefDeGarde), seul, maintenant)).rejects.toThrow('Personne d’autre à relancer');
 		expect((await suiviPublication(base, acteur(marc), id, aujourdhui)).relance).toEqual({ ouverte: true, aRelancer: 0, par: null });
 		const message = await publier(base, base.photos, acteur(alice), 'vie', { type: 'message', texte: 'Bonjour' }, maintenant);
 		await expect(relancer(base, acteur(alice), message, maintenant)).rejects.toThrow('Pas un événement');

@@ -193,10 +193,11 @@ export async function relancer(base: Base, acteur: Acteur, id: number, maintenan
 		base.select({ prenom: personne.prenom, nom: personne.nom }).from(personne).where(eq(personne.id, acteur.id))
 	]);
 	if (relances.length > 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
-	const ids = agentsDuJour([agents, affectations, tenues], jour)
-		.filter((x) => x.id !== acteur.id && estConvoque(x.a, cle, convoques, x.id, ligne.auteur) && !reponses.some((r) => r.personneId === x.id))
+	const sansReponse = agentsDuJour([agents, affectations, tenues], jour)
+		.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur) && !reponses.some((r) => r.personneId === x.id))
 		.map((x) => x.id);
-	if (ids.length === 0) throw new DonneeInvalide('Tout le monde a répondu');
+	const ids = sansReponse.filter((x) => x !== acteur.id);
+	if (ids.length === 0) throw new DonneeInvalide(sansReponse.length > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu');
 
 	const jeton = crypto.randomUUID();
 	const laSienne = sql`exists (select 1 from ${relanceEvenement} where ${relanceEvenement.publicationId} = ${id} and ${relanceEvenement.jour} = ${jour} and ${relanceEvenement.jeton} = ${jeton})`;

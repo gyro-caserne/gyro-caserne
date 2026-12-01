@@ -110,6 +110,14 @@ describe('page d’une publication', () => {
 		const personneDAutre = html({ suivi: { evenement: { ...evenement, sans_reponse: [] }, relance: { ouverte: true, aRelancer: 0, par: null } } });
 		expect(personneDAutre).not.toContain('?/relancer');
 		expect(personneDAutre).toContain('Tout le monde a répondu');
+		// Le seul sans réponse est celui qui regarde.
+		const seul = html({ suivi: { evenement: { ...evenement, sans_reponse: [personne('Marc')] }, relance: { ouverte: true, aRelancer: 0, par: null } } });
+		expect(seul).toContain('Personne d’autre à relancer');
+		expect(seul).not.toContain('Tout le monde a répondu');
+		// Le super administrateur n'a pas de fiche : il ne relance pas, il voit la trace.
+		const duSuper = html({ estPersonne: false, suivi: { evenement, relance: { ouverte: true, aRelancer: 2, par: null } } });
+		expect(duSuper).not.toContain('?/relancer');
+		expect(html({ estPersonne: false, suivi: { evenement, relance: { ouverte: true, aRelancer: 2, par: 'Marc Petit' } } })).toContain('Relancé aujourd’hui par Marc Petit');
 		const fermee = html({ suivi: { evenement, relance: { ouverte: false, aRelancer: 2, par: null } } });
 		expect(fermee).not.toContain('?/relancer');
 		expect(fermee).not.toContain('Tout le monde a répondu');

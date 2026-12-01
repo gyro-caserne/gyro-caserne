@@ -145,8 +145,8 @@
 								{#if relance.par}
 									<span id="relance-faite" class="relance-faite" tabindex="-1">Relancé aujourd’hui par {relance.par}</span>
 								{:else if relance.aRelancer === 0}
-									<span class="relance-faite">Tout le monde a répondu</span>
-								{:else}
+									<span class="relance-faite">{data.suivi.evenement[cle].length > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu'}</span>
+								{:else if data.estPersonne}
 									<form method="POST" action="?/relancer" use:enhance={surRelance}>
 										<input type="hidden" name="id" value={p.id} />
 										<Bouton type="submit" variante="secondaire">Relancer<span class="masque">{` les ${relance.aRelancer} ${relance.aRelancer > 1 ? 'convoqués' : 'convoqué'} sans réponse`}</span></Bouton>
