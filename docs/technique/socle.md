@@ -371,3 +371,10 @@ Décision [0047](../decisions/0047-anciennete.md). Migration `0040` (additive).
 - `gardes/reveil.ts` : `gardesDuMatin`, au réveil de 8 h et 8 h 10 : toute la fenêtre refaite ; au premier passage, le récapitulatif sans sonnerie et la ligne `armement_en_service` du journal.
 - `gardes/renforts.ts` : `proposerRenfort`, `deciderRenfort`, `retirerRenfort`.
 - `gardes/lectures.ts` : `requeteBesoins` (une requête, dans le batch d'« À ne pas manquer » et de Remplacements), `requeteRenforts` (planning, plaque, agenda).
+
+## Suivi des activités du planning et relance (décision 0053)
+
+- Migration 0044 : table `relance_evenement` (clé publication et jour, `par_id`, `le`, `jeton`), colonne `notification.relance_par` (vide hors relance) ; `profil_droit` et `responsabilite_droit` reconstruites à l'identique pour le droit `SUIVRE_PLANNING`.
+- `actions/publications.ts` : `droitsSur` donne `suivre` (auteur, modérateurs, ou `suitLePlanning` pour une publication du planning) ; les droits de l'acteur ne sont lus (`droitsDe`, en cache) que s'il y a une publication du planning, avant le batch dont l'écriture de visite vide le cache.
+- `actions/interactions.ts` : `suiviPublication` (ouvert à `droits.suivre`, rend `relance`) et `relancer` (lectures, puis un batch : la trace, puis le fil et la file des envois sous la condition du jeton).
+- `notifications.ts` : `phraseRelance`, `ecrireRelance` ; dans le fil, une ligne `relance` (genre `relance` de `marquerLue`, table `notification`).

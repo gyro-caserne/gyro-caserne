@@ -32,6 +32,7 @@ Format d'une page :
 - [Comment féliciter un collègue pour ses années de service ?](feliciter-un-collegue.md)
 - [Comment créer un sondage ?](comment-creer-un-sondage.md)
 - [Comment répondre à une convocation ?](repondre-a-une-convocation.md)
+- [Comment relancer ceux qui n'ont pas répondu ?](relancer-ceux-qui-n-ont-pas-repondu.md)
 - [Quand suis-je d'astreinte ?](voir-mon-planning.md)
 - [Comment ajouter le planning à mon agenda ?](ajouter-le-planning-a-mon-agenda.md)
 - [Comment installer l'appli sur mon téléphone ?](installer-l-appli.md)
