@@ -6,6 +6,7 @@
 	import { tick } from 'svelte';
 	import type { Personne } from '@gyro-caserne/socle';
 	import Bouton from '#lib/ui/Bouton.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 	import Publication from '#lib/ui/Publication.svelte';
 
 	let { data, form } = $props();
@@ -37,6 +38,8 @@
 	// Commentaire refusé : le champ reprend le focus pour corriger. Publié : le nouveau commentaire, sinon le titre de la liste,
 	// sinon le contenu (publication supprimée entre-temps).
 	let champ = $state<HTMLTextAreaElement>();
+	// svelte-ignore state_referenced_locally
+	let commentaire = $state(retour?.valeurs?.texte ?? '');
 	const surCommentaire: SubmitFunction = () => async ({ result, update }) => {
 		await update();
 		await tick();
@@ -95,7 +98,8 @@
 		<form method="POST" action="?/commenter" id="commenter" class="formulaire" use:enhance={surCommentaire}>
 			<input type="hidden" name="id" value={p.id} />
 			<label for="texte-commentaire">Votre commentaire</label>
-			<textarea id="texte-commentaire" name="texte" rows="3" maxlength="2000" required bind:this={champ} value={retour?.valeurs?.texte ?? ''}></textarea>
+			<textarea id="texte-commentaire" name="texte" rows="3" maxlength="2000" required aria-describedby="texte-commentaire-compteur" bind:this={champ} bind:value={commentaire}></textarea>
+			<Compteur id="texte-commentaire-compteur" valeur={commentaire} max={2000} />
 			<Bouton type="submit">Commenter</Bouton>
 		</form>
 	{/if}

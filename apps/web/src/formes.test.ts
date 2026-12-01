@@ -362,7 +362,7 @@ describe('direction B', () => {
 		const p = source('lib/ui/Publication.svelte');
 		expect(p).toMatch(/<details class="plus[^"]*">\s*<summary>Plus<span class="masque">/);
 		const plus = p.slice(p.indexOf('<details class="plus'));
-		for (const geste of ['Voir le suivi', 'Répondre en privé', 'fermerCommentaires', 'epingler', 'Modifier', 'Supprimer']) expect(plus, geste).toContain(geste);
+		for (const geste of ['Répondre en privé', 'fermerCommentaires', 'epingler', 'Modifier', 'Supprimer']) expect(plus, geste).toContain(geste);
 		expect(source('routes/engins/fiches/[id]/+page.svelte')).toMatch(/<details class="plus"[^>]*>\s*<summary>Gérer la zone/);
 		expect(source('routes/engins/[id]/+page.svelte')).toMatch(/<details class="plus">\s*<summary>Gérer l’engin/);
 	});
@@ -548,5 +548,47 @@ describe('direction B', () => {
 
 	it('un « .plus » local n’ajoute pas un second style à celui d’app.css', () => {
 		for (const f of ['lib/remplacements/CarteDemande.svelte', 'routes/reservations/a-valider/+page.svelte']) expect(style(f), f).not.toMatch(/\.plus summary/);
+	});
+});
+
+// Les balises entières, même quand un attribut porte une flèche (`bind:value={() => …, (t) => …}`) : un `>` entre accolades ou
+// guillemets ne ferme pas la balise.
+function balises(code: string, nom: string): string[] {
+	const trouvees: string[] = [];
+	for (let debut = code.indexOf(`<${nom}`); debut >= 0; debut = code.indexOf(`<${nom}`, debut + 1)) {
+		let accolades = 0;
+		let guillemet = '';
+		for (let i = debut; i < code.length; i++) {
+			const c = code[i]!;
+			if (guillemet) guillemet = c === guillemet ? '' : guillemet;
+			else if (c === '"' || c === "'" || c === '`') guillemet = c;
+			else if (c === '{') accolades++;
+			else if (c === '}') accolades--;
+			else if (c === '>' && accolades === 0) {
+				trouvees.push(code.slice(debut, i + 1));
+				break;
+			}
+		}
+	}
+	return trouvees;
+}
+
+describe('zones de texte limitées', () => {
+	it('la lecture des balises ne s’arrête pas à une flèche', () => {
+		expect(balises('<textarea id="a" bind:value={() => x, (t) => (x = t)} maxlength="200"></textarea>', 'textarea')).toEqual(['<textarea id="a" bind:value={() => x, (t) => (x = t)} maxlength="200">']);
+	});
+
+	it('chacune a son compteur, relié par aria-describedby, à la même limite (Champ le pose seul)', () => {
+		const zones = ['lib', 'routes'].flatMap((d) => fichiers(d)).flatMap((f) => balises(source(f), 'textarea').map((t) => [f, t] as const));
+		const limitees = zones.filter(([, t]) => /maxlength/.test(t));
+		expect(limitees.length).toBeGreaterThan(10);
+		for (const [f, t] of limitees) {
+			if (f.endsWith('lib/ui/Champ.svelte')) continue;
+			const id = /aria-describedby=[^>]*?([\w{}.-]+-compteur)/.exec(t)?.[1];
+			expect(id, `${f} ${t.slice(0, 60)}`).toBeDefined();
+			const compteur = balises(source(f), 'Compteur').find((c) => c.includes(`id="${id}"`));
+			expect(compteur, `${f} ${id}`).toBeDefined();
+			expect(/max=\{(\d+)\}/.exec(compteur!)?.[1], `${f} ${id}`).toBe(/maxlength="(\d+)"/.exec(t)?.[1]);
+		}
 	});
 });

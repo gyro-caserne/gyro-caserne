@@ -2,12 +2,15 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
+	import { untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
+	import { texteSuivi } from '#lib/murs/modification.ts';
 	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import Bouton from './Bouton.svelte';
+	import Compteur from './Compteur.svelte';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -56,6 +59,8 @@
 		!p.evenement || p.evenement.convoques === 'tous' ? 'tout le mur' : p.evenement.convoques.map((id) => equipes.find((e) => e.id === id)?.nom ?? 'équipe archivée').join(', ')
 	);
 	const lien = $derived(`/echanges/${p.cle}/${p.id}`);
+	// Le suivi (auteur, modérateurs) : la ligne de présence ou de confirmation y mène ; sur la page de la publication, il est plus bas.
+	const suivi = $derived(p.droits.supprimer ? (seule ? '#suivi' : `${lien}#suivi`) : null);
 	const prive = $derived(messagerie && p.auteur.ecrireA !== null ? `/echanges/messages/a/${p.auteur.ecrireA}?publication=${p.id}` : null);
 	const auteurDeLAnnonce = $derived(p.droits.modifier);
 	const bravo = $derived(p.type === 'bravo');
@@ -63,6 +68,16 @@
 	// « J'aime » devient « Applaudir » sur un bravo : même donnée.
 	const aimer = $derived(bravo ? 'Applaudir' : 'J’aime');
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
+	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
+	// svelte-ignore state_referenced_locally
+	let texteModifie = $state(p.texte);
+	// svelte-ignore state_referenced_locally
+	let texteLu = p.texte;
+	$effect.pre(() => {
+		const nouveau = p.texte;
+		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
+		texteLu = nouveau;
+	});
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
@@ -74,6 +89,11 @@
 		else carte?.focus();
 	};
 </script>
+
+{#snippet versSuivi()}
+	<span class="masque">{', voir le suivi'}</span>
+	<svg class="chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+{/snippet}
 
 {#snippet signature()}
 	<span class="doux">{p.comite ? `par ${nom(p.auteur)}, ` : p.auteur.role ? `${p.auteur.role}, ` : ''}<time datetime={p.creeLe}>{quandBref(p.creeLe)}</time>{p.modifieeLe && !p.modifieePar ? ', modifiée' : ''}</span>
@@ -133,12 +153,13 @@
 					{#if e.moment === 'enCours' && !p.annulee}<span><Pastille ton="ok">En cours</Pastille></span>{/if}
 				</span>
 			</div>
-			<p class="presents">
+			<svelte:element this={suivi ? 'a' : 'p'} href={suivi} class="presents" class:vers-suivi={suivi}>
 				{#if e.presents.length > 0}
 					<span class="visages">{#each e.presents as v, i (i)}<Visage prenom={v.prenom} nom={v.nom} couleur={v.couleur} taille={30} />{/each}</span>
 				{/if}
-				<span class="doux">{pluriel(e.compte.present, 'présent')}, {pluriel(e.compte.absent, 'absent')}, {pluriel(e.compte.incertain, 'incertain')}</span>
-			</p>
+				<!-- Le chevron au bout du texte : ils passent à la ligne ensemble. -->
+				<span class="compte"><span class="doux">{pluriel(e.compte.present, 'présent')}, {pluriel(e.compte.absent, 'absent')}, {pluriel(e.compte.incertain, 'incertain')}</span>{#if suivi}{@render versSuivi()}{/if}</span>
+			</svelte:element>
 			<!-- Commencé, on n'y répond plus (le serveur refuse). -->
 			{#if agir && e.convoque && !p.annulee && e.moment === 'avenir'}
 				<form method="POST" action="?/repondre" use:enhance={garderFocus}>
@@ -158,10 +179,14 @@
 
 		{#if prise}
 			{#if prise.attendues > 0}
-				<p class="lecture">
+				<svelte:element this={suivi ? 'a' : 'p'} href={suivi} class="lecture" class:vers-suivi={suivi}>
 					<span class="jauge" aria-hidden="true"><span style:width="{Math.round((prise.faites * 100) / prise.attendues)}%"></span></span>
 					<span class="doux">{prise.faites} sur {prise.attendues} {prise.attendues === 1 ? 'a' : 'ont'} confirmé</span>
-				</p>
+					{#if suivi}{@render versSuivi()}{/if}
+				</svelte:element>
+			{:else if suivi}
+				<!-- Personne n'est attendu : le suivi reste à portée de qui le voit. -->
+				<a href={suivi} class="lecture vers-suivi"><span class="doux">Aucune confirmation attendue</span>{@render versSuivi()}</a>
 			{/if}
 			{#if prise.le}
 				<p class="fait">Vous avez pris connaissance le {quand(prise.le)}.</p>
@@ -215,11 +240,10 @@
 		{#if retour?.succes}<p class="succes">{retour.succes}</p>{/if}
 		{#if retour?.message}<p class="echec">{retour.message}</p>{/if}
 
-		{#if prive || (!seule && p.droits.supprimer && (p.priseDeConnaissance || p.evenement)) || p.droits.fermer || (!seule && (p.droits.epingler || p.droits.modifier || p.droits.supprimer))}
+		{#if prive || p.droits.fermer || (!seule && (p.droits.epingler || p.droits.modifier || p.droits.supprimer))}
 			<details class="plus">
 				<summary>Plus<span class="masque"> : gestes sur la publication</span></summary>
 			<div class="gestes">
-				{#if !seule && p.droits.supprimer && (p.priseDeConnaissance || p.evenement)}<a class="pilule" href="{lien}#suivi">Voir le suivi</a>{/if}
 				{#if prive}<a class="pilule" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
 				{#if p.droits.fermer}
 					<form method="POST" action="?/fermerCommentaires" use:enhance={garderFocus}>
@@ -241,7 +265,8 @@
 						<form method="POST" action="?/modifier" class="formulaire">
 							<input type="hidden" name="id" value={p.id} />
 							<label for="modifier-{p.id}">Texte</label>
-							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required value={p.texte}></textarea>
+							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
+							<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
 							<Bouton type="submit">Enregistrer</Bouton>
 						</form>
 					</details>
@@ -406,6 +431,29 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--espace-8);
+	}
+	/* La ligne mène au suivi : toute la ligne se touche, le chevron au bout. */
+	.vers-suivi {
+		min-height: var(--cible);
+		color: inherit;
+		text-decoration: none;
+	}
+	.compte {
+		flex: 1 1 12rem;
+		display: flex;
+		align-items: center;
+		gap: var(--espace-8);
+		min-width: 0;
+	}
+	.vers-suivi .chevron {
+		flex: none;
+		margin-left: auto;
+		color: var(--doux);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.vers-suivi:hover .doux {
+			text-decoration: underline;
+		}
 	}
 	.visages {
 		display: flex;

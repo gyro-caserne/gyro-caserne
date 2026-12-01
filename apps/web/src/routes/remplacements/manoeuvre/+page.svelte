@@ -4,6 +4,7 @@
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
 	import Visage from '#lib/ui/Visage.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	let { data, form } = $props();
 	const TITRES = { mienne: 'Ma manœuvre', sienne: 'Contre quelle manœuvre ?', verifier: 'Vérifier et envoyer' } as const;
@@ -20,6 +21,8 @@
 	};
 	const quoi = (m: { theme: string; debut: string }) => `« ${m.theme} », ${momentLong(m.debut)}`;
 	const message = $derived(form?.message ?? data.message ?? '');
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -99,7 +102,8 @@
 					<input type="hidden" name="mienne" value={data.mienne.id} />
 					<input type="hidden" name="sienne" value="{data.sienne.collegue.id}:{data.sienne.manoeuvre.id}" />
 					<label for="mot" class="libelle">Un mot pour votre collègue (facultatif)</label>
-					<textarea id="mot" name="mot" maxlength="200" rows="2"></textarea>
+					<textarea id="mot" name="mot" maxlength="200" rows="2" aria-describedby="mot-compteur" bind:value={() => saisies['mot'] ?? '', (t) => (saisies['mot'] = t)}></textarea>
+					<Compteur id="mot-compteur" valeur={saisies['mot'] ?? ''} max={200} />
 					<div class="boutons">
 						<button type="submit" class="bouton principal">Proposer l’échange</button>
 						{#if precedente}<a class="bouton secondaire" href={adresse(precedente)}>Retour</a>{/if}

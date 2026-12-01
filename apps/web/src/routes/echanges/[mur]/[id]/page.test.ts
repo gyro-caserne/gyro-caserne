@@ -84,6 +84,9 @@ describe('page d’une publication', () => {
 		expect(page).toMatch(/<li[^>]*>Alice Test<\/li>\s*(<!--[^>]*-->\s*)*<li[^>]*>Bruno Test<\/li>/);
 		expect(html({ suivi: { priseDeConnaissance: { faite: [personne('Alice')], manquante: [] } } })).toContain('1 a pris connaissance, personne d’autre n’est attendu.');
 		expect(html()).not.toContain('id="suivi"');
+		// La ligne de confirmation mène au suivi, plus bas sur la page.
+		const annonce = html({ publication: { ...publication, type: 'annonce', priseDeConnaissance: { le: null, faites: 2, attendues: 3 } }, suivi: { priseDeConnaissance: { faite: [], manquante: [] } } });
+		expect(annonce).toMatch(/<a href="#suivi" class="lecture[^"]*vers-suivi">[\s\S]*?2 sur 3 ont confirmé/);
 	});
 
 	it('suivi d’un événement : réponses par catégorie', () => {

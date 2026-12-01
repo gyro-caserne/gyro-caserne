@@ -23,6 +23,7 @@ const SUCCES: Record<GesteDemande['quoi'], string> = {
 	reprendre: 'Vous l’avez reprise.',
 	question: 'Question envoyée.',
 	repondre: 'Message envoyé.',
+	preciser: 'Précision envoyée.',
 	avancer: 'Étape enregistrée.',
 	refuser: 'Demande refusée.',
 	annuler: 'Demande annulée.'
@@ -39,6 +40,8 @@ function gesteDe(f: FormData): GesteDemande | null {
 			return { quoi: 'question', texte };
 		case 'repondre':
 			return { quoi: 'repondre', texte };
+		case 'preciser':
+			return { quoi: 'preciser', texte };
 		case 'avancer':
 			// Une étape inconnue passe telle quelle : le socle la refuse.
 			return { quoi: 'avancer', vers: champ(f, 'vers'), texte };

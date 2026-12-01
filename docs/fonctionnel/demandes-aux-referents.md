@@ -25,7 +25,7 @@ Un agent demande ce qu'il lui faut à un référent, en texte libre, et suit sa 
 4. **Fin** : la dernière étape, avec un mot facultatif (« Dans votre casier ») ; **Refusée**, avec un mot obligatoire ; ou **Annulée** par l'agent, avec confirmation, tant qu'elle n'a pas dépassé « Prise en compte ».
 
 - **Question posée** : à toute étape avant la fin, le référent pose une question. La demande reste à son étape ; la réponse de l'agent lève la question. Une seule question attend sa réponse à la fois.
-- **Le fil** : sous la demande, les questions, réponses, précisions et changements d'étape, dans l'ordre. L'agent ajoute une précision tant que la demande n'est pas finie.
+- **Le fil** : sous la demande, les questions, réponses, précisions et changements d'étape, dans l'ordre. L'agent ajoute une précision tant que la demande n'est pas finie ; qui la suit aussi, à tout moment, même quand sa question attend la réponse (une précision ne change ni l'étape ni la question en attente). Chaque texte tient en 1 000 caractères, avec un compteur qui paraît à 80 % de la limite.
 - **Je la reprends** : un autre titulaire, le chef ou l'adjoint reprend d'un geste une demande suivie par un absent ; c'est noté au fil et le collègue est prévenu.
 
 ## Qui voit, qui agit
@@ -37,7 +37,7 @@ Un agent demande ce qu'il lui faut à un référent, en texte libre, et suit sa 
 
 ## Notifications (cloche, téléphone, e-mail)
 
-- **L'agent** : à chaque étape et à chaque question. Ouvrir sa demande marque ces notifications lues.
+- **L'agent** : à chaque étape, à chaque question et à chaque précision de qui la suit. Ouvrir sa demande marque ces notifications lues.
 - **Les titulaires** : chaque nouvelle demande (aussi par e-mail, sauf s'ils l'ont coupé). La réponse ou la précision de l'agent va à qui la suit ; tant que personne ne la suit, aux titulaires.
 - **Le chef et l'adjoint** : rien, sauf si le rôle n'a pas de titulaire (ou si son seul titulaire demande pour lui-même).
 

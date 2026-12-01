@@ -30,6 +30,7 @@
 	const moment = (le: string) => `${dateCourte(le)}, ${heureCourte(le)}`;
 	// La question en attente de l'agent : rappelée dans le suivi, avec un lien vers la réponse.
 	const question = $derived(d.question === 'posee' ? d.fil.findLast((f) => f.quoi === 'question') : undefined);
+	const ecrire = $derived(peut('repondre') ? 'repondre' : peut('preciser') ? 'preciser' : null);
 	const gestionnaire = $derived(d.gestes.some((g) => g !== 'repondre' && g !== 'annuler') || !d.sienne);
 
 	// Un seul envoi à la fois ; le message de réussite est gardé (la navigation qui ferme un panneau efface `form`).
@@ -157,10 +158,11 @@
 						</li>
 					{/each}
 				</ol>
-				{#if peut('repondre')}
+				{#if ecrire}
+					<!-- L'agent répond ou précise ; qui la suit précise, à tout moment. -->
 					<form method="POST" use:enhance={soumettre} class="formulaire">
-						<input type="hidden" name="quoi" value="repondre" />
-						<Champ id="texte-repondre" name="texte" lignes={3} requis maxlength={LIMITE_DEMANDE} bind:valeur={message} libelle={d.question === 'posee' ? 'Votre réponse' : 'Ajouter une précision'} erreur={form?.quoi === 'repondre' ? form.message : undefined} />
+						<input type="hidden" name="quoi" value={ecrire} />
+						<Champ id="texte-{ecrire}" name="texte" lignes={3} requis maxlength={LIMITE_DEMANDE} bind:valeur={message} libelle={ecrire === 'repondre' && d.question === 'posee' ? 'Votre réponse' : 'Ajouter une précision'} aide={ecrire === 'preciser' ? 'L’agent est prévenu.' : undefined} erreur={form?.quoi === ecrire ? form.message : undefined} />
 						<div><Bouton type="submit" desactive={envoi}>Envoyer</Bouton></div>
 					</form>
 				{:else if !gestionnaire && !d.gestes.length && !['faite', 'refusee', 'annulee'].includes(d.etape)}

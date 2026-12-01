@@ -109,6 +109,8 @@ describe('réserver', () => {
 		await refus(bancs, { debut: '2027-11-01', fin: '2027-11-02', quantite: 1 }, 'Réservation à moins d’un an');
 		await refus(bancs, { debut: '2026-11-12', fin: '2026-11-12', quantite: 0 }, 'Quantité invalide');
 		await refus(bancs, { debut: '2026-11-12', fin: '2026-11-12', quantite: 1, mot: 'x'.repeat(201) }, 'Mot trop long');
+		// Un retour à la ligne envoyé en \r\n compte pour un.
+		await reserver(base, alice, bancs, { debut: '2026-11-13', fin: '2026-11-13', quantite: 1, mot: `${'x'.repeat(99)}\r\n${'x'.repeat(100)}` }, maintenant);
 		await refus(bancs, { debut: '2026-11-1', fin: '2026-11-12', quantite: 1 }, 'Date invalide : 2026-11-1');
 		// Aujourd'hui même : permis.
 		await reserver(base, alice, bancs, { debut: '2026-11-01', fin: '2026-11-01', quantite: 1 }, maintenant);

@@ -6,6 +6,7 @@
 	import ChampPhoto from '#lib/ui/ChampPhoto.svelte';
 	import ChoixRadio from '#lib/ui/ChoixRadio.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 
 	type Donnees = { engins: { id: number; nom: string; type: string }[]; enginId: number | null; peutSignaler: boolean };
 	type Reponse = { engin?: string; libelle?: string; genre?: string; note?: string; message?: string } | null;
@@ -34,6 +35,8 @@
 			envoi = false;
 		};
 	};
+	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
+	let saisies = $state<Record<string, string>>({});
 </script>
 
 <svelte:head>
@@ -59,7 +62,8 @@
 			<ChoixRadio id="genre" legende="C’est" name="genre" valeur={form?.genre ?? 'abime'} options={Object.entries(GENRES).map(([valeur, libelle]) => ({ valeur, libelle }))} />
 			<div class="champ">
 				<label for="note">Note <span class="doux">(facultative)</span></label>
-				<textarea id="note" name="note" maxlength="300" rows="3">{form?.note ?? ''}</textarea>
+				<textarea id="note" name="note" maxlength="300" rows="3" aria-describedby="note-compteur" bind:value={() => saisies['note'] ?? form?.note ?? '', (t) => (saisies['note'] = t)}></textarea>
+				<Compteur id="note-compteur" valeur={saisies['note'] ?? form?.note ?? ''} max={300} />
 			</div>
 			<ChampPhoto id="photo" name="photo" libelle="Photo" precision="(facultative)" capture="environment" />
 			{#if erreurPhoto}<p class="echec" role="alert">{erreurPhoto}</p>{/if}

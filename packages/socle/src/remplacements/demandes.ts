@@ -2,6 +2,7 @@ import { gardesApresDemande } from '../gardes/ecritures.ts';
 import { equipeAuMoment } from '../planning/calendrier.ts';
 import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base.ts';
+import { sansRetourChariot } from '../commun.ts';
 import { exigerDateHeure, existeAParis } from '../dates.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
@@ -33,7 +34,7 @@ const journalDemande = (base: Base, moi: number, action: string, cibleId: number
 	ligneJournal(base, { acteur: `personne:${moi}`, action, cibleType: 'demande_remplacement', cibleId, details }, maintenant);
 
 function motDe(valeur: unknown): string | null {
-	const propre = typeof valeur === 'string' ? valeur.trim() : '';
+	const propre = typeof valeur === 'string' ? sansRetourChariot(valeur).trim() : '';
 	if (propre.length > MOT_MAX) throw new DonneeInvalide('Mot trop long');
 	return propre || null;
 }

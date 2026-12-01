@@ -9,4 +9,6 @@ Pour le référent habillement, et le chef de centre ou l'adjoint s'il n'y a pas
 5. Quand la tenue est prête, appuyez sur **Faire avancer**, choisissez **Livrée**, écrivez où la récupérer (par exemple « Dans votre casier »), puis **Enregistrer l'étape**.
 6. Pour la refuser, appuyez sur **Refuser la demande** et écrivez un mot d'explication.
 
+À tout moment avant la fin, même si votre question attend encore sa réponse, écrivez sous le fil dans **Ajouter une précision**, puis **Envoyer**. L'agent est prévenu.
+
 Un collègue est absent ? Ouvrez sa demande et appuyez sur **Je la reprends**.

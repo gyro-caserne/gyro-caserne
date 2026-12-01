@@ -4,6 +4,7 @@
 	import { disponibilite } from '#lib/reservations.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Champ from '#lib/ui/Champ.svelte';
+	import Compteur from '#lib/ui/Compteur.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 
 	let { data, form }: { data: { ressource: Ressource; prises: Prise[]; reserveCitoyenne: boolean; jour: string; aujourdhui: string; maintenant: string }; form?: { message?: string; valeurs?: Record<string, string> } | null } = $props();
@@ -57,7 +58,8 @@
 		</fieldset>
 		<div class="champ-mot">
 			<label for="reserver-mot">Un mot (facultatif)</label>
-			<textarea id="reserver-mot" name="mot" maxlength="200" rows="3" bind:value={mot}></textarea>
+			<textarea id="reserver-mot" name="mot" maxlength="200" rows="3" aria-describedby="reserver-mot-compteur" bind:value={mot}></textarea>
+			<Compteur id="reserver-mot-compteur" valeur={mot} max={200} />
 		</div>
 		<Bouton type="submit">{creneau ? 'Réserver' : 'Demander'}</Bouton>
 	</form>

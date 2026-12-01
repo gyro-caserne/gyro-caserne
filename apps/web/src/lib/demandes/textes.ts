@@ -44,11 +44,11 @@ export const texteDuFil = (f: { quoi: string; etape: string | null }) => (f.quoi
 // Les messages du socle sur une demande et ses gestes.
 const PHRASES: Record<string, string> = {
 	'Demande vide': 'Décrivez votre besoin, ce qu’il vous faut et pourquoi.',
-	'Demande trop longue': 'La demande est trop longue (500 caractères au plus).',
+	'Demande trop longue': 'La demande est trop longue (1 000 caractères au plus).',
 	'Réservé aux agents du centre': 'Les demandes sont réservées aux agents du centre.',
 	'Ce rôle ne reçoit pas de demandes': 'Choisissez à qui adresser la demande.',
 	'Message vide': 'Écrivez votre message.',
-	'Texte trop long': 'Le message est trop long (500 caractères au plus).',
+	'Texte trop long': 'Le message est trop long (1 000 caractères au plus).',
 	'Refus sans explication': 'Expliquez le refus en un mot. L’agent le lira.',
 	'Étape impossible': 'Choisissez une étape placée après l’étape actuelle.',
 	'Geste impossible': 'Ce geste n’est plus possible. La demande a avancé.',

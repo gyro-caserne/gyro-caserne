@@ -14,6 +14,7 @@
 	import ChampPhoto from './ChampPhoto.svelte';
 	import Champ from './Champ.svelte';
 	import ChoixRadio from './ChoixRadio.svelte';
+	import Compteur from './Compteur.svelte';
 
 	type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; ouverture?: string; cloture?: string };
 	let {
@@ -55,6 +56,8 @@
 	let type = $state(valeurs.type || 'message');
 	// svelte-ignore state_referenced_locally
 	let debut = $state(valeurs.debut ?? '');
+	// svelte-ignore state_referenced_locally
+	let texte = $state(valeurs.texte ?? defauts.texte);
 	// svelte-ignore state_referenced_locally
 	let ouverture = $state(valeurs.ouverture ?? defauts.ouverture);
 	// La clôture suit l'ouverture et le début de l'événement (un an au plus), tant qu'on ne l'a pas changée soi-même.
@@ -164,9 +167,10 @@
 			maxlength="4000"
 			required
 			aria-invalid={erreurs.texte ? 'true' : undefined}
-			aria-describedby={erreurs.texte ? 'publier-texte-erreur' : undefined}
-			value={valeurs.texte ?? defauts.texte}
+			aria-describedby={erreurs.texte ? 'publier-texte-compteur publier-texte-erreur' : 'publier-texte-compteur'}
+			bind:value={texte}
 		></textarea>
+		<Compteur id="publier-texte-compteur" valeur={texte} max={4000} />
 		{#if erreurs.texte}<p id="publier-texte-erreur" class="erreur">{erreurs.texte}</p>{/if}
 	</div>
 
