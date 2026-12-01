@@ -295,6 +295,22 @@ describe('/comites', () => {
 			expect(amicale.match(/>Amicale</g)).toHaveLength(1);
 		});
 
+		it('aucun rôle de comité actif : une ligne dans « Comités » qui mène à Réglages, pour qui nomme et règle ; rien pour les autres', () => {
+			const sans = { ...chef, comites: [{ ...vue.comites[0], postes: [] }, { ...vue.comites[1], postes: [] }], sansRoleDeComite: true };
+			const page = html({ ...sans, peutReglages: true });
+			const comites = page.slice(page.indexOf('>Comités</h2>'), page.indexOf('>Amicale<'));
+			expect(comites).toMatch(/<ul role="list" class="lignes sans-role-comite"><li><a class="rangee[^"]*" href="\/reglages"[\s\S]*?Aucun rôle de comité[\s\S]*?Créez-en un dans Réglages pour y nommer des membres\./);
+			// Qui nomme sans ouvrir Réglages, et qui ne nomme pas : rien ne change.
+			expect(html({ ...sans, peutReglages: false })).not.toContain('Aucun rôle de comité');
+			expect(html({ ...vue, sansRoleDeComite: false, peutReglages: true })).not.toContain('Aucun rôle de comité');
+			// Sans comité en cours, le socle ne le signale pas : la page dit seulement qu'il n'y a aucun comité.
+			const vide = html({ ...chef, comites: [], sansRoleDeComite: false, peutReglages: true });
+			expect(vide).not.toContain('Aucun rôle de comité');
+			expect(vide).toContain('Aucun comité pour l’instant');
+			// Un rôle de comité actif : pas de ligne.
+			expect(html({ ...chef, sansRoleDeComite: false, peutReglages: true })).not.toContain('Aucun rôle de comité');
+		});
+
 		it('plus de cinq titulaires : les cinq premiers, puis « Voir les N titulaires »', () => {
 			const nombreux = Array.from({ length: 7 }, (_, i) => ({ id: 100 + i, nom: `Agent ${i}`, grade: null, ecrire: false, mandat: mandat(200 + i) }));
 			const page = html({ ...chef, missions: [{ ...chef.missions[0], titulaires: nombreux, nommer: { aPourvoir: false } }, chef.missions[1]] });

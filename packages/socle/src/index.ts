@@ -16,7 +16,7 @@ export { appliquerOperation } from './appliquer-import.ts';
 export { dateFichier, dateIso, donneesFichier, ENTETES, LIBELLES_STATUT, type DonneesFichier, type Repere } from './fichier-effectif.ts';
 export { estExterieur, estGestionnaire, ficheAgent, FILTRES_GESTION, listeGestion, vueEffectif, type FicheAgent, type FiltreGestion, type GroupeAgents, type LigneGestion, type ListeGestion } from './effectif.ts';
 export { creerComite, dissoudreComite, listerComites, modifierComite } from './actions/comites.ts';
-export { archiverResponsabilite, creerResponsabilite, listerResponsabilites, modifierResponsabilite, type Attributeur } from './actions/responsabilites.ts';
+export { archiverResponsabilite, creerResponsabilite, listerResponsabilites, modifierResponsabilite, restaurerResponsabilite, type Attributeur } from './actions/responsabilites.ts';
 export { iconeDuComite, iconeDuRole, NOMS_ICONES, type NomIcone } from './icones.ts';
 export { MODELES, REGLAGE_HABILLEMENT, type Modele } from './modeles.ts';
 export { creerProfil, enregistrerProfil, listerProfils, modifierDroitsProfil, modifierMursOuverts, renommerProfil, supprimerProfil } from './actions/profils.ts';

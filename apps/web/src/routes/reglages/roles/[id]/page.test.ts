@@ -20,6 +20,8 @@ const role = (champs: Record<string, unknown> = {}) => ({
 	modele: 'referent_materiel',
 	icone: null,
 	titulaires: 2,
+	mandats: 2,
+	mandatsAVenir: 0,
 	protegee: false,
 	...champs
 });
@@ -240,6 +242,48 @@ describe('page d’un rôle', () => {
 		expect(page).not.toContain('Changer d’icône');
 		expect(page).not.toContain('name="toujours"');
 		expect(page).not.toContain('Archiver le rôle');
+	});
+
+	it('rôle archivé : « Restaurer le rôle » sous la raison, un geste secondaire confirmé, qui dit que les titulaires ne reviennent pas', () => {
+		const raison = 'Ce rôle est archivé. Il ne se modifie plus.';
+		const page = html({ raison, role: role({ archiveeLe: '2026-01-01' }) });
+		// Sans JavaScript, la confirmation reste repliée sous « Restaurer le rôle ».
+		expect(page).toMatch(/<details class="repli restaurer[^"]*"><summary[^>]*>Restaurer le rôle<\/summary>/);
+		expect(page).toMatch(/action="\?\/restaurer"[\s\S]*Le rôle revient sans ses anciens titulaires. Nommez-les de nouveau.[\s\S]*Confirmer la restauration/);
+		expect(page.indexOf(raison)).toBeLessThan(page.indexOf('Restaurer le rôle'));
+		const confirmation = page.slice(page.indexOf('action="?/restaurer"'));
+		expect(confirmation.slice(0, confirmation.indexOf('</form>'))).not.toContain('class="grave"');
+		// Ni sur un rôle actif, ni sur un rôle protégé pour qui ne gère pas le pouvoir.
+		expect(html({})).not.toContain('Restaurer le rôle');
+		expect(html({ raison, role: role({ archiveeLe: '2026-01-01', protegee: true }) })).not.toContain('Restaurer le rôle');
+		// Ni sur un rôle système, qui ne s'archive pas.
+		expect(html({ raison: 'Ce rôle fait partie du système. Ses droits sont fixés, il ne se modifie pas.', role: role({ systeme: 'chef_equipe', modele: null }), modele: null })).not.toContain('Restaurer le rôle');
+	});
+
+	it('après la restauration, la réussite se lit ; après un refus, la confirmation est dépliée avec le message', () => {
+		expect(html({}, { cible: 'restaurer', succes: 'Le rôle est restauré. Nommez de nouveau ses titulaires.' })).toContain('Le rôle est restauré. Nommez de nouveau ses titulaires.');
+		const refus = 'Un rôle actif porte déjà ce nom. Renommez-le, puis restaurez celui-ci.';
+		const page = html({ raison: 'Ce rôle est archivé. Il ne se modifie plus.', role: role({ archiveeLe: '2026-01-01' }) }, { cible: 'restaurer', message: refus });
+		expect(page).toMatch(/<details class="repli restaurer[^"]*" open/);
+		expect(page).toContain(refus);
+	});
+
+	it('archiver le dernier rôle de comité : la confirmation dit que les comités perdent leurs cartes de rôle, et combien de mandats se terminent', () => {
+		const comite = { portee: 'comite', attributeur: { type: 'comite_vise' }, nom: 'Membre de comité', modele: null };
+		const page = html({ dernierDeComite: true, modele: null, role: role({ ...comite, mandats: 3 }) });
+		expect(page).toContain('C’est le dernier rôle de comité. Une fois archivé, aucun comité n’aura de carte de rôle ni de bouton pour ajouter des membres.');
+		expect(page).toContain('3 mandats prennent fin aujourd’hui.');
+		expect(page).not.toContain('le perdent aujourd’hui');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 1, mandats: 1 }) })).toContain('1 mandat prend fin aujourd’hui.');
+		// Les mandats à venir, que l'archivage supprime, comptent aussi.
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, mandats: 3, mandatsAVenir: 1 }) })).toContain('3 mandats prennent fin, dont 1 à venir.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 1, mandatsAVenir: 1 }) })).toContain('1 mandat à venir est annulé.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 2, mandatsAVenir: 2 }) })).toContain('2 mandats à venir sont annulés.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 0 }) })).toContain('Aucun mandat en cours ni à venir.');
+		// Un autre rôle de comité reste actif : l'avertissement habituel.
+		const autre = html({ dernierDeComite: false, modele: null, role: role(comite) });
+		expect(autre).not.toContain('dernier rôle de comité');
+		expect(autre).toContain('Les 2 personnes qui tiennent ce rôle le perdent aujourd’hui, avec ses droits.');
 	});
 
 	it('l’ordre de la fiche : titulaires, identité, ce qu’il peut faire, demandes, puis le détail et l’archivage en bas', () => {

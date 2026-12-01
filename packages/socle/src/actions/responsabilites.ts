@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, gte, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { exigerDate } from '../dates.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
@@ -127,10 +127,17 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 	const pouvoir = await geresLePouvoir(base, acteur, aujourdhui);
 	const lignes = await base.select().from(responsabilite).orderBy(responsabilite.nom);
 	const droits = await base.select().from(responsabiliteDroit);
+	// Les mandats en cours et à venir (ceux que l'archivage termine ou supprime) ; les titulaires, ceux en cours.
+	const aVenir = sql`${attribution.debut} > ${aujourdhui}`;
 	const titulaires = await base
-		.select({ id: attribution.responsabiliteId, n: countDistinct(attribution.personneId) })
+		.select({
+			id: attribution.responsabiliteId,
+			n: sql<number>`count(distinct case when not (${aVenir}) then ${attribution.personneId} end)`,
+			mandats: count(),
+			aVenir: sql<number>`coalesce(sum(case when ${aVenir} then 1 else 0 end), 0)`
+		})
 		.from(attribution)
-		.where(and(lte(attribution.debut, aujourdhui), or(isNull(attribution.fin), gte(attribution.fin, aujourdhui))))
+		.where(or(isNull(attribution.fin), gte(attribution.fin, aujourdhui)))
 		.groupBy(attribution.responsabiliteId);
 	return lignes.map((r) => {
 		const siens = droits.filter((d) => d.responsabiliteId === r.id).sort((a, b) => a.droit.localeCompare(b.droit));
@@ -148,6 +155,9 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 			demandes: r.demandes,
 			demandesGardees: r.demandesGardees,
 			titulaires: titulaires.find((t) => t.id === r.id)?.n ?? 0,
+			// Les mandats en cours et à venir : une personne membre de deux comités en tient deux.
+			mandats: titulaires.find((t) => t.id === r.id)?.mandats ?? 0,
+			mandatsAVenir: Number(titulaires.find((t) => t.id === r.id)?.aVenir ?? 0),
 			protegee: !pouvoir && siens.some((d) => estDroitPouvoir(d.droit))
 		};
 	});
@@ -304,5 +314,21 @@ export async function archiverResponsabilite(base: Base, acteur: Acteur, id: num
 		terminer,
 		base.update(responsabilite).set({ archiveeLe: aujourdhui }).where(eq(responsabilite.id, id)),
 		ligneJournal(base, { acteur: nomActeur(acteur), action: 'archiver_responsabilite', cibleType: 'responsabilite', cibleId: id, details: { attributionsClose: n } }, aujourdhui)
+	]);
+}
+
+// Le rôle revient, sans ses anciens titulaires : les mandats terminés par l'archivage restent terminés.
+export async function restaurerResponsabilite(base: Base, acteur: Acteur, id: number, aujourdhui: string): Promise<void> {
+	await exiger(base, acteur, aujourdhui);
+	const ligne = await responsabiliteConnue(base, id);
+	await exigerNonProtegee(base, acteur, id, aujourdhui);
+	if (ligne.archiveeLe === null) throw new DonneeInvalide('Responsabilité non archivée');
+	const nom = ligne.nom.trim().toLowerCase();
+	const actives = await base.select({ id: responsabilite.id, nom: responsabilite.nom }).from(responsabilite).where(isNull(responsabilite.archiveeLe));
+	if (actives.some((r) => r.nom.trim().toLowerCase() === nom)) throw new DonneeInvalide('Nom déjà pris par un rôle actif');
+
+	await base.batch([
+		base.update(responsabilite).set({ archiveeLe: null }).where(eq(responsabilite.id, id)),
+		ligneJournal(base, { acteur: nomActeur(acteur), action: 'restaurer_responsabilite', cibleType: 'responsabilite', cibleId: id }, aujourdhui)
 	]);
 }

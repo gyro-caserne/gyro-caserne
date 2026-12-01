@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { creerResponsabilite, journal, lireFiche, reglerPrevenir, responsabilite, responsabiliteDroit, typeEngin } from '@gyro-caserne/socle';
+import { attribuer, creerResponsabilite, journal, lireFiche, reglerPrevenir, responsabilite, responsabiliteDroit, typeEngin } from '@gyro-caserne/socle';
 import { charger, envoyer, locaux, preparer } from '../../de-test.ts';
+import { aujourdhuiParis } from '#lib/aujourdhui.ts';
 import { actions, load } from './+page.server';
 
 const agir = (nom: string, locals: unknown, id: number, corps: [string, string][]) => envoyer(actions, nom, locals, corps, { id: String(id) });
 // Le formulaire principal tel qu'envoyé par la page, sans les niveaux.
 // « Doit toujours être tenu » décoché : la case n'est pas envoyée.
+// Un second mandat, dans un autre comité, pour la même personne.
+const attribuerAussi = (base: Parameters<typeof attribuer>[0], personneId: number, responsabiliteId: number, comiteId: number) =>
+	attribuer(base, { type: 'super', email: 'admin@exemple.fr' }, { personneId, responsabiliteId, perimetre: { type: 'comite', id: comiteId }, debut: '2026-01-01' }, aujourdhuiParis());
 const fiche = (nom: string, attributeur = 'chef_centre'): [string, string][] => [['nom', nom], ['attributeur', attributeur]];
 
 describe('page d’un rôle', () => {
@@ -243,6 +247,41 @@ describe('page d’un rôle', () => {
 		expect((await resp('Référent engins')).archiveeLe).not.toBeNull();
 		const sys = await resp('Chef de garde');
 		expect(await agir('archiver', locaux(base, referent), sys.id, [['confirmation', 'oui']])).toMatchObject({ status: 400, data: { message: expect.stringContaining('système') } });
+	});
+
+	it('restaure un rôle archivé, sans ses anciens titulaires ; refuse un rôle actif', async () => {
+		const { base, referent, resp, donner } = await preparer();
+		const engins = await resp('Référent engins');
+		await donner('t@exemple.fr', 'Référent engins');
+		expect(await agir('restaurer', locaux(base, referent), engins.id, [])).toMatchObject({ status: 400, data: { cible: 'restaurer', message: 'Ce rôle n’est pas archivé.' } });
+		await agir('archiver', locaux(base, referent), engins.id, [['confirmation', 'oui']]);
+		expect(await agir('restaurer', locaux(base, referent), engins.id, [])).toMatchObject({ cible: 'restaurer', succes: 'Le rôle est restauré. Nommez de nouveau ses titulaires.' });
+		expect((await resp('Référent engins')).archiveeLe).toBeNull();
+		const data = await charger(load, locaux(base, referent), { id: String(engins.id) });
+		expect(data).toMatchObject({ raison: null, role: { titulaires: 0, mandats: 0 } });
+	});
+
+	it('restaurer : refusé avec une phrase claire si un rôle actif porte le même nom', async () => {
+		const { base, chef, resp } = await preparer();
+		const membre = await resp('Membre de comité');
+		await agir('archiver', locaux(base, chef), membre.id, [['confirmation', 'oui']]);
+		await base.insert(responsabilite).values({ nom: 'Membre de comité ', nature: 'mission', typePerimetre: 'comite' });
+		expect(await agir('restaurer', locaux(base, chef), membre.id, [])).toMatchObject({ status: 400, data: { cible: 'restaurer', message: 'Un rôle actif porte déjà ce nom. Renommez-le, puis restaurez celui-ci.' } });
+		expect((await resp('Membre de comité')).archiveeLe).not.toBeNull();
+	});
+
+	it('le dernier rôle de comité actif : la page le sait, avec les mandats en cours', async () => {
+		const { base, chef, resp, com, donner } = await preparer();
+		const membre = await resp('Membre de comité');
+		const rapporteur = await resp('Rapporteur de comité');
+		const deux = await donner('m@exemple.fr', 'Membre de comité', { type: 'comite', id: (await com('Amicale')).id });
+		await attribuerAussi(base, deux.id, membre.id, (await com('Comité du centre')).id);
+		const avant = await charger(load, locaux(base, chef), { id: String(membre.id) });
+		expect(avant).toMatchObject({ dernierDeComite: false, role: { mandats: 2 } });
+		await agir('archiver', locaux(base, chef), rapporteur.id, [['confirmation', 'oui']]);
+		expect(await charger(load, locaux(base, chef), { id: String(membre.id) })).toMatchObject({ dernierDeComite: true, role: { mandats: 2 } });
+		// Un rôle d'une autre portée n'est jamais le dernier rôle de comité.
+		expect(await charger(load, locaux(base, chef), { id: String((await resp('Référent engins')).id) })).toMatchObject({ dernierDeComite: false });
 	});
 
 	it('« Demandes » : un seul « Enregistrer » pour les droits et le réglage ; monter, retirer, ajouter gardent toute la saisie sans rien enregistrer', async () => {

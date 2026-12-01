@@ -11,6 +11,7 @@ import {
 	MODELES,
 	modifierResponsabilite,
 	recoitPossible,
+	restaurerResponsabilite,
 	roleCourt,
 	zonesPrevenues,
 	type Droit
@@ -37,9 +38,12 @@ async function lireRole(locals: App.Locals, brut: string) {
 	const acces = await accesReglages(locals, aujourdhui);
 	if (!acces.listes) error(403, 'Accès réservé à qui gère les rôles du centre');
 	const id = numero(brut);
-	const role = id === null ? undefined : (await listerResponsabilites(acces.base, acces.acteur, aujourdhui)).find((r) => r.id === id);
+	const roles = id === null ? [] : await listerResponsabilites(acces.base, acces.acteur, aujourdhui);
+	const role = roles.find((r) => r.id === id);
 	if (!role) error(404, 'Rôle introuvable');
-	return { ...acces, aujourdhui, role };
+	// Le dernier rôle actif tenu pour chaque comité : l'archiver retire leurs cartes de rôle à tous les comités.
+	const dernierDeComite = role.portee === 'comite' && role.archiveeLe === null && !roles.some((r) => r.id !== role.id && r.portee === 'comite' && r.archiveeLe === null);
+	return { ...acces, aujourdhui, role, dernierDeComite };
 }
 
 // Pourquoi la page est en lecture seule, ou null.
@@ -51,7 +55,7 @@ function raison(role: Awaited<ReturnType<typeof lireRole>>['role']): string | nu
 }
 
 export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
-	const { acteur, base, aujourdhui, role } = await lireRole(locals, params.id);
+	const { acteur, base, aujourdhui, role, dernierDeComite } = await lireRole(locals, params.id);
 	const modele = MODELES.find((m) => m.id === role.modele) ?? null;
 	// Le bloc « Titulaires » : qui tient le rôle, et pour qui peut le nommer, les mêmes gestes que Qui fait quoi (un envoi de plus).
 	// Et les zones des fiches pour lesquelles il est prévenu d'une anomalie.
@@ -66,6 +70,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
 		modele: modele && { id: modele.id, nom: modele.nom, droits: modele.droits },
 		comitesChoix: await comitesChoix(base),
 		raison: raison(role),
+		dernierDeComite,
 		// Le bloc « Demandes » : un rôle qui peut en recevoir, ou qui en reçoit encore.
 		demandesPossibles: role.demandes !== null || recoitPossible({ typePerimetre: role.portee, systeme: role.systeme, archiveeLe: role.archiveeLe }),
 		droitsMetier: DROITS.filter((d) => !estDroitPouvoir(d) && !estSansEffet(d)),
@@ -215,5 +220,17 @@ export const actions: Actions = {
 			return echec(erreur, cible);
 		}
 		return { cible, succes: 'Le rôle est archivé.' } satisfies Reponse;
+	},
+
+	// Confirmé à l'écran par un second appui ; les anciens titulaires ne reviennent pas.
+	restaurer: async ({ locals, params }) => {
+		const { acteur, base, aujourdhui, role } = await lireRole(locals, params.id);
+		const cible = 'restaurer';
+		try {
+			await restaurerResponsabilite(base, acteur, role.id, aujourdhui);
+		} catch (erreur) {
+			return echec(erreur, cible);
+		}
+		return { cible, succes: 'Le rôle est restauré. Nommez de nouveau ses titulaires.' } satisfies Reponse;
 	}
 };

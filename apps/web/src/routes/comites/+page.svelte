@@ -119,6 +119,10 @@
 {/snippet}
 
 {#snippet comites()}
+	<!-- Plus aucun rôle de comité actif : ni carte de rôle ni « Ajouter un membre ». On le dit à qui peut y remédier. -->
+	{#if data.gestes && data.sansRoleDeComite && data.peutReglages}
+		<ul role="list" class="lignes sans-role-comite"><li><Rangee href="/reglages" titre="Aucun rôle de comité" sous="Créez-en un dans Réglages pour y nommer des membres." /></li></ul>
+	{/if}
 	{#each data.comites as c (c.id)}
 		{@const nommables = (c.postes ?? []).map((p) => posteDe(p.id, c.id))}
 		{#if nommables.length > 0}

@@ -47,7 +47,7 @@ Chacun ne voit et ne propose que les rôles et les périmètres qu'il a le droit
 Avant d'attribuer une responsabilité, elle doit exister. La page « Réglages » crée et fait vivre :
 
 - **les comités** (nom, thème court : « sport », « formation ») : créer, renommer, dissoudre. Le comité du centre ne se renomme pas et ne se dissout pas ;
-- **les rôles** (responsabilités, dans le code) : nom, « Doit toujours être tenu » (voir plus bas), pour qui il est tenu (tout le centre, chaque équipe ou chaque comité), qui nomme, icône, droits. Créer à partir d'un modèle, modifier, archiver ;
+- **les rôles** (responsabilités, dans le code) : nom, « Doit toujours être tenu » (voir plus bas), pour qui il est tenu (tout le centre, chaque équipe ou chaque comité), qui nomme, icône, droits. Créer à partir d'un modèle, modifier, archiver, restaurer ;
 - **les profils** (Agent, Réserve citoyenne, et ceux que le centre crée, comme Retraité) : leurs droits par domaine, jamais de droit d'administration, et pour un profil extérieur ses murs ouverts. Un profil extérieur ne donne que le droit de réserver (écran réduit à « Réservations », Rien ou Réserver) : un droit d'agent (planning, engins, remplacements) lui est refusé, avec la raison, et un droit d'agent donné avant cette règle part au prochain enregistrement. Réservé au chef de centre, à l'adjoint et au super administrateur. « Nouveau profil » demande un nom (unique) et un type, Agent ou Extérieur. Un profil se renomme toujours, et se supprime (sous « Plus », avec « Je confirme ») seulement si personne ne l'a. Le profil Agent de départ ne se supprime jamais. Création, renommage, suppression et murs ouverts vont au journal et au suivi du centre.
 
 Le domaine **« Activités du planning »** (Rien de plus, Suivre) donne le droit « Suivre les activités du planning » : la liste nominative des réponses aux manœuvres devient visible à ceux qui l'ont, avec le petit-déjeuner, et ils peuvent relancer les convoqués sans réponse. Il ne s'ajoute qu'à un rôle créé par le centre, tenu pour tout le centre ou pour chaque équipe : les rôles système (chef de centre, adjoint, chef de garde) gardent leurs droits fixés, un rôle tenu pour un comité ne le reçoit pas (il n'y aurait aucun effet), et un profil non plus (il le donnerait à tous ses agents). Le domaine n'apparaît pas sur ces fiches, et le serveur refuse un envoi fabriqué. Tenu pour tout le centre, il couvre toutes les manœuvres ; tenu pour une équipe, celles qui la convoquent.
@@ -108,7 +108,7 @@ Exemple : le chef de centre crée « Référent pharmacie 2 » depuis le modèle
 
 **Règles** :
 
-- Rien n'est supprimé : on dissout un comité, on archive une responsabilité ; ils restent dans « Archivés » et ne sont plus proposés. On ne les réactive pas.
+- Rien n'est supprimé : on dissout un comité, on archive une responsabilité ; ils restent dans « Archivés » et ne sont plus proposés. Un comité dissous ne revient pas. Une responsabilité archivée se restaure (« Restaurer le rôle » sur sa page, confirmé, mêmes droits que l'archivage) : elle revient sans ses anciens titulaires, qu'on nomme de nouveau, et la restauration est refusée si une responsabilité active porte le même nom.
 - Noms uniques (comités entre eux, responsabilités entre elles), sans tenir compte des majuscules : « amicale » est refusé si « Amicale » existe, même parmi les anciens. 60 caractères au plus.
 - Les responsabilités système (chef de centre, adjoint, chef de garde) ne s'archivent pas et leur page est en lecture seule ; leurs droits verrouillés ne se retirent pas.
 - La portée ne change pas tant que quelqu'un tient la responsabilité, aujourd'hui ou plus tard.
@@ -118,6 +118,7 @@ Exemple : le chef de centre crée « Référent pharmacie 2 » depuis le modèle
 - les attributions en cours (sur ce comité, ou de cette responsabilité) s'arrêtent la veille : leurs droits disparaissent dès aujourd'hui. Celles qui commencent aujourd'hui ou plus tard sont supprimées ;
 - un comité dissous n'attribue plus rien : les responsabilités de centre ou d'équipe qu'il attribuait passent au chef de centre. Tant qu'il attribue une responsabilité de portée « comité » en cours, il ne se dissout pas : on change d'abord qui l'attribue (message « Changez d’abord qui nomme au rôle », suivi de son nom) ;
 - le journal note l'action et le nombre d'attributions closes.
+- archiver la dernière responsabilité active de portée « comité » retire à tous les comités leurs cartes de rôle et « Ajouter un membre » dans Qui fait quoi : la confirmation le dit, avec le nombre de mandats qui prennent fin, ceux à venir compris. Rien ne l'empêche.
 
 Exemple : le comité « Sport » attribue « Référent sport », avec le droit « Gérer le stock ». Le comité est dissous le 3 mars : son rapporteur perd ses droits dès le 3 mars, et « Référent sport » est désormais attribué par le chef de centre. Si « Sport » attribuait une responsabilité de portée « comité », il faudrait d'abord confier cette attribution à un autre comité.
 
@@ -129,7 +130,7 @@ Exemple : le comité « Sport » attribue « Référent sport », avec le droit 
 
 ## Ce qui est tracé
 
-Le journal garde chaque ajout ou retrait d'adresse, chaque changement de profil ou de statut opérationnel, chaque attribution, et chaque création, modification, dissolution ou archivage d'un comité ou d'une responsabilité, avec son auteur et sa date. Le chef de centre et l'adjoint le lisent dans le suivi du centre.
+Le journal garde chaque ajout ou retrait d'adresse, chaque changement de profil ou de statut opérationnel, chaque attribution, et chaque création, modification, dissolution, archivage ou restauration d'un comité ou d'une responsabilité, avec son auteur et sa date. Le chef de centre et l'adjoint le lisent dans le suivi du centre.
 
 ## Ce que la fonction ne fait pas
 

@@ -80,6 +80,8 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Responsabilité inconnue': { texte: 'Ce rôle n’existe pas.' },
 	'Responsabilité archivée': { texte: 'Ce rôle est archivé. Il ne peut plus être modifié.' },
 	'Responsabilité déjà archivée': { texte: 'Ce rôle est déjà archivé.' },
+	'Responsabilité non archivée': { texte: 'Ce rôle n’est pas archivé.' },
+	'Nom déjà pris par un rôle actif': { texte: 'Un rôle actif porte déjà ce nom. Renommez-le, puis restaurez celui-ci.' },
 	'La portée d’une responsabilité système ne change pas': { champ: 'portee', texte: 'Un rôle système reste tenu pour les mêmes.' },
 	'Portée verrouillée, la responsabilité est tenue': { champ: 'portee', texte: 'Pour qui le rôle est tenu ne change pas tant que quelqu’un le tient ou le tiendra.' },
 	'Droit verrouillé, impossible de le retirer': { champ: 'droits', texte: 'Un droit verrouillé ne se retire pas.' },
