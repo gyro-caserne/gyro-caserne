@@ -300,6 +300,22 @@ export const priseConnaissance = sqliteTable(
 	(t) => [primaryKey({ columns: [t.publicationId, t.personneId] })]
 );
 
+// Une relance des convoqués sans réponse à un événement, par une personne : une par événement et par jour (heure de Paris).
+// `jeton` : celui de la relance qui a écrit la ligne ; ses notifications ne partent que s'il est le sien (deux clics simultanés).
+export const relanceEvenement = sqliteTable(
+	'relance_evenement',
+	{
+		publicationId: versPublication(),
+		jour: text('jour').notNull(),
+		parId: integer('par_id')
+			.notNull()
+			.references(() => personne.id),
+		le: text('le').notNull(),
+		jeton: text('jeton').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.publicationId, t.jour] })]
+);
+
 // Les octets sont dans la base des photos (schema-photos.ts) : ici, la référence seulement (`photo_id`, sans lien vérifiable d'une base à l'autre).
 export const photoPublication = sqliteTable(
 	'photo_publication',
@@ -433,7 +449,9 @@ export const notification = sqliteTable(
 		publicationId: versPublication(),
 		commentaireId: integer('commentaire_id').references(() => commentaire.id, { onDelete: 'cascade' }),
 		creeLe: text('cree_le').notNull(),
-		lueLe: text('lue_le')
+		lueLe: text('lue_le'),
+		// Une relance des convoqués : qui l'a faite (la ligne de la cloche le nomme). Vide pour une publication ou un commentaire.
+		relancePar: integer('relance_par').references(() => personne.id)
 	},
 	(t) => [index('notification_personne').on(t.personneId, t.lueLe), index('notification_publication').on(t.publicationId)]
 );

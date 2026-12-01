@@ -29,7 +29,7 @@ export { effacerPhotosOrphelines } from './photos-orphelines.ts';
 export { dateDEffacement, effacerAgent, effacerAgentsPartis, PARTIS_PAR_NUIT } from './partis.ts';
 export { deposerEcusson, ecussonDuCentre, octetsEcusson, retirerEcusson } from './ecusson.ts';
 export { effacerVieillesPublications, epingler, fermerCommentaires, lireMur, lirePublication, modifierPublication, photo, publier, remplissagePhotos, supprimerPublication, textePublication, type DonneesPublication, type RemplissagePhotos, type PublicationVue } from './actions/publications.ts';
-export { aimer, commenter, lireCommentaires, prendreConnaissance, repondreEvenement, suiviPublication, supprimerCommentaire, voter, type CommentaireVue, type Personne, type Suivi } from './actions/interactions.ts';
+export { aimer, commenter, lireCommentaires, prendreConnaissance, relancer, repondreEvenement, suiviPublication, supprimerCommentaire, voter, type CommentaireVue, type Personne, type Suivi } from './actions/interactions.ts';
 export { aNePasManquer, anniversairesDuJour, fetesDuJourAuCentre, fetesPourMoi, monAnniversaire, type ANePasManquer, type AnniversaireDuJour, type FetesDuJour, type FetesPourMoi, type ItemANePasManquer, type PalierDuJour } from './a-ne-pas-manquer.ts';
 export { anciennete, ans, ECHELONS, echelonDe, NOMS_ECHELON, PALIER_MAX, PALIER_MIN, PALIERS_PAR_DEFAUT, type Anciennete, type Echelon } from './anciennete-calcul.ts';
 export { ancienneteDe, ancienneteDuMatin, ANNONCE_JOURS, feliciter, lirePaliers, reglerPaliers } from './anciennete.ts';

@@ -7,7 +7,8 @@ import { DonneeInvalide } from '../erreurs.ts';
 import { ligneJournal } from '../journal.ts';
 import { REPONSES_EVENEMENT, type ReponseEvenement } from '../listes.ts';
 import { agentsDuJour, estConvoque, type Convocation, exigerMur, lecturesAgents, membresDe, refusMur } from '../murs.ts';
-import { commentaire, jaime, personne, priseConnaissance, publication, reponseEvenement, voteSondage } from '../schema.ts';
+import { commentaire, jaime, personne, priseConnaissance, publication, relanceEvenement, reponseEvenement, voteSondage } from '../schema.ts';
+import { ecrireRelance } from '../notifications.ts';
 import { nomActeur } from './personnes.ts';
 import { cible, commentaireVu, etatSondage } from './publications.ts';
 
@@ -16,6 +17,9 @@ export type CommentaireVue = { id: number; auteur: { prenom: string; nom: string
 export type Suivi = {
 	priseDeConnaissance?: { faite: Personne[]; manquante: Personne[] };
 	evenement?: Record<ReponseEvenement | 'sans_reponse', Personne[]>;
+	// La relance d'un événement : `ouverte` s'il n'est ni annulé, ni commencé, ni sur un mur en lecture seule ; `aRelancer` : les convoqués
+	// sans réponse, sans soi ; `par` : qui a déjà relancé aujourd'hui (une relance par jour), null sinon.
+	relance?: { ouverte: boolean; aRelancer: number; par: string | null };
 };
 
 // Une publication où l'acteur peut agir : il la lit, son mur n'est pas en lecture seule, et il a une fiche (pas le super administrateur).
@@ -106,14 +110,15 @@ export async function prendreConnaissance(base: Base, acteur: Acteur, id: number
 
 const parNom = (a: Personne, b: Personne) => a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr');
 
-// Qui a fait quoi, et qui pas encore parmi les membres du mur (ou les convoqués) ce jour-là. Auteur et modérateurs seulement. Trois requêtes.
-export async function suiviPublication(base: Base, acteur: Acteur, id: number, aujourdhui: string): Promise<Suivi> {
+// Qui a fait quoi, et qui pas encore parmi les membres du mur (ou les convoqués) ce jour-là, et la relance du jour.
+// Auteur, modérateurs et, pour le planning, qui a le droit de le suivre. Trois requêtes (plus les droits, pour le planning).
+export async function suiviPublication(base: Base, acteur: Acteur, id: number, aujourdhui: string, maintenant = `${aujourdhui}T00:00`): Promise<Suivi> {
 	exigerDate(aujourdhui);
-	const { ligne, cle, droits } = await cible(base, acteur, id, aujourdhui);
-	if (!droits.supprimer) throw refusMur(cle, 'moderer');
+	const { ligne, cle, mur, droits } = await cible(base, acteur, id, aujourdhui);
+	if (!droits.suivre) throw refusMur(cle, 'moderer');
 	const convoques: Convocation | null = ligne.debut === null ? null : JSON.parse(ligne.convoques ?? '"tous"');
 
-	const [agents, affectations, tenues, prises, reponses] = await base.batch([
+	const [agents, affectations, tenues, prises, reponses, relances] = await base.batch([
 		...lecturesAgents(base, aujourdhui, true),
 		base
 			.select({ personneId: priseConnaissance.personneId, prenom: personne.prenom, nom: personne.nom })
@@ -124,7 +129,8 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 			.select({ personneId: reponseEvenement.personneId, reponse: reponseEvenement.reponse, prenom: personne.prenom, nom: personne.nom })
 			.from(reponseEvenement)
 			.innerJoin(personne, eq(personne.id, reponseEvenement.personneId))
-			.where(eq(reponseEvenement.publicationId, id))
+			.where(eq(reponseEvenement.publicationId, id)),
+		relanceDuJour(base, id, aujourdhui)
 	]);
 
 	const parAgent = agentsDuJour([agents, affectations, tenues], aujourdhui);
@@ -147,6 +153,58 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 			incertain: parReponse('incertain'),
 			sans_reponse: parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur) && !reponses.some((r) => r.personneId === x.id)).map(seule).sort(parNom)
 		};
+		const moi = acteur.type === 'personne' ? acteur.id : null;
+		const r = relances[0];
+		suivi.relance = { ouverte: relanceOuverte(ligne, mur.lectureSeule, maintenant), aRelancer: suivi.evenement.sans_reponse.filter((x) => x.id !== moi).length, par: r ? `${r.prenom} ${r.nom}`.trim() : null };
 	}
 	return suivi;
+}
+
+// La relance du jour d'une publication, avec le nom de qui l'a faite.
+const relanceDuJour = (base: Base, id: number, jour: string) =>
+	base
+		.select({ prenom: personne.prenom, nom: personne.nom })
+		.from(relanceEvenement)
+		.innerJoin(personne, eq(personne.id, relanceEvenement.parId))
+		.where(and(eq(relanceEvenement.publicationId, id), eq(relanceEvenement.jour, jour)));
+
+// On relance un événement ni annulé, ni commencé (à la minute), sur un mur où l'on répond encore.
+const relanceOuverte = (ligne: { annuleeLe: string | null; debut: string | null }, lectureSeule: boolean, maintenant: string) =>
+	ligne.debut !== null && ligne.annuleeLe === null && !lectureSeule && ligne.debut.slice(0, 16) > maintenant.slice(0, 16);
+
+// Relancer les convoqués qui n'ont pas répondu (« Incertain » est une réponse) : par qui suit la publication (droits.suivre),
+// une fois par événement et par jour (heure de Paris), toutes personnes confondues. Les lectures, puis un seul batch : la trace,
+// le fil de la cloche et la file des envois, qui ne s'écrivent que si la trace écrite est celle-ci (deux clics simultanés).
+// Rend le nombre de personnes relancées.
+export async function relancer(base: Base, acteur: Acteur, id: number, maintenant: string): Promise<number> {
+	const jour = exigerDateHeure(maintenant, 'Date');
+	if (acteur.type !== 'personne') throw new DonneeInvalide('Réservé aux personnes ayant une fiche');
+	const { ligne, cle, mur, droits } = await cible(base, acteur, id, jour);
+	if (!droits.suivre) throw refusMur(cle, 'moderer');
+	if (ligne.debut === null) throw new DonneeInvalide('Pas un événement');
+	if (ligne.annuleeLe !== null) throw new DonneeInvalide('Cet événement est annulé');
+	if (!relanceOuverte(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Cet événement a commencé');
+	const convoques: Convocation = JSON.parse(ligne.convoques ?? '"tous"');
+
+	const [agents, affectations, tenues, reponses, relances, fiches] = await base.batch([
+		...lecturesAgents(base, jour, true),
+		base.select({ personneId: reponseEvenement.personneId }).from(reponseEvenement).where(eq(reponseEvenement.publicationId, id)),
+		relanceDuJour(base, id, jour),
+		base.select({ prenom: personne.prenom, nom: personne.nom }).from(personne).where(eq(personne.id, acteur.id))
+	]);
+	if (relances.length > 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
+	const ids = agentsDuJour([agents, affectations, tenues], jour)
+		.filter((x) => x.id !== acteur.id && estConvoque(x.a, cle, convoques, x.id, ligne.auteur) && !reponses.some((r) => r.personneId === x.id))
+		.map((x) => x.id);
+	if (ids.length === 0) throw new DonneeInvalide('Tout le monde a répondu');
+
+	const jeton = crypto.randomUUID();
+	const laSienne = sql`exists (select 1 from ${relanceEvenement} where ${relanceEvenement.publicationId} = ${id} and ${relanceEvenement.jour} = ${jour} and ${relanceEvenement.jeton} = ${jeton})`;
+	const nom = `${fiches[0]?.prenom ?? ''} ${fiches[0]?.nom ?? ''}`.trim();
+	const [ecrite] = await base.batch([
+		base.insert(relanceEvenement).values({ publicationId: id, jour, parId: acteur.id, le: maintenant, jeton }).onConflictDoNothing().returning({ jour: relanceEvenement.jour }),
+		...ecrireRelance(base, ids, { id, mur: cle, auteur: ligne.auteur, texte: ligne.texte, debut: ligne.debut }, { id: acteur.id, nom }, maintenant, laSienne)
+	]);
+	if (ecrite.length === 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
+	return ids.length;
 }

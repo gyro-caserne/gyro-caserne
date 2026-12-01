@@ -438,10 +438,10 @@ describe('lireMur', () => {
 			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], vote: 2 },
 			priseDeConnaissance: null,
 			derniersCommentaires: [{ id: expect.any(Number), auteur: { prenom: 'Autre', nom: 'Test' }, texte: 'Super', creeLe: maintenant, supprimable: false }],
-			droits: { modifier: false, supprimer: false, epingler: false, fermer: false }
+			droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false }
 		});
 		const vueChef = (await lireMur(base, acteur(chef), 'vie', {}, maintenant)).publications[0]!;
-		expect(vueChef.droits).toEqual({ modifier: true, supprimer: true, epingler: true, fermer: true });
+		expect(vueChef.droits).toEqual({ modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true });
 		expect(vueChef.jaimeParMoi).toBe(false);
 		expect(vueChef.sondage!.vote).toBeNull();
 		expect(vueChef.evenement!.reponse).toBe('incertain');
@@ -525,14 +525,14 @@ describe('lireMur', () => {
 		expect(vue.auteur).toEqual({ prenom: 'Super', nom: 'administrateur', couleur: null, role: null, ecrireA: null });
 		expect((await lireMur(base, acteur(autre), 'centre', {}, maintenant)).publications[0]!.priseDeConnaissance).toEqual({ le: null, faites: 1, attendues: 3 });
 		const duSuper = (await lireMur(base, superAdmin, 'centre', {}, maintenant)).publications[0]!;
-		expect(duSuper.droits).toEqual({ modifier: true, supprimer: true, epingler: true, fermer: true });
+		expect(duSuper.droits).toEqual({ modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true });
 	});
 
 	it('l’auteur d’un mur où il publie : modifier, supprimer, fermer, pas épingler', async () => {
 		const { base, agent } = await jeu();
 		await publier(base, base.photos, acteur(agent), 'vie', message(), maintenant);
 		const vue = (await lireMur(base, acteur(agent), 'vie', {}, maintenant)).publications[0]!;
-		expect(vue.droits).toEqual({ modifier: true, supprimer: true, epingler: false, fermer: true });
+		expect(vue.droits).toEqual({ modifier: true, supprimer: true, epingler: false, fermer: true, suivre: true });
 	});
 
 	it('marque la visite du mur (pas pour le super administrateur)', async () => {

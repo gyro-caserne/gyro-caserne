@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Base, BasePhotos } from '../base.ts';
 import { ajouterJours, exigerDate, exigerDateHeure, momentEvenement } from '../dates.ts';
-import type { Acteur } from '../droits.ts';
+import { droitsDe, type Acteur, type DroitAccorde } from '../droits.ts';
 import { DonneeInvalide } from '../erreurs.ts';
 import { ligneJournal } from '../journal.ts';
 import { REPONSES_EVENEMENT, TYPES_PUBLICATION, type ReponseEvenement, type TypePublication } from '../listes.ts';
@@ -57,13 +57,14 @@ export type PublicationVue = {
 	jaimeParMoi: boolean;
 	// `moment` : à venir, en cours (3 h après le début) ou passé ; on ne répond plus dès le début.
 	evenement: { debut: string; fin: string | null; lieu: string; convoques: Convoques; convoque: boolean; moment: 'avenir' | 'enCours' | 'passe'; reponse: ReponseEvenement | null; compte: Record<ReponseEvenement, number>; presents: { prenom: string; nom: string; couleur: string | null }[] } | null;
-	// `resultats` : null pour qui n'a pas voté, sauf l'auteur et les modérateurs ; donnés à tous une fois le sondage fermé, jamais avant l'ouverture.
+	// `resultats` : null pour qui n'a pas voté, sauf qui suit la publication (droits.suivre) ; donnés à tous une fois le sondage fermé, jamais avant l'ouverture.
 	sondage: { question: string; reponses: string[]; ouverture: string | null; cloture: string | null; etat: EtatSondage; resultats: number[] | null; vote: number | null } | null;
 	// `le` : quand l'acteur a pris connaissance, null s'il ne l'a pas encore fait. `faites` sur `attendues` : parmi les membres naturels du mur, sans l'auteur.
 	priseDeConnaissance: { le: string | null; faites: number; attendues: number } | null;
 	// Les 2 derniers, du plus ancien au plus récent.
 	derniersCommentaires: CommentaireVue[];
-	droits: { modifier: boolean; supprimer: boolean; epingler: boolean; fermer: boolean };
+	// `suivre` : voir le suivi (noms des réponses) et relancer : l'auteur, les modérateurs et, pour le planning, qui a le droit de le suivre.
+	droits: { modifier: boolean; supprimer: boolean; epingler: boolean; fermer: boolean; suivre: boolean };
 };
 
 export type EtatSondage = 'avenir' | 'ouvert' | 'ferme';
@@ -159,17 +160,29 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 }
 
 // « fermer » : fermer les commentaires s'ils sont ouverts (auteur ou modérateur), les rouvrir sinon (modérateur seulement).
-export function droitsSur(acteur: Acteur, mur: Mur, p: { auteur: string; commentairesFermes: number }): PublicationVue['droits'] {
+// `droits` : ceux de l'acteur, lus seulement pour une publication du planning (voir suitLePlanning).
+export function droitsSur(acteur: Acteur, mur: Mur, p: { auteur: string; commentairesFermes: number; convoques: string | null }, droits: DroitAccorde[] = []): PublicationVue['droits'] {
 	const moi = p.auteur === nomActeur(acteur);
-	return { modifier: moi && mur.peutPublier, supprimer: moi || mur.peutModerer, epingler: mur.peutModerer, fermer: mur.peutModerer || (moi && p.commentairesFermes === 0) };
+	const supprimer = moi || mur.peutModerer;
+	return { modifier: moi && mur.peutPublier, supprimer, epingler: mur.peutModerer, fermer: mur.peutModerer || (moi && p.commentairesFermes === 0), suivre: supprimer || suitLePlanning(droits, p) };
 }
+
+// Le droit de suivre les activités du planning : tenu sur le centre, toutes ses publications ; sur une équipe, celles qui la convoquent.
+export function suitLePlanning(droits: DroitAccorde[], p: { auteur: string; convoques: string | null }): boolean {
+	if (p.auteur !== 'planning') return false;
+	const equipes = equipesConvoquees(JSON.parse(p.convoques ?? '"tous"') as Convocation);
+	return droits.some((d) => d.droit === 'SUIVRE_PLANNING' && (d.perimetre.type === 'centre' || (d.perimetre.type === 'equipe' && (equipes === 'tous' || equipes.includes(d.perimetre.id)))));
+}
+
+// Les droits de l'acteur, s'il y a une publication du planning : déjà lus par l'en-tête de la page, ils ne coûtent pas de requête.
+const droitsPourLePlanning = (base: Base, acteur: Acteur, lignes: { auteur: string }[], aujourdhui: string) => (lignes.some((p) => p.auteur === 'planning') ? droitsDe(base, acteur, aujourdhui) : Promise.resolve([]));
 
 // La publication, son mur (que l'acteur doit pouvoir lire, celui de la publication et non un autre) et les droits de l'acteur dessus.
 export async function cible(base: Base, acteur: Acteur, id: number, aujourdhui: string) {
 	const [ligne] = await base.select().from(publication).where(eq(publication.id, id));
 	if (!ligne) throw new DonneeInvalide('Publication inconnue');
 	const { mur, appartenances, comites } = await accesMur(base, acteur, ligne.mur, aujourdhui, 'lire');
-	return { ligne, mur, appartenances, comites, cle: ligne.mur, droits: droitsSur(acteur, mur, ligne) };
+	return { ligne, mur, appartenances, comites, cle: ligne.mur, droits: droitsSur(acteur, mur, ligne, await droitsPourLePlanning(base, acteur, [ligne], aujourdhui)) };
 }
 
 // Le texte d'une publication, si l'acteur peut lire son mur (« Répondre en privé »). Deux requêtes.
@@ -421,7 +434,9 @@ async function vuesDe(
 				: options.lue !== undefined
 					? [marquerLueLaPublication(base, moi, options.lue, maintenant)]
 					: [];
-	const [agents, affectations, tenues, equipes, jaimes, commentaires, reponses, votes, prises, presents, photos, auteurs, derniers, changements] = await base.batch([...lectures, ...ecritures]);
+	// Les droits avant le batch : ses écritures (la visite) vident le cache des droits.
+	const lesDroits = droitsPourLePlanning(base, acteur, lignes, aujourdhui);
+	const [[agents, affectations, tenues, equipes, jaimes, commentaires, reponses, votes, prises, presents, photos, auteurs, derniers, changements], droitsActeur] = await Promise.all([base.batch([...lectures, ...ecritures]), lesDroits]);
 	const lus: AgentsLus = [agents, affectations, tenues];
 	const parAgent = agentsDuJour(lus, aujourdhui);
 	const membres = membresDe(parAgent, cle);
@@ -446,7 +461,7 @@ async function vuesDe(
 		const choix: string[] = p.sondageReponses ? JSON.parse(p.sondageReponses) : [];
 		const convocation: Convocation = JSON.parse(p.convoques ?? '"tous"');
 		const convoques = equipesConvoquees(convocation);
-		const droits = droitsSur(acteur, mur, p);
+		const droits = droitsSur(acteur, mur, p, droitsActeur);
 		const monVote = sesVotes.find((v) => v.deMoi === 1)?.reponse ?? null;
 		const etat = etatSondage(p.sondageOuverture, p.sondageCloture, maintenant);
 		const fiche = auteurs.find((a) => `personne:${a.id}` === p.auteur);
@@ -493,7 +508,7 @@ async function vuesDe(
 							ouverture: p.sondageOuverture,
 							cloture: p.sondageCloture,
 							etat,
-							resultats: etat !== 'avenir' && (etat === 'ferme' || monVote !== null || droits.supprimer) ? choix.map((_, i) => sesVotes.find((v) => v.reponse === i)?.n ?? 0) : null,
+							resultats: etat !== 'avenir' && (etat === 'ferme' || monVote !== null || droits.suivre) ? choix.map((_, i) => sesVotes.find((v) => v.reponse === i)?.n ?? 0) : null,
 							vote: monVote
 						},
 			priseDeConnaissance: p.priseDeConnaissance === 1 ? priseVue(p) : null,
