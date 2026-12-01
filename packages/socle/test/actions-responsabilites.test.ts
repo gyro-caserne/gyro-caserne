@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import { attribuer } from '../src/actions/attributions.ts';
 import { dissoudreComite } from '../src/actions/comites.ts';
-import { archiverResponsabilite, creerResponsabilite, listerResponsabilites, modifierResponsabilite } from '../src/actions/responsabilites.ts';
+import { archiverResponsabilite, creerResponsabilite, listerResponsabilites, modifierResponsabilite, restaurerResponsabilite } from '../src/actions/responsabilites.ts';
 import { aLeDroit, type Acteur } from '../src/droits.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart, NOM_COMITE_CENTRE } from '../src/jeu-de-depart.ts';
@@ -162,6 +162,18 @@ describe('droits de pouvoir hors du centre', () => {
 });
 
 describe('listerResponsabilites', () => {
+	it('compte les mandats en cours : une personne membre de deux comités en a deux', async () => {
+		const { base, referent, comite_, nouvelle, resp } = await jeu();
+		const membre = await resp('Membre de comité');
+		const p = await nouvelle('deux@exemple.fr');
+		for (const nom of ['Amicale', NOM_COMITE_CENTRE]) {
+			await attribuer(base, superAdmin, { personneId: p, responsabiliteId: membre.id, perimetre: { type: 'comite', id: (await comite_(nom)).id }, debut: '2026-01-01' }, aujourdhui);
+		}
+		const liste = await listerResponsabilites(base, referent, aujourdhui);
+		expect(liste.find((r) => r.id === membre.id)).toMatchObject({ titulaires: 1, mandats: 2 });
+		expect(liste.find((r) => r.nom === 'Référent engins')).toMatchObject({ titulaires: 0, mandats: 0 });
+	});
+
 	it('décrit chaque responsabilité, ses titulaires en cours et si l’acteur peut la modifier', async () => {
 		const { base, referent, chef, comite_, donner } = await jeu();
 		const amicale = await comite_('Amicale');
@@ -351,6 +363,56 @@ describe('archiverResponsabilite', () => {
 		const engins = await resp('Référent engins');
 		await archiverResponsabilite(base, superAdmin, engins.id, aujourdhui);
 		await expect(archiverResponsabilite(base, superAdmin, engins.id, aujourdhui)).rejects.toThrow(new DonneeInvalide('Responsabilité déjà archivée'));
+	});
+});
+
+describe('restaurerResponsabilite', () => {
+	it('remet le rôle sans ses anciens titulaires, journalise', async () => {
+		const { base, referent, resp, donner } = await jeu();
+		const engins = await resp('Référent engins');
+		const titulaire = await donner('t@exemple.fr', 'Référent engins', { type: 'centre' });
+		await archiverResponsabilite(base, referent, engins.id, aujourdhui);
+
+		await restaurerResponsabilite(base, referent, engins.id, aujourdhui);
+
+		expect((await resp('Référent engins')).archiveeLe).toBeNull();
+		// Le mandat terminé par l'archivage ne revient pas : l'ancien titulaire n'a pas retrouvé ses droits.
+		expect(await aLeDroit(base, titulaire, 'TRAITER_ANOMALIE', { type: 'centre' }, aujourdhui)).toBe(false);
+		const restantes = await base.select().from(attribution).where(eq(attribution.responsabiliteId, engins.id));
+		expect(restantes.map((a) => a.fin)).toEqual(['2026-10-24']);
+		const [ligne] = await base.select().from(journal).where(eq(journal.action, 'restaurer_responsabilite'));
+		expect(ligne).toMatchObject({ cibleType: 'responsabilite', cibleId: engins.id });
+		// Le rôle se modifie et se nomme de nouveau.
+		await modifierResponsabilite(base, referent, engins.id, { nom: 'Référent engins bis' }, aujourdhui);
+	});
+
+	it('refuse un rôle inconnu ou qui n’est pas archivé', async () => {
+		const { base, resp } = await jeu();
+		await expect(restaurerResponsabilite(base, superAdmin, 999, aujourdhui)).rejects.toThrow(new DonneeInvalide('Responsabilité inconnue'));
+		await expect(restaurerResponsabilite(base, superAdmin, (await resp('Référent engins')).id, aujourdhui)).rejects.toThrow(new DonneeInvalide('Responsabilité non archivée'));
+	});
+
+	it('refuse si un rôle actif porte déjà le même nom, rien n’est écrit', async () => {
+		const { base, resp } = await jeu();
+		const membre = await resp('Membre de comité');
+		await archiverResponsabilite(base, superAdmin, membre.id, aujourdhui);
+		// Un doublon venu d'avant la règle d'unicité : écrit directement en base.
+		await base.insert(responsabilite).values({ nom: ' membre de Comité ', nature: 'mission', typePerimetre: 'comite' });
+		await expect(restaurerResponsabilite(base, superAdmin, membre.id, aujourdhui)).rejects.toThrow(new DonneeInvalide('Nom déjà pris par un rôle actif'));
+		expect((await resp('Membre de comité')).archiveeLe).toBe(aujourdhui);
+		expect(await base.select().from(journal).where(eq(journal.action, 'restaurer_responsabilite'))).toEqual([]);
+	});
+
+	it('mêmes droits que l’archivage : ni un agent, ni le référent technique pour un rôle qui donne du pouvoir', async () => {
+		const { base, referent, resp, nouvelle } = await jeu();
+		const rapporteur = await resp('Rapporteur de comité');
+		await archiverResponsabilite(base, superAdmin, rapporteur.id, aujourdhui);
+		await expect(restaurerResponsabilite(base, referent, rapporteur.id, aujourdhui)).rejects.toThrow(MODIFIER);
+		const agent: Acteur = { type: 'personne', id: await nouvelle('agent@exemple.fr') };
+		await expect(restaurerResponsabilite(base, agent, rapporteur.id, aujourdhui)).rejects.toBeInstanceOf(RefusDroit);
+		expect((await resp('Rapporteur de comité')).archiveeLe).toBe(aujourdhui);
+		await restaurerResponsabilite(base, superAdmin, rapporteur.id, aujourdhui);
+		expect((await resp('Rapporteur de comité')).archiveeLe).toBeNull();
 	});
 });
 

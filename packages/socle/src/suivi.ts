@@ -52,6 +52,7 @@ const PAR_SUJET = {
 	creer_responsabilite: (c) => nomme(c, 'a créé le rôle'),
 	modifier_responsabilite: (c) => nomme(c, 'a modifié le rôle'),
 	archiver_responsabilite: (c) => nomme(c, 'a archivé le rôle'),
+	restaurer_responsabilite: (c) => nomme(c, 'a restauré le rôle'),
 	creer_comite: (c) => nomme(c, 'a créé le comité'),
 	modifier_comite: (c) => nomme(c, 'a modifié le comité'),
 	dissoudre_comite: (c) => nomme(c, 'a dissous le comité'),

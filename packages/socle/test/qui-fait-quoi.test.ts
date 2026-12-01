@@ -310,4 +310,18 @@ describe('quiFaitQuoi, avec les gestes de qui nomme', () => {
 		const dAilleurs = await quiFaitQuoi(base, acteur(alice), aujourdhui, { gestes: true });
 		expect(dAilleurs.missions.find((r) => r.id === sport!.id)!.nommer).toBeUndefined();
 	});
+
+	it('sans rôle de comité actif, le dit à qui nomme, et seulement à lui', async () => {
+		const { base, chef, alice, role } = await jeu();
+		expect((await quiFaitQuoi(base, acteur(chef), aujourdhui, { gestes: true })).sansRoleDeComite).toBe(false);
+		await base.update(responsabilite).set({ archiveeLe: '2026-10-01' }).where(eq(responsabilite.typePerimetre, 'comite'));
+		const vue = await quiFaitQuoi(base, acteur(chef), aujourdhui, { gestes: true });
+		expect(vue.sansRoleDeComite).toBe(true);
+		expect(vue.comites.every((c) => c.postes!.length === 0)).toBe(true);
+		expect((await quiFaitQuoi(base, acteur(chef), aujourdhui)).sansRoleDeComite).toBe(false);
+		expect((await quiFaitQuoi(base, acteur(alice), aujourdhui)).sansRoleDeComite).toBe(false);
+		// Un rôle de comité restauré : la ligne disparaît.
+		await base.update(responsabilite).set({ archiveeLe: null }).where(eq(responsabilite.id, role('Membre de comité')));
+		expect((await quiFaitQuoi(base, acteur(chef), aujourdhui, { gestes: true })).sansRoleDeComite).toBe(false);
+	});
 });

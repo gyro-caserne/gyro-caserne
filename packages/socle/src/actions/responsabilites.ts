@@ -128,7 +128,7 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 	const lignes = await base.select().from(responsabilite).orderBy(responsabilite.nom);
 	const droits = await base.select().from(responsabiliteDroit);
 	const titulaires = await base
-		.select({ id: attribution.responsabiliteId, n: countDistinct(attribution.personneId) })
+		.select({ id: attribution.responsabiliteId, n: countDistinct(attribution.personneId), mandats: count() })
 		.from(attribution)
 		.where(and(lte(attribution.debut, aujourdhui), or(isNull(attribution.fin), gte(attribution.fin, aujourdhui))))
 		.groupBy(attribution.responsabiliteId);
@@ -148,6 +148,8 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 			demandes: r.demandes,
 			demandesGardees: r.demandesGardees,
 			titulaires: titulaires.find((t) => t.id === r.id)?.n ?? 0,
+			// Les mandats en cours : une personne membre de deux comités en tient deux.
+			mandats: titulaires.find((t) => t.id === r.id)?.mandats ?? 0,
 			protegee: !pouvoir && siens.some((d) => estDroitPouvoir(d.droit))
 		};
 	});
@@ -304,5 +306,21 @@ export async function archiverResponsabilite(base: Base, acteur: Acteur, id: num
 		terminer,
 		base.update(responsabilite).set({ archiveeLe: aujourdhui }).where(eq(responsabilite.id, id)),
 		ligneJournal(base, { acteur: nomActeur(acteur), action: 'archiver_responsabilite', cibleType: 'responsabilite', cibleId: id, details: { attributionsClose: n } }, aujourdhui)
+	]);
+}
+
+// Le rôle revient, sans ses anciens titulaires : les mandats terminés par l'archivage restent terminés.
+export async function restaurerResponsabilite(base: Base, acteur: Acteur, id: number, aujourdhui: string): Promise<void> {
+	await exiger(base, acteur, aujourdhui);
+	const ligne = await responsabiliteConnue(base, id);
+	await exigerNonProtegee(base, acteur, id, aujourdhui);
+	if (ligne.archiveeLe === null) throw new DonneeInvalide('Responsabilité non archivée');
+	const nom = ligne.nom.trim().toLowerCase();
+	const actives = await base.select({ id: responsabilite.id, nom: responsabilite.nom }).from(responsabilite).where(isNull(responsabilite.archiveeLe));
+	if (actives.some((r) => r.nom.trim().toLowerCase() === nom)) throw new DonneeInvalide('Nom déjà pris par un rôle actif');
+
+	await base.batch([
+		base.update(responsabilite).set({ archiveeLe: null }).where(eq(responsabilite.id, id)),
+		ligneJournal(base, { acteur: nomActeur(acteur), action: 'restaurer_responsabilite', cibleType: 'responsabilite', cibleId: id }, aujourdhui)
 	]);
 }

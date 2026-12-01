@@ -108,11 +108,23 @@
 		await tick();
 		document.querySelector<HTMLInputElement>('#archiver input[name="confirmation"]')?.focus();
 	}
+	// « Restaurer le rôle » déplie aussi sa confirmation sur place : un second appui la confirme.
+	let restauration = $state(untrack(() => concerne('restaurer') && !form?.succes));
+	const restaurable = $derived(role.archiveeLe !== null && !role.protegee);
+	async function basculerRestauration() {
+		restauration = !restauration;
+		if (!restauration) return;
+		await tick();
+		document.querySelector<HTMLButtonElement>('#restaurer button[type="submit"]')?.focus();
+	}
 	const nommePar = $derived(optionsAttributeur(data.comitesChoix).find((o) => o.valeur === valeurAttributeur(role.attributeur))?.libelle ?? 'Le chef de centre');
 	const blocTitulaires = $derived(data.titulairesDuRole);
 	const resumeTitulaires = $derived(blocTitulaires ? resume(pluriel(blocTitulaires.postes.reduce((n, p) => n + p.titulaires.length, 0), 'titulaire'), blocTitulaires.postes) : '');
 	const avertissement = (n: number) =>
 		n === 0 ? 'Personne ne tient ce rôle aujourd’hui.' : n === 1 ? 'La personne qui tient ce rôle le perd aujourd’hui, avec ses droits.' : `Les ${n} personnes qui tiennent ce rôle le perdent aujourd’hui, avec ses droits.`;
+	// Le dernier rôle de comité : tous les comités perdent leurs cartes de rôle dans Qui fait quoi.
+	const DERNIER_DE_COMITE = 'C’est le dernier rôle de comité. Une fois archivé, aucun comité n’aura de carte de rôle ni de bouton pour ajouter des membres.';
+	const mandatsFinis = (n: number) => (n === 0 ? 'Aucun mandat en cours.' : `${pluriel(n, 'mandat en cours', 'mandats en cours')} ${n > 1 ? 'se terminent' : 'se termine'} aujourd’hui.`);
 </script>
 
 <svelte:head>
@@ -159,6 +171,28 @@
 
 {#if data.raison}<p class="raison">{data.raison}</p>{/if}
 {@render retour('role')}
+{@render retour('restaurer')}
+
+{#if restaurable}
+	<!-- Pas une action grave : un bouton secondaire, confirmé par un second appui. -->
+	{#snippet confirmerRestauration()}
+		<form id="restaurer" method="POST" action="?/restaurer" class="formulaire-detail confirmation-restaurer" hidden={monte && !restauration}>
+			<p>Le rôle revient sans ses anciens titulaires. Nommez-les de nouveau.</p>
+			<Bouton type="submit" variante="secondaire">Confirmer la restauration</Bouton>
+		</form>
+	{/snippet}
+	{#if monte}
+		<div class="restaurer">
+			<div><Bouton variante="secondaire" etendu={restauration} controle="restaurer" onclick={basculerRestauration}>Restaurer le rôle</Bouton></div>
+			{@render confirmerRestauration()}
+		</div>
+	{:else}
+		<details class="repli restaurer" {...ouvert('restaurer')}>
+			<summary>Restaurer le rôle</summary>
+			{@render confirmerRestauration()}
+		</details>
+	{/if}
+{/if}
 
 <svelte:element this={lectureSeule ? 'div' : 'form'} class="formulaire" {...lectureSeule ? {} : { method: 'POST', action: '?/enregistrer', id: 'role' }}>
 	{#if !lectureSeule}
@@ -275,7 +309,12 @@
 		{#snippet confirmerArchivage()}
 			<form id="archiver" method="POST" action="?/archiver" class="formulaire-detail confirmation" hidden={monte && !archivage}>
 				{@render retour('archiver')}
-				<p class="avertissement">{avertissement(role.titulaires)}</p>
+				{#if data.dernierDeComite}
+					<p class="avertissement">{DERNIER_DE_COMITE}</p>
+					<p class="avertissement">{mandatsFinis(role.mandats)}</p>
+				{:else}
+					<p class="avertissement">{avertissement(role.titulaires)}</p>
+				{/if}
 				<label class="case"><input type="checkbox" name="confirmation" value="oui" /> Je confirme</label>
 				<Bouton type="submit" variante="grave">Confirmer l’archivage</Bouton>
 			</form>
@@ -363,6 +402,15 @@
 		box-shadow: var(--ombre-carte);
 		border-radius: var(--rayon-grand);
 	}
+	/* La confirmation de la restauration : une carte, sous son bouton. */
+	.confirmation-restaurer {
+		padding: var(--espace-16);
+		background: var(--surface);
+		border: 1px solid transparent;
+		box-shadow: var(--ombre-carte);
+		border-radius: var(--rayon-grand);
+	}
+	.restaurer,
 	.archiver {
 		display: flex;
 		flex-direction: column;
