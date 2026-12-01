@@ -92,6 +92,13 @@ describe('modifierDroitsProfil', () => {
 		expect(await base.select().from(journal).where(eq(journal.action, 'modifier_droits_profil'))).toHaveLength(0);
 	});
 
+	it('refuse le suivi des activités du planning : un profil le donnerait à tous ses agents', async () => {
+		const { base, chef, agent, droitsDuProfil } = await jeu();
+		const avant = await droitsDuProfil(agent.id);
+		await expect(modifierDroitsProfil(base, chef, agent.id, ['VOIR_PLANNING', 'SUIVRE_PLANNING'], aujourdhui)).rejects.toThrow(new DonneeInvalide('Le suivi des activités du planning se donne par un rôle, pas par un profil'));
+		expect(await droitsDuProfil(agent.id)).toEqual(avant);
+	});
+
 	it('ne touche pas aux droits du profil hors périmètre centre', async () => {
 		const { base, chef, agent } = await jeu();
 		await base.insert(profilDroit).values({ profilId: agent.id, droit: 'LIRE_SALON', perimetreType: 'salon', perimetreId: 7 });

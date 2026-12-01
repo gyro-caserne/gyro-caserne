@@ -59,8 +59,8 @@
 		!p.evenement || p.evenement.convoques === 'tous' ? 'tout le mur' : p.evenement.convoques.map((id) => equipes.find((e) => e.id === id)?.nom ?? 'équipe archivée').join(', ')
 	);
 	const lien = $derived(`/echanges/${p.cle}/${p.id}`);
-	// Le suivi (auteur, modérateurs) : la ligne de présence ou de confirmation y mène ; sur la page de la publication, il est plus bas.
-	const suivi = $derived(p.droits.supprimer ? (seule ? '#suivi' : `${lien}#suivi`) : null);
+	// Le suivi (auteur, modérateurs, et qui suit les activités du planning) : la ligne de présence ou de confirmation y mène ; sur la page de la publication, il est plus bas.
+	const suivi = $derived(p.droits.suivre ? (seule ? '#suivi' : `${lien}#suivi`) : null);
 	const prive = $derived(messagerie && p.auteur.ecrireA !== null ? `/echanges/messages/a/${p.auteur.ecrireA}?publication=${p.id}` : null);
 	const auteurDeLAnnonce = $derived(p.droits.modifier);
 	const bravo = $derived(p.type === 'bravo');

@@ -286,6 +286,15 @@ describe('accueilDe', () => {
 		expect(await permet(seul!.id)).toEqual([]);
 	});
 
+	it('rôle : le suivi des activités du planning est dit', async () => {
+		const { base, nouvelle, nommer } = await jeu();
+		const id = await nouvelle('Bruno');
+		const [suivi] = await base.insert(responsabilite).values({ nom: 'Suivi des activités', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: suivi!.id, droit: 'SUIVRE_PLANNING' });
+		await nommer(id, suivi!.id, { type: 'centre' });
+		expect(((await accueilDe(base, acteur(id), `role:${suivi!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Suivre les activités du planning.']);
+	});
+
 	it('comité : membres en cours avec leur rôle, sans les partis', async () => {
 		const { base, role, idComite, nouvelle, nommer } = await jeu();
 		const alice = await nouvelle('Alice');

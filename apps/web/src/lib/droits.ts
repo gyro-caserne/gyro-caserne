@@ -17,6 +17,7 @@ export const LIBELLES_DROIT: Record<Droit, string> = {
 	GERER_FICHES: 'Gérer les fiches de prise de garde',
 	GERER_STOCK: 'Gérer le stock',
 	GERER_PLANNING: 'Gérer le planning',
+	SUIVRE_PLANNING: 'Suivre les activités du planning',
 	VALIDER_REMPLACEMENT: 'Valider un remplacement',
 	VOIR_MOTIFS_ABSENCE: 'Voir les motifs d’absence',
 	LIRE_SALON: 'Lire un salon',

@@ -15,7 +15,8 @@
 		profil = false,
 		exterieur = false,
 		formRevenir,
-		niveauTitre = 2
+		niveauTitre = 2,
+		sansActivites = false
 	}: {
 		droits: Droit[];
 		modele?: Droit[] | null;
@@ -26,6 +27,8 @@
 		exterieur?: boolean;
 		formRevenir?: string;
 		niveauTitre?: 2 | 3;
+		// Le suivi des activités du planning ne se donne ni par un profil, ni à un rôle système ou tenu pour un comité (décision 0053).
+		sansActivites?: boolean;
 	} = $props();
 
 	const depart = $derived(niveauxDe(droits));
@@ -33,7 +36,7 @@
 	const libelle = (d: (typeof DOMAINES)[number], n: number | 'sur_mesure') => (n === 'sur_mesure' ? 'Sur mesure' : d.niveaux[n]!.libelle);
 	// Pour un profil, le premier niveau ne dit pas « comme tout agent ».
 	const niveauxAffiches = (d: (typeof DOMAINES)[number]) => (profil ? d.niveaux.map((n, i) => (i === 0 ? { ...n, phrase: 'Rien dans ce domaine.' } : n)) : d.niveaux).slice(0, exterieur ? 2 : undefined);
-	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES);
+	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => d.id !== 'activites' || !(profil || sansActivites)));
 
 	// Une valeur par domaine : un bind sur `undefined` ferait échouer l'hydratation (Groupe a une valeur par défaut).
 	let ouverts = $state<Record<string, boolean>>(Object.fromEntries(DOMAINES.map((d) => [d.id, false])));

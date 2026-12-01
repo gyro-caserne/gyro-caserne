@@ -276,6 +276,7 @@ const DOMAINES: [Droit, string][][] = [
 		['TRAITER_ANOMALIE', 'Gérer les engins et les anomalies.'],
 		['GERER_FICHES', 'Gérer les engins et les anomalies.']
 	],
+	[['SUIVRE_PLANNING', 'Suivre les activités du planning.']],
 	[['GERER_STOCK', 'Gérer le stock et la pharmacie.']],
 	[
 		['GERER_RESERVATIONS', 'Gérer les réservations.'],

@@ -108,6 +108,12 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Sondage pas encore ouvert': { texte: 'Ce sondage n’est pas encore ouvert.' },
 	'Sondage fermé': { texte: 'Ce sondage est fermé.' },
 	'Cet événement est passé': { texte: 'Cet événement est passé. Vous ne pouvez plus répondre.' },
+	'Déjà relancé aujourd’hui': { texte: 'Déjà relancé aujourd’hui.' },
+	'Tout le monde a répondu': { texte: 'Tout le monde a répondu.' },
+	'Personne d’autre à relancer': { texte: 'Personne d’autre à relancer.' },
+	'Cet événement a commencé': { texte: 'Cet événement a commencé. On ne relance plus.' },
+	'Pas un événement': { texte: 'Seul un événement se relance.' },
+	'Ce mur est en lecture seule': { texte: 'Ce mur est en lecture seule.' },
 	'Réservé aux personnes ayant une fiche': { texte: 'Le super administrateur n’a pas de fiche. Ce geste est réservé aux agents.' }
 };
 

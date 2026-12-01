@@ -36,6 +36,13 @@ const base = {
 const html = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { ...base, ...data }, form } }).body;
 
 describe('page d’un rôle', () => {
+	it('« Activités du planning » : proposé pour un rôle créé tenu pour le centre ou une équipe ; ni pour un comité, ni pour un rôle système', () => {
+		expect(html({})).toContain('name="niveau-activites"');
+		expect(html({ role: role({ portee: 'equipe', titulaires: 0 }) })).toContain('name="niveau-activites"');
+		expect(html({ role: role({ portee: 'comite', titulaires: 0 }) })).not.toContain('name="niveau-activites"');
+		expect(html({ role: role({ systeme: 'chef_equipe', portee: 'equipe' }), raison: 'Ce rôle fait partie du système.' })).not.toContain('name="niveau-activites"');
+	});
+
 	it('en-tête : nom, pour qui il est tenu, qui nomme, modèle et « Personnalisé »', () => {
 		const page = html({});
 		expect(page).toMatch(/<h1[^>]*>Référent engins<\/h1>/);

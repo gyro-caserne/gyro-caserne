@@ -591,6 +591,18 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 		expect(n).toBeLessThanOrEqual(BUDGET);
 	});
 
+	it('/echanges/[mur] : une manœuvre du planning ne coûte pas de requête de plus', async () => {
+		const { base, locals, compter } = await centreDe300Publications();
+		const sans = await compter(() => pageDuMur(locals));
+		await base.insert(publication).values({ mur: 'centre', auteur: 'planning', type: 'evenement', texte: 'Manœuvre Incendie', creeLe: '2026-10-02T06:00', debut: '2099-01-03T08:30', fin: '2099-01-03T12:00', lieu: 'Caserne', convoques: '"tous"' });
+		let suivre = false;
+		const avec = await compter(async () => {
+			suivre = (await pageDuMur(locals)).publications[0].droits.suivre;
+		});
+		expect(suivre).toBe(true);
+		expect(avec).toBe(sans);
+	});
+
 	it('/echanges/publier : la page, puis une publication avec 4 photos et le mur rechargé', async () => {
 		const { locals, compter } = await centreDe300Publications();
 		const n = await compter(async () => {

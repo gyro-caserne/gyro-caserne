@@ -15,6 +15,6 @@ Si un champ est mal rempli, son message s'affiche dessous et le curseur s'y plac
 
 Rapporteur d'un comité : dans « Vie du centre », choisissez dans « Publier en tant que » le nom de votre comité plutôt que « Moi ». La publication portera le nom et l'icône du comité, avec votre nom dessous. Ce choix n'existe que dans « Vie du centre » et ne se change plus après la publication.
 
-Chef de centre, adjoint, chef de garde ou rapporteur : pour une annonce, cochez « Demander une prise de connaissance (annonce) ». Chacun verra le bouton « Pris connaissance » sur son accueil (« J’ai pris connaissance » sur le mur), et tous verront où on en est (« 12 sur 38 ont confirmé »). L’auteur et les modérateurs appuient sur cette ligne (ou, pour un événement, sur « 4 présents, 1 absent, 0 incertain ») pour voir le suivi : qui l’a fait et qui pas encore.
+Chef de centre, adjoint, chef de garde ou rapporteur : pour une annonce, cochez « Demander une prise de connaissance (annonce) ». Chacun verra le bouton « Pris connaissance » sur son accueil (« J’ai pris connaissance » sur le mur), et tous verront où on en est (« 12 sur 38 ont confirmé »). L’auteur et les modérateurs appuient sur cette ligne (ou, pour un événement, sur « 4 présents, 1 absent, 0 incertain ») pour voir le suivi : qui l’a fait et qui pas encore. Pour un événement, le suivi permet aussi de [relancer ceux qui n’ont pas répondu](relancer-ceux-qui-n-ont-pas-repondu.md).
 
 Les publications sont effacées au bout de 24 mois (durée réglée par le centre), sauf les épinglées.

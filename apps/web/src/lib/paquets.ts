@@ -1,6 +1,6 @@
 import { estSansEffet, MODELES, type Droit } from '@gyro-caserne/socle';
 
-export type DomaineId = 'planning' | 'engins' | 'stock' | 'reservations' | 'messagerie';
+export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie';
 export type Niveau = { libelle: string; droits: Droit[]; phrase: string };
 export type Domaine = { id: DomaineId; nom: string; niveaux: Niveau[] };
 
@@ -13,6 +13,14 @@ export const DOMAINES: Domaine[] = [
 			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il voit le planning et demande un remplacement.' },
 			{ libelle: 'Valider les remplacements', droits: ['VALIDER_REMPLACEMENT'], phrase: 'Valide aussi les remplacements.' },
 			{ libelle: 'Gérer le planning', droits: ['VALIDER_REMPLACEMENT', 'GERER_PLANNING'], phrase: 'Valide les remplacements et gère le planning.' }
+		]
+	},
+	{
+		id: 'activites',
+		nom: 'Activités du planning',
+		niveaux: [
+			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il répond aux manœuvres.' },
+			{ libelle: 'Suivre', droits: ['SUIVRE_PLANNING'], phrase: 'Voit les réponses aux manœuvres nom par nom, avec le petit-déjeuner, et relance ceux qui n’ont pas répondu.' }
 		]
 	},
 	{

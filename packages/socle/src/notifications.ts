@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notExists
 import { ecussonDuCentre } from './ecusson.ts';
 import { estChefOuAdjointSql, nouveautesSuiviSql } from './suivi.ts';
 import type { Base } from './base.ts';
-import { exigerDate, exigerDateHeure, heureDeParis } from './dates.ts';
+import { exigerDate, exigerDateHeure, formatDeDate, heureDeParis } from './dates.ts';
 import type { Acteur } from './droits.ts';
 import { DonneeInvalide } from './erreurs.ts';
 import { iconeDuComite, type NomIcone } from './icones.ts';
@@ -42,9 +42,11 @@ export const TITRES_ETE: Record<AvisEte, string> = { rappel: 'Vos vacances d’�
 export type IssueAvis = 'Annulée' | 'Prise' | 'Expirée' | 'Refusée';
 export type LigneRemplacement = { id: number; type: 'remplacement'; demandeId: number; quoi: AvisRemplacement; titre: string; texte: string; issue: IssueAvis | null; creeLe: string; lue: boolean };
 export type LigneReservation = { id: number; type: 'reservation'; reservationId: number; quoi: 'acceptee' | 'refusee' | 'annulee'; ressource: string; periode: string; motif: string | null; creeLe: string; lue: boolean };
+// `relance` : une personne (l'auteur de la ligne) demande de répondre à un événement ; `phrase` le dit, `extrait` est celui de l'événement.
 type LigneMur = {
 	id: number;
-	type: 'publication' | 'commentaire';
+	type: 'publication' | 'commentaire' | 'relance';
+	phrase?: string;
 	cle: CleMur;
 	nomMur: string;
 	publicationId: number;
@@ -94,7 +96,7 @@ const moiDe = (acteur: Acteur) => {
 };
 
 // Les tables des lignes de la cloche, par genre.
-const TABLES = { publication: notification, commentaire: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
+const TABLES = { publication: notification, commentaire: notification, relance: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
 
 // Les sujets qui se coupent un à un au téléphone (Moi, puis Notifications) ; la cloche les garde. Leur nom est le lieu de leurs envois.
 // Remplacements ; engins (anomalies, prises de garde) ; demandes aux référents ; planning (été, semaines changées, manœuvres) ;
@@ -104,7 +106,7 @@ export type Sujet = (typeof SUJETS)[number];
 const estSujet = (lieu: string): lieu is Sujet => (SUJETS as readonly string[]).includes(lieu);
 
 // Écritures : le fil, puis un envoi par appareil des destinataires qui n'ont coupé ni tout, ni ce lieu.
-function ecrireFil(base: Base, ids: number[], publicationId: number, commentaireId: number | null, maintenant: string) {
+function ecrireFil(base: Base, ids: number[], publicationId: number, commentaireId: number | null, maintenant: string, relancePar: number | null = null, si?: SQL) {
 	return base.insert(notification).select(
 		base
 			.select({
@@ -113,10 +115,11 @@ function ecrireFil(base: Base, ids: number[], publicationId: number, commentaire
 				publicationId: sql<number>`${publicationId}`.as('publication_id'),
 				commentaireId: sql<number | null>`${commentaireId}`.as('commentaire_id'),
 				creeLe: sql<string>`${maintenant}`.as('cree_le'),
-				lueLe: sql<string | null>`null`.as('lue_le')
+				lueLe: sql<string | null>`null`.as('lue_le'),
+				relancePar: sql<number | null>`${relancePar}`.as('relance_par')
 			})
 			.from(personne)
-			.where(inArray(personne.id, parmi(ids)))
+			.where(and(inArray(personne.id, parmi(ids)), si))
 	);
 }
 
@@ -190,6 +193,21 @@ export async function notifierConvoques(base: Base, id: number, maintenant: stri
 	const donnees = { titre: message.titre, texte: extrait(message.texte), url: `/echanges/${p.mur}/${id}`, tag: `publication:${id}` };
 	// Une manœuvre se coupe par son mur ou par le sujet « planning ».
 	await base.batch([ecrireFil(base, ids, id, null, maintenant), mettreEnFile(base, ids, [`mur:${p.mur}`, 'planning'], donnees, maintenant)]);
+}
+
+// « Marc Petit vous demande de répondre à la manœuvre du dimanche 13 décembre. » (à l'événement, hors planning).
+export function phraseRelance(nom: string, auteur: string, debut: string): string {
+	const jour = formatDeDate({ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${debut.slice(0, 10)}T00:00Z`));
+	return `${nom} vous demande de répondre ${auteur === 'planning' ? 'à la manœuvre' : 'à l’événement'} du ${jour}.`;
+}
+
+// Les écritures d'une relance (à placer dans son batch, après la trace) : le fil de la cloche et la file des envois, de `ids`,
+// seulement si `si` est vrai au moment de l'écriture (la trace écrite est bien celle de cette relance).
+export function ecrireRelance(base: Base, ids: number[], p: { id: number; mur: string; auteur: string; texte: string; debut: string }, par: { id: number; nom: string }, maintenant: string, si: SQL) {
+	const donnees = { titre: extrait(p.texte), texte: phraseRelance(par.nom, p.auteur, p.debut), url: `/echanges/${p.mur}/${p.id}`, tag: `publication:${p.id}` };
+	// Comme les autres envois d'une manœuvre, elle se coupe aussi par le sujet « planning ».
+	const lieux = p.auteur === 'planning' ? [`mur:${p.mur}`, 'planning'] : `mur:${p.mur}`;
+	return [ecrireFil(base, ids, p.id, null, maintenant, par.id, si), mettreEnFile(base, ids, lieux, donnees, maintenant, si)] as const;
 }
 
 // Un commentaire : l'auteur de la publication, s'il lit encore le mur et n'a pas commenté lui-même. Une lecture, une écriture.
@@ -325,7 +343,8 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	if (acteur.type !== 'personne') return { lignes: [], nonLues: 0, remplacementsAValider: 0, suivi: 0 };
 	const moi = acteur.id;
-	const auteur = sql<string>`coalesce(${commentaire.auteur}, ${publication.auteur})`;
+	// L'auteur d'une ligne : qui a relancé, sinon celui du commentaire, sinon celui de la publication.
+	const auteur = sql<string>`coalesce('personne:' || ${notification.relancePar}, ${commentaire.auteur}, ${publication.auteur})`;
 	const lesAuteurs = base.select({ auteur }).from(notification).innerJoin(publication, eq(publication.id, notification.publicationId)).leftJoin(commentaire, eq(commentaire.id, notification.commentaireId)).where(eq(notification.personneId, moi));
 	const [lignes, [compte], equipes, comites, personnes, avis, remplacements, ete, anomalies, souhaits, nominations, demandes, anciennete, armement] = await base.batch([
 		base
@@ -337,6 +356,9 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 				lueLe: notification.lueLe,
 				mur: publication.mur,
 				comiteId: publication.comiteId,
+				relance: sql<number>`${notification.relancePar} is not null`.as('relance'),
+				debut: publication.debut,
+				publicationAuteur: sql<string>`${publication.auteur}`.as('publication_auteur'),
 				auteur: auteur.as('auteur'),
 				texte: sql<string>`substr(coalesce(${commentaire.texte}, ${publication.texte}), 1, 400)`.as('texte')
 			})
@@ -393,22 +415,24 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 }
 
 function deMurs(
-	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; auteur: string; texte: string }[],
+	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; relance: number; debut: string | null; publicationAuteur: string; auteur: string; texte: string }[],
 	personnes: { id: number; prenom: string; nom: string; couleur: string | null }[],
 	equipes: { id: number; nom: string }[],
 	comites: Pick<ComiteLu, 'id' | 'nom' | 'icone' | 'theme'>[]
 ): LigneFil[] {
 	return lignes.map((l) => {
 			const p = personnes.find((x) => x.id === idPersonne(l.auteur));
-			// Seule la publication est signée du comité : un commentaire reste à son auteur.
-			const auNomDe = l.commentaireId === null ? comites.find((c) => c.id === l.comiteId) : undefined;
+			// Seule la publication est signée du comité : un commentaire ou une relance reste à son auteur.
+			const auNomDe = l.commentaireId === null && l.relance === 0 ? comites.find((c) => c.id === l.comiteId) : undefined;
+			const auteur = p ? { prenom: p.prenom, nom: p.nom, couleur: p.couleur } : l.auteur === 'planning' ? { prenom: 'Planning', nom: '', couleur: null, appli: true as const } : l.auteur.startsWith('super:') ? { prenom: 'Super', nom: 'administrateur', couleur: null } : { prenom: '', nom: 'Personne inconnue', couleur: null };
 			return {
 				id: l.id,
-				type: l.commentaireId === null ? 'publication' : 'commentaire',
+				type: l.relance === 1 ? 'relance' : l.commentaireId === null ? 'publication' : 'commentaire',
+				...(l.relance === 1 && { phrase: phraseRelance(`${auteur.prenom} ${auteur.nom}`.trim(), l.publicationAuteur, l.debut ?? l.creeLe) }),
 				cle: l.mur as CleMur,
 				nomMur: nomDuMur(l.mur, equipes, comites),
 				publicationId: l.publicationId,
-				auteur: p ? { prenom: p.prenom, nom: p.nom, couleur: p.couleur } : l.auteur === 'planning' ? { prenom: 'Planning', nom: '', couleur: null, appli: true } : l.auteur.startsWith('super:') ? { prenom: 'Super', nom: 'administrateur', couleur: null } : { prenom: '', nom: 'Personne inconnue', couleur: null },
+				auteur,
 				...(auNomDe && { comite: { nom: auNomDe.nom, icone: iconeDuComite(auNomDe) } }),
 				extrait: extrait(l.texte),
 				creeLe: l.creeLe,

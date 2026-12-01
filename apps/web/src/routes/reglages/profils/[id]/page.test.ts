@@ -19,6 +19,10 @@ describe('page d’un profil', () => {
 		expect(page).toMatch(/>(<!---->)?Enregistrer/);
 	});
 
+	it('pas de domaine « Activités du planning » : le suivi nominatif se donne par un rôle', () => {
+		expect(html({ data, form: null })).not.toContain('niveau-activites');
+	});
+
 	it('annonce le succès', () => {
 		expect(html({ data, form: { cible: 'profil', succes: 'Le profil « Agent » est enregistré.' } })).toMatch(/role="status"[^>]*>(<!--[^>]*-->)*<p[^>]*>Le profil « Agent »/);
 	});

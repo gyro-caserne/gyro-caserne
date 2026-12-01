@@ -20,6 +20,7 @@ describe('listes fermées', () => {
 			'GERER_FICHES',
 			'GERER_STOCK',
 			'GERER_PLANNING',
+			'SUIVRE_PLANNING',
 			'VALIDER_REMPLACEMENT',
 			'VOIR_MOTIFS_ABSENCE',
 			'LIRE_SALON',
