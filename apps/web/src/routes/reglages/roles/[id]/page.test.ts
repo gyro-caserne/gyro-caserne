@@ -21,6 +21,7 @@ const role = (champs: Record<string, unknown> = {}) => ({
 	icone: null,
 	titulaires: 2,
 	mandats: 2,
+	mandatsAVenir: 0,
 	protegee: false,
 	...champs
 });
@@ -255,6 +256,8 @@ describe('page d’un rôle', () => {
 		// Ni sur un rôle actif, ni sur un rôle protégé pour qui ne gère pas le pouvoir.
 		expect(html({})).not.toContain('Restaurer le rôle');
 		expect(html({ raison, role: role({ archiveeLe: '2026-01-01', protegee: true }) })).not.toContain('Restaurer le rôle');
+		// Ni sur un rôle système, qui ne s'archive pas.
+		expect(html({ raison: 'Ce rôle fait partie du système. Ses droits sont fixés, il ne se modifie pas.', role: role({ systeme: 'chef_equipe', modele: null }), modele: null })).not.toContain('Restaurer le rôle');
 	});
 
 	it('après la restauration, la réussite se lit ; après un refus, la confirmation est dépliée avec le message', () => {
@@ -269,10 +272,14 @@ describe('page d’un rôle', () => {
 		const comite = { portee: 'comite', attributeur: { type: 'comite_vise' }, nom: 'Membre de comité', modele: null };
 		const page = html({ dernierDeComite: true, modele: null, role: role({ ...comite, mandats: 3 }) });
 		expect(page).toContain('C’est le dernier rôle de comité. Une fois archivé, aucun comité n’aura de carte de rôle ni de bouton pour ajouter des membres.');
-		expect(page).toContain('3 mandats en cours se terminent aujourd’hui.');
+		expect(page).toContain('3 mandats prennent fin aujourd’hui.');
 		expect(page).not.toContain('le perdent aujourd’hui');
-		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 1, mandats: 1 }) })).toContain('1 mandat en cours se termine aujourd’hui.');
-		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 0 }) })).toContain('Aucun mandat en cours.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 1, mandats: 1 }) })).toContain('1 mandat prend fin aujourd’hui.');
+		// Les mandats à venir, que l'archivage supprime, comptent aussi.
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, mandats: 3, mandatsAVenir: 1 }) })).toContain('3 mandats prennent fin, dont 1 à venir.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 1, mandatsAVenir: 1 }) })).toContain('1 mandat à venir est annulé.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 2, mandatsAVenir: 2 }) })).toContain('2 mandats à venir sont annulés.');
+		expect(html({ dernierDeComite: true, modele: null, role: role({ ...comite, titulaires: 0, mandats: 0 }) })).toContain('Aucun mandat en cours ni à venir.');
 		// Un autre rôle de comité reste actif : l'avertissement habituel.
 		const autre = html({ dernierDeComite: false, modele: null, role: role(comite) });
 		expect(autre).not.toContain('dernier rôle de comité');

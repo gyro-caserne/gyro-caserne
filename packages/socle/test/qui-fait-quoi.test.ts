@@ -324,4 +324,13 @@ describe('quiFaitQuoi, avec les gestes de qui nomme', () => {
 		await base.update(responsabilite).set({ archiveeLe: null }).where(eq(responsabilite.id, role('Membre de comité')));
 		expect((await quiFaitQuoi(base, acteur(chef), aujourdhui, { gestes: true })).sansRoleDeComite).toBe(false);
 	});
+
+	it('sans rôle de comité mais sans comité en cours non plus : rien à dire', async () => {
+		const { base, chef } = await jeu();
+		await base.update(responsabilite).set({ archiveeLe: '2026-10-01' }).where(eq(responsabilite.typePerimetre, 'comite'));
+		await base.update(comite).set({ dissousLe: '2026-10-01' });
+		const vue = await quiFaitQuoi(base, acteur(chef), aujourdhui, { gestes: true });
+		expect(vue.comites).toEqual([]);
+		expect(vue.sansRoleDeComite).toBe(false);
+	});
 });

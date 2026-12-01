@@ -303,6 +303,10 @@ describe('/comites', () => {
 			// Qui nomme sans ouvrir Réglages, et qui ne nomme pas : rien ne change.
 			expect(html({ ...sans, peutReglages: false })).not.toContain('Aucun rôle de comité');
 			expect(html({ ...vue, sansRoleDeComite: false, peutReglages: true })).not.toContain('Aucun rôle de comité');
+			// Sans comité en cours, le socle ne le signale pas : la page dit seulement qu'il n'y a aucun comité.
+			const vide = html({ ...chef, comites: [], sansRoleDeComite: false, peutReglages: true });
+			expect(vide).not.toContain('Aucun rôle de comité');
+			expect(vide).toContain('Aucun comité pour l’instant');
 			// Un rôle de comité actif : pas de ligne.
 			expect(html({ ...chef, sansRoleDeComite: false, peutReglages: true })).not.toContain('Aucun rôle de comité');
 		});

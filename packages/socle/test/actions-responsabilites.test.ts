@@ -170,8 +170,24 @@ describe('listerResponsabilites', () => {
 			await attribuer(base, superAdmin, { personneId: p, responsabiliteId: membre.id, perimetre: { type: 'comite', id: (await comite_(nom)).id }, debut: '2026-01-01' }, aujourdhui);
 		}
 		const liste = await listerResponsabilites(base, referent, aujourdhui);
-		expect(liste.find((r) => r.id === membre.id)).toMatchObject({ titulaires: 1, mandats: 2 });
-		expect(liste.find((r) => r.nom === 'Référent engins')).toMatchObject({ titulaires: 0, mandats: 0 });
+		expect(liste.find((r) => r.id === membre.id)).toMatchObject({ titulaires: 1, mandats: 2, mandatsAVenir: 0 });
+		expect(liste.find((r) => r.nom === 'Référent engins')).toMatchObject({ titulaires: 0, mandats: 0, mandatsAVenir: 0 });
+	});
+
+	it('compte aussi les mandats à venir, que l’archivage supprime ; un mandat fini n’est pas compté', async () => {
+		const { base, referent, comite_, nouvelle, resp } = await jeu();
+		const membre = await resp('Membre de comité');
+		const amicale = (await comite_('Amicale')).id;
+		let n = 0;
+		const nommer = async (debut: string, fin: string | null = null) =>
+			base.insert(attribution).values({ personneId: await nouvelle(`m${++n}@exemple.fr`), responsabiliteId: membre.id, perimetreType: 'comite', perimetreId: amicale, debut, fin, saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
+		await nommer('2026-01-01');
+		await nommer('2026-01-01');
+		// La semaine prochaine.
+		await nommer('2026-11-01');
+		await nommer('2026-01-01', '2026-10-01');
+		const liste = await listerResponsabilites(base, referent, aujourdhui);
+		expect(liste.find((r) => r.id === membre.id)).toMatchObject({ titulaires: 2, mandats: 3, mandatsAVenir: 1 });
 	});
 
 	it('décrit chaque responsabilité, ses titulaires en cours et si l’acteur peut la modifier', async () => {
@@ -384,6 +400,15 @@ describe('restaurerResponsabilite', () => {
 		expect(ligne).toMatchObject({ cibleType: 'responsabilite', cibleId: engins.id });
 		// Le rôle se modifie et se nomme de nouveau.
 		await modifierResponsabilite(base, referent, engins.id, { nom: 'Référent engins bis' }, aujourdhui);
+	});
+
+	it('un rôle système n’est pas concerné : il ne s’archive pas, donc ne se restaure pas', async () => {
+		const { base, resp } = await jeu();
+		for (const nom of ['Chef de centre', 'Chef de centre adjoint', 'Chef de garde']) {
+			await expect(restaurerResponsabilite(base, superAdmin, (await resp(nom)).id, aujourdhui)).rejects.toThrow(new DonneeInvalide('Responsabilité non archivée'));
+			expect((await resp(nom)).archiveeLe).toBeNull();
+		}
+		expect(await base.select().from(journal).where(eq(journal.action, 'restaurer_responsabilite'))).toEqual([]);
 	});
 
 	it('refuse un rôle inconnu ou qui n’est pas archivé', async () => {

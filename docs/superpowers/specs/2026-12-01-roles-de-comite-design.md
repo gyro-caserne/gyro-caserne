@@ -10,9 +10,9 @@ Voie courte, décidée par le porteur le 1er décembre 2026.
 
 1. **Restaurer un rôle archivé.** Sur la page d'un rôle archivé, un bouton « Restaurer le rôle », qui déplie une confirmation (« Le rôle revient sans ses anciens titulaires. Nommez-les de nouveau. ») et « Confirmer la restauration ». Ce n'est pas une action grave : bouton secondaire.
    - Socle : `restaurerResponsabilite`, mêmes droits que l'archivage (gérer les rôles, et le pouvoir pour un rôle qui en donne). Remet `archivee_le` à vide, journal `restaurer_responsabilite`. Les anciens mandats ne reviennent pas.
-   - Refus : rôle non archivé, rôle inconnu, et un rôle actif qui porte déjà le même nom (« Un rôle actif porte déjà ce nom. Renommez-le avant de restaurer celui-ci. »).
-2. **Archiver le dernier rôle de comité.** Si le rôle est le dernier rôle actif tenu pour chaque comité, la confirmation le dit : plus aucun comité n'aura de carte de rôle ni de bouton pour ajouter des membres, et le nombre de mandats en cours qui se terminent. Rien de bloquant côté socle.
-3. **Qui fait quoi sans rôle de comité.** Pour qui peut nommer et ouvre Réglages, quand aucun rôle de comité n'est actif, une ligne dans « Comités » : « Aucun rôle de comité », « Créez-en un dans Réglages pour y nommer des membres. », qui mène à Réglages. Pour les autres, rien ne change.
+   - Refus : rôle non archivé, rôle inconnu, et un rôle actif qui porte déjà le même nom (« Un rôle actif porte déjà ce nom. Renommez-le, puis restaurez celui-ci. »).
+2. **Archiver le dernier rôle de comité.** Si le rôle est le dernier rôle actif tenu pour chaque comité, la confirmation le dit : plus aucun comité n'aura de carte de rôle ni de bouton pour ajouter des membres, et le nombre de mandats qui prennent fin, ceux à venir compris (l'archivage les supprime). Rien de bloquant côté socle.
+3. **Qui fait quoi sans rôle de comité.** Pour qui peut nommer et ouvre Réglages, quand le centre a des comités en cours mais aucun rôle de comité actif, une ligne dans « Comités » : « Aucun rôle de comité », « Créez-en un dans Réglages pour y nommer des membres. », qui mène à Réglages. Pour les autres, rien ne change.
 
 ## Contraintes
 

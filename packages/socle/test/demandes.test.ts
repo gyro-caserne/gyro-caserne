@@ -20,6 +20,7 @@ import { DonneeInvalide } from '../src/erreurs.ts';
 import { courrielsDeDemande } from '../src/courriels.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { changerStatut } from '../src/actions/personnes.ts';
+import { archiverResponsabilite, restaurerResponsabilite } from '../src/actions/responsabilites.ts';
 import { effacerAgentsPartis } from '../src/partis.ts';
 import { couper, enTeteDe, filDeNotifications, marquerLue, toutMarquerLu } from '../src/notifications.ts';
 import { abonnementPush, attribution, avisDemandeReferent, demandeReferent, envoiPush, filDemandeReferent, journal, personne, profil, responsabilite } from '../src/schema.ts';
@@ -58,6 +59,20 @@ async function jeu({ titulaires = true } = {}) {
 }
 
 describe('faire une demande', () => {
+	it('un rôle à demandes restauré : il en reçoit de nouveau, avec son réglage ; sans titulaire, la cheffe et l’adjoint sont prévenus', async () => {
+		const j = await jeu();
+		const avant = (await j.base.select().from(responsabilite).where(eq(responsabilite.id, j.pharmacie)))[0]!.demandes;
+		await archiverResponsabilite(j.base, j.superAdmin, j.pharmacie, '2026-11-23');
+		await restaurerResponsabilite(j.base, j.superAdmin, j.pharmacie, '2026-11-23');
+		expect((await j.base.select().from(responsabilite).where(eq(responsabilite.id, j.pharmacie)))[0]!.demandes).toEqual(avant);
+		await j.demander(j.ids.alice);
+		// Paul et Pia ne tiennent plus le rôle : la demande va aux chefs.
+		expect(await j.avis(j.ids.paul)).toEqual([]);
+		expect(await j.avis(j.ids.pia)).toEqual([]);
+		expect(await j.avis(j.ids.claire)).toHaveLength(1);
+		expect(await j.avis(j.ids.adam)).toHaveLength(1);
+	});
+
 	it('un texte libre à un rôle qui en reçoit ; ses titulaires sont prévenus (cloche et téléphone), ni le chef ni l’auteur', async () => {
 		const j = await jeu();
 		await j.base.insert(abonnementPush).values({ personneId: j.ids.paul, endpoint: 'https://fcm.googleapis.com/x', p256dh: 'p', auth: 'a', appareil: 'Téléphone', creeLe: QUAND });

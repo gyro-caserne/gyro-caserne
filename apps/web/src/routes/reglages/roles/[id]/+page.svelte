@@ -124,7 +124,13 @@
 		n === 0 ? 'Personne ne tient ce rôle aujourd’hui.' : n === 1 ? 'La personne qui tient ce rôle le perd aujourd’hui, avec ses droits.' : `Les ${n} personnes qui tiennent ce rôle le perdent aujourd’hui, avec ses droits.`;
 	// Le dernier rôle de comité : tous les comités perdent leurs cartes de rôle dans Qui fait quoi.
 	const DERNIER_DE_COMITE = 'C’est le dernier rôle de comité. Une fois archivé, aucun comité n’aura de carte de rôle ni de bouton pour ajouter des membres.';
-	const mandatsFinis = (n: number) => (n === 0 ? 'Aucun mandat en cours.' : `${pluriel(n, 'mandat en cours', 'mandats en cours')} ${n > 1 ? 'se terminent' : 'se termine'} aujourd’hui.`);
+	// Les mandats en cours prennent fin, ceux à venir sont supprimés : les deux comptent.
+	function mandatsFinis(n: number, aVenir: number) {
+		if (n === 0) return 'Aucun mandat en cours ni à venir.';
+		if (aVenir === n) return `${pluriel(n, 'mandat à venir', 'mandats à venir')} ${n > 1 ? 'sont annulés' : 'est annulé'}.`;
+		const prend = `${pluriel(n, 'mandat')} ${n > 1 ? 'prennent' : 'prend'} fin`;
+		return aVenir > 0 ? `${prend}, dont ${aVenir} à venir.` : `${prend} aujourd’hui.`;
+	}
 </script>
 
 <svelte:head>
@@ -311,7 +317,7 @@
 				{@render retour('archiver')}
 				{#if data.dernierDeComite}
 					<p class="avertissement">{DERNIER_DE_COMITE}</p>
-					<p class="avertissement">{mandatsFinis(role.mandats)}</p>
+					<p class="avertissement">{mandatsFinis(role.mandats, role.mandatsAVenir)}</p>
 				{:else}
 					<p class="avertissement">{avertissement(role.titulaires)}</p>
 				{/if}
@@ -406,8 +412,6 @@
 	.confirmation-restaurer {
 		padding: var(--espace-16);
 		background: var(--surface);
-		border: 1px solid transparent;
-		box-shadow: var(--ombre-carte);
 		border-radius: var(--rayon-grand);
 	}
 	.restaurer,

@@ -27,7 +27,7 @@ Il voit **une carte par rôle**, et les groupes laissent de l'air entre elles :
 - en tête de la carte, le nom du rôle et au plus un bouton :
   - **un rôle à titulaire unique** (une fonction, comme le chef de centre ou un chef de garde, ou un rôle qui donne le droit de nommer, comme le rapporteur) : **Nommer** tant que personne ne le tient, puis rien. Pour changer de titulaire, on ouvre la personne, puis **Remplacer** ;
   - **un rôle à plusieurs titulaires** (les membres d'un comité, les missions comme les référents) : **Nommer** s'il est vide, **Ajouter** sinon, et toujours **Ajouter un membre** pour les membres d'un comité ;
-  - **sans rôle de comité actif** (tous archivés), aucun comité n'a de carte de rôle : pour qui peut nommer et ouvre Réglages, une ligne « Aucun rôle de comité » en tête de « Comités » mène à Réglages, pour en créer ou en restaurer un. Les autres ne voient rien de changé ;
+  - **sans rôle de comité actif** (tous archivés) alors que le centre a des comités, aucun comité n'a de carte de rôle : pour qui peut nommer et ouvre Réglages, une ligne « Aucun rôle de comité » en tête de « Comités » mène à Réglages, pour en créer ou en restaurer un. Les autres ne voient rien de changé ;
 - dessous, ses titulaires, une ligne par personne avec la flèche qui ouvre son **volet**, ou une ligne « À pourvoir » (fonction) ou « Personne pour l'instant » (mission) s'il n'y a personne. Un mandat qui commence plus tard le dit (« à partir du 3 déc. 2026 ») ;
 - au-delà de cinq titulaires, les autres se déplient par « Voir les N titulaires » ;
 - **un rôle d'équipe** (chef de garde) : une seule carte, une ligne par équipe, avec le titulaire, ou « À pourvoir » et **Nommer** sur la ligne, chaque équipe ayant son poste ;

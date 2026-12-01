@@ -32,7 +32,7 @@ export type QuiFaitQuoi = {
 	missions: RoleTenu[];
 	// L'acteur peut faire une demande (un agent, pas le super administrateur).
 	peutDemander: boolean;
-	// Avec l'option `gestes` : aucun rôle tenu pour chaque comité n'est actif, les comités n'ont donc aucun poste à pourvoir.
+	// Avec l'option `gestes` : le centre a des comités en cours, mais aucun rôle tenu pour chaque comité n'est actif. Ils n'ont donc aucun poste.
 	sansRoleDeComite: boolean;
 	// Avec l'option `gestes`, pour qui peut nommer au moins un poste : les agents qu'on peut nommer (nom, équipe). Sinon null.
 	gestes: { agents: { id: number; nom: string; equipeId: number | null; equipe: string | null; exterieur: boolean }[] } | null;
@@ -182,7 +182,7 @@ export async function quiFaitQuoi(base: Base, acteur: Acteur, aujourdhui: string
 		fonctions: roles.filter((r) => r.portee === 'centre' && r.systeme === null && r.nature === 'fonction').map(roleTenu),
 		missions: roles.filter((r) => r.portee === 'centre' && r.systeme === null && r.nature === 'mission').map(roleTenu),
 		peutDemander: moi !== null && moi.typePersonne !== 'exterieur',
-		sansRoleDeComite: mandats !== null && rolesDeComite.length === 0,
+		sansRoleDeComite: mandats !== null && rolesDeComite.length === 0 && comites.length > 0,
 		gestes: null
 	};
 	if (mandats === null) return vue;

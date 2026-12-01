@@ -47,7 +47,7 @@ Réservé au chef de centre, à son adjoint et au super administrateur.
 2. En bas de page, appuyez sur « Dissoudre le comité » ou « Archiver le rôle ».
 3. Lisez l'avertissement, cochez « Je confirme », puis appuyez sur « Dissoudre le comité » ou « Confirmer l’archivage ».
 
-Ceux qui tenaient le rôle le perdent dès aujourd'hui, avec ses droits. Rien n'est effacé : le comité ou le rôle reste dans « Archivés ». Archiver le dernier rôle de comité (« Membre de comité », par exemple) retire à tous les comités leurs cartes de rôle et le bouton « Ajouter un membre » dans Qui fait quoi. L'avertissement le dit, avec le nombre de mandats qui se terminent. Pour les rôles qu'un comité dissous nommait, c'est désormais le chef de centre qui nomme. Si le comité nomme encore à un rôle tenu pour chaque comité, la dissolution est refusée. Changez d'abord qui nomme à ce rôle (message « Changez d’abord qui nomme au rôle », suivi de son nom).
+Ceux qui tenaient le rôle le perdent dès aujourd'hui, avec ses droits. Rien n'est effacé : le comité ou le rôle reste dans « Archivés ». Archiver le dernier rôle de comité (« Membre de comité », par exemple) retire à tous les comités leurs cartes de rôle et le bouton « Ajouter un membre » dans Qui fait quoi. L'avertissement le dit, avec le nombre de mandats qui prennent fin, ceux à venir compris. Pour les rôles qu'un comité dissous nommait, c'est désormais le chef de centre qui nomme. Si le comité nomme encore à un rôle tenu pour chaque comité, la dissolution est refusée. Changez d'abord qui nomme à ce rôle (message « Changez d’abord qui nomme au rôle », suivi de son nom).
 
 ## Restaurer un rôle archivé
 

@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, gte, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import { exigerDate } from '../dates.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
@@ -127,10 +127,17 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 	const pouvoir = await geresLePouvoir(base, acteur, aujourdhui);
 	const lignes = await base.select().from(responsabilite).orderBy(responsabilite.nom);
 	const droits = await base.select().from(responsabiliteDroit);
+	// Les mandats en cours et à venir (ceux que l'archivage termine ou supprime) ; les titulaires, ceux en cours.
+	const aVenir = sql`${attribution.debut} > ${aujourdhui}`;
 	const titulaires = await base
-		.select({ id: attribution.responsabiliteId, n: countDistinct(attribution.personneId), mandats: count() })
+		.select({
+			id: attribution.responsabiliteId,
+			n: sql<number>`count(distinct case when not (${aVenir}) then ${attribution.personneId} end)`,
+			mandats: count(),
+			aVenir: sql<number>`coalesce(sum(case when ${aVenir} then 1 else 0 end), 0)`
+		})
 		.from(attribution)
-		.where(and(lte(attribution.debut, aujourdhui), or(isNull(attribution.fin), gte(attribution.fin, aujourdhui))))
+		.where(or(isNull(attribution.fin), gte(attribution.fin, aujourdhui)))
 		.groupBy(attribution.responsabiliteId);
 	return lignes.map((r) => {
 		const siens = droits.filter((d) => d.responsabiliteId === r.id).sort((a, b) => a.droit.localeCompare(b.droit));
@@ -148,8 +155,9 @@ export async function listerResponsabilites(base: Base, acteur: Acteur, aujourdh
 			demandes: r.demandes,
 			demandesGardees: r.demandesGardees,
 			titulaires: titulaires.find((t) => t.id === r.id)?.n ?? 0,
-			// Les mandats en cours : une personne membre de deux comités en tient deux.
+			// Les mandats en cours et à venir : une personne membre de deux comités en tient deux.
 			mandats: titulaires.find((t) => t.id === r.id)?.mandats ?? 0,
+			mandatsAVenir: Number(titulaires.find((t) => t.id === r.id)?.aVenir ?? 0),
 			protegee: !pouvoir && siens.some((d) => estDroitPouvoir(d.droit))
 		};
 	});
