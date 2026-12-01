@@ -74,6 +74,16 @@ describe('page d’un rôle', () => {
 		expect(await droitsDe(suivi!.id)).toEqual(['SUIVRE_PLANNING']);
 	});
 
+	it('le droit de suivi ne s’ajoute pas à un rôle système (Chef de garde compris)', async () => {
+		const { base, chef, resp, droitsDe } = await preparer();
+		const chefEq = await resp('Chef de garde');
+		const avant = await droitsDe(chefEq.id);
+		expect(await agir('enregistrer', locaux(base, chef), chefEq.id, [...fiche('Chef de garde'), ['niveau-activites', '1']])).toMatchObject({ status: 400 });
+		expect(await agir('detail', locaux(base, chef), chefEq.id, [['droits', 'SUIVRE_PLANNING'], ...avant.map((d: string) => ['droits', d] as [string, string])])).toMatchObject({ status: 400 });
+		expect(await droitsDe(chefEq.id)).toEqual(avant);
+		expect(avant).not.toContain('SUIVRE_PLANNING');
+	});
+
 	it('un domaine « Sur mesure » non touché garde ses droits', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [mesure] = await base.insert(responsabilite).values({ nom: 'Planificateur', nature: 'mission', typePerimetre: 'centre' }).returning();

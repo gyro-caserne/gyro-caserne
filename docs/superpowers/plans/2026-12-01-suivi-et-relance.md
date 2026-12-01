@@ -4,7 +4,7 @@ Spec : [2026-11-30-suivi-et-relance-design.md](../specs/2026-11-30-suivi-et-rela
 
 ## Choix de construction
 
-- Droit `SUIVRE_PLANNING` (« Suivre les activités du planning »), après `GERER_PLANNING`. Tenu sur le centre : toutes les manœuvres ; sur une équipe (Chef de garde) : les manœuvres qui convoquent cette équipe.
+- Droit `SUIVRE_PLANNING` (« Suivre les activités du planning »), après `GERER_PLANNING`. Tenu sur le centre : toutes les manœuvres ; sur une équipe (rôle créé par le centre, tenu pour une équipe) : les manœuvres qui convoquent cette équipe.
 - Fiche du rôle : un domaine de plus, « Activités du planning » (Rien de plus, Suivre), dont la phrase dit que les réponses deviennent visibles nom par nom.
 - Trace : table `relance_evenement` (publication, jour, par, le, jeton), clé (publication, jour) : une relance par événement et par jour, deux clics simultanés n'en écrivent qu'une, et les notifications ne partent que si la ligne écrite est la sienne (jeton).
 - Cloche : colonne `notification.relance_par` (ajoutée, vide sinon) : la ligne dit « Marc Petit vous demande de répondre à la manœuvre du dimanche 13 décembre. ».

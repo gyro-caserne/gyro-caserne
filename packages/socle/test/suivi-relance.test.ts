@@ -15,7 +15,7 @@ const aujourdhui = '2026-12-01';
 const superAdmin: Acteur = { type: 'super', email: 'admin@exemple.fr' };
 const acteur = (id: number): Acteur => ({ type: 'personne', id });
 
-// Un centre : chef de centre, Marc Petit (rôle « Suivi des activités »), un chef de garde de l'équipe 1, des agents des équipes 1 et 2.
+// Un centre : chef de centre, Marc Petit (rôle « Suivi des activités »), Garde Un (le même droit, tenu pour l'équipe 1), des agents des équipes 1 et 2.
 async function jeu() {
 	const base = await baseDeTest();
 	await chargerJeuDeDepart(base, centreExemple);
@@ -36,10 +36,11 @@ async function jeu() {
 	await base.insert(responsabiliteDroit).values({ responsabiliteId: suiviRole!.id, droit: 'SUIVRE_PLANNING' });
 	const marc = await nouvelle('Marc', 'Petit');
 	await nommer(marc, suiviRole!.id, { type: 'centre' });
-	// Le droit donné au rôle Chef de garde : tenu sur son équipe.
-	await base.insert(responsabiliteDroit).values({ responsabiliteId: role('Chef de garde'), droit: 'SUIVRE_PLANNING' });
+	// Un rôle créé par le centre, tenu pour une équipe : « Suivi des manœuvres de l'équipe ».
+	const [parEquipe] = await base.insert(responsabilite).values({ nom: 'Suivi des manœuvres de l’équipe', nature: 'mission', typePerimetre: 'equipe' }).returning();
+	await base.insert(responsabiliteDroit).values({ responsabiliteId: parEquipe!.id, droit: 'SUIVRE_PLANNING' });
 	const chefDeGarde = await nouvelle('Garde', 'Un', e1!.id);
-	await nommer(chefDeGarde, role('Chef de garde'), { type: 'equipe', id: e1!.id });
+	await nommer(chefDeGarde, parEquipe!.id, { type: 'equipe', id: e1!.id });
 	const alice = await nouvelle('Alice', 'Martin', e1!.id);
 	const bruno = await nouvelle('Bruno', 'Durand', e1!.id);
 	const chloe = await nouvelle('Chloé', 'Roux', e1!.id);

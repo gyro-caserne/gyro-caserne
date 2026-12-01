@@ -8,7 +8,7 @@ Le suivi d'une manœuvre (qui vient, qui ne répond pas, le petit-déjeuner) n'e
 
 ## Ce qui change
 
-1. **Un droit « Suivre les activités du planning »**, que le centre attache au rôle de son choix dans la fiche du rôle (partie Droits), comme les autres droits. Exemples : un rôle dédié « Suivi des activités » (mission) où l'on nomme qui l'on veut, ou le rôle Chef de garde. Les droits suivent la nomination : rien d'autre à régler.
+1. **Un droit « Suivre les activités du planning »**, que le centre attache à un rôle qu'il a créé, dans la fiche du rôle (partie Droits), comme les autres droits. Exemple : un rôle dédié « Suivi des activités » (mission) où l'on nomme qui l'on veut. Les rôles système (Chef de garde compris) ne changent pas : leurs droits sont fixés (réponse du porteur, 01/12). Les droits suivent la nomination : rien d'autre à régler.
    - Il donne la **vue complète du suivi** des publications signées « Planning » (manœuvres) : présents, absents, incertains, sans réponse, avec les noms, et les résultats du petit-déjeuner.
    - Il donne le bouton **Relancer** sur ces publications.
    - L'aide du droit dit que la liste nominative des réponses devient visible à ceux qui l'ont.
