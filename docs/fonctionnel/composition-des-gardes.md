@@ -37,7 +37,7 @@ L'état de chaque morceau des 7 prochains jours est gardé en base. Il est refai
 Sur l'accueil et dans Remplacements, pour chaque garde non armée où la personne peut agir :
 
 - **Une demande en attente la couvre** : la carte mène à la demande (« Voir la demande de remplacement »), et le circuit habituel s'applique.
-- **Je peux venir** : pour un agent opérationnel ni d'astreinte, ni absent, ni déjà engagé sur ce morceau (demande, renfort), et dont les aptitudes comblent au moins un poste manquant. La carte ne sonne sur le téléphone de personne.
+- **Je peux venir** : jusqu'au début du morceau (ensuite, nul ne pourrait confirmer), pour un agent opérationnel ni d'astreinte, ni absent, ni déjà engagé sur ce morceau (demande, renfort), et dont les aptitudes comblent au moins un poste manquant. La carte ne sonne sur le téléphone de personne.
 - **Les chefs** (chef de garde de l'équipe, chef de centre, adjoint) voient chaque garde non armée et les renforts proposés : « Confirmer » ou « Décliner ». Le second qui agit lit « Déjà traité par X ».
 - Un renfort vaut pour tout le morceau non armé, d'un seul bouton, sans saisie d'heures. Confirmé, l'agent compte dans les présents, apparaît au planning (« Renfort »), sur la plaque d'astreinte et dans son agenda. Il peut se retirer avant le début (« Ne plus venir ») : le chef de garde est prévenu et le calcul repart.
 - L'été publié reste l'équipe de base : les renforts « Je peux venir » sont rangés à part, avec leur mention au planning.
