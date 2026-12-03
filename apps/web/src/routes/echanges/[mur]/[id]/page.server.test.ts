@@ -94,8 +94,8 @@ describe('gérer la publication', () => {
 	it('l’auteur modifie ; un autre agent ne supprime pas ; le chef épingle et supprime', async () => {
 		const { base, chef, alice, bruno } = await preparer();
 		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Avant' }, maintenantParis()));
-		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', 'Après']])).toMatchObject({ cible: `publication:${id}`, succes: 'Publication modifiée.' });
-		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', '']])).toMatchObject({ status: 400, data: { cible: `publication:${id}`, message: 'Écrivez le texte de la publication.' } });
+		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', 'Après']])).toMatchObject({ cible: 'gerer', succes: 'Publication modifiée.' });
+		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', '']])).toMatchObject({ status: 400, data: { cible: 'gerer', message: 'Écrivez le texte de la publication.' } });
 		expect(await agir('supprimer', locaux(base, bruno), 'vie', [['id', id], ['confirmation', 'oui']])).toMatchObject({ status: 403, data: { cible: `publication:${id}` } });
 		expect(await agir('epingler', locaux(base, alice), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ status: 403 });
 		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ succes: 'Publication épinglée.' });
@@ -116,7 +116,7 @@ describe('gérer la publication', () => {
 		const id = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Onzième' }, maintenantParis()));
 		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({
 			status: 400,
-			data: { cible: `publication:${id}`, message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' }
+			data: { cible: 'gerer', message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' }
 		});
 	});
 
@@ -130,6 +130,25 @@ describe('gérer la publication', () => {
 		expect(await agir('supprimer', locaux(base, chef), 'centre', [['id', vie], ['confirmation', 'oui']])).toMatchObject({ status: 404, data: { message: 'Cette publication n’existe plus.' } });
 		expect(await agir('epingler', locaux(base, chef), `equipe:${e2.id}`, [['id', vie], ['oui', '1']])).toMatchObject({ status: 404 });
 		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', 'abc'], ['confirmation', 'oui']])).toMatchObject({ status: 400 });
+		expect(await base.select().from(publication)).toHaveLength(2);
+	});
+
+	it('les retours des gestes de gestion vont au bloc « Gérer la publication »', async () => {
+		const { base, chef } = await preparer();
+		const id = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Note' }, maintenantParis()));
+		expect(await agir('fermerCommentaires', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ cible: 'gerer', succes: 'Commentaires fermés.' });
+		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ cible: 'gerer', succes: 'Publication épinglée.' });
+	});
+
+	it('une publication autre que celle de l’adresse : refusée (404)', async () => {
+		const { base, chef } = await preparer();
+		const une = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Une' }, maintenantParis()));
+		const autre = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Autre' }, maintenantParis()));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const viser = async (nom: string, champs: [string, string][]) => (actions as any)[nom]({ locals: locaux(base, chef), params: { mur: 'vie', id: une }, request: await requeteFormulaire([['id', autre], ...champs]) });
+		expect(await viser('epingler', [['oui', '1']])).toMatchObject({ status: 404 });
+		expect(await viser('commenter', [['texte', 'Salut']])).toMatchObject({ status: 404 });
+		expect(await viser('supprimer', [['confirmation', 'oui']])).toMatchObject({ status: 404 });
 		expect(await base.select().from(publication)).toHaveLength(2);
 	});
 });

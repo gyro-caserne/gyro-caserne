@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import Retour from '#lib/ui/Retour.svelte';
 	import { phraseAudience, phraseDuMur } from '#lib/murs/phrases.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
@@ -10,6 +12,14 @@
 	import Vide from '#lib/ui/Vide.svelte';
 
 	let { data, form } = $props();
+
+	// De retour d'une suppression : le message s'affiche une fois, l'adresse perd ?supprimee (un rechargement ne le redit pas).
+	onMount(() => {
+		if (!data.supprimee) return;
+		const adresse = new URL(location.href);
+		adresse.searchParams.delete('supprimee');
+		replaceState(adresse, {});
+	});
 
 	// Une seule zone annoncée par page, pour toutes les réponses des formulaires.
 	const annonceSucces = $derived(form?.succes ?? '');

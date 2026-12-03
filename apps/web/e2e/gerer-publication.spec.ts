@@ -13,14 +13,16 @@ test('sur le mur, aucun « Plus » ; sur la page de la publication, « Gérer la
 	await formulaire.getByLabel('Votre message', { exact: true }).fill(texte);
 	await formulaire.getByRole('button', { name: /^Publier/ }).click();
 	await page.waitForURL(/\/echanges\/[^/]+#publication-\d+$/);
-	const id = /#publication-(\d+)$/.exec(page.url())![1];
+	const id = /#publication-(\d+)$/.exec(page.url())![1]!;
 
 	const carte = page.locator('article').filter({ hasText: texte });
 	await expect(carte).toBeVisible();
 	await expect(carte.getByText('Plus', { exact: true })).toHaveCount(0);
 	await expect(carte.locator('form[action="?/supprimer"]')).toHaveCount(0);
 
-	await page.goto(`/echanges/vie/${id}`);
+	// « Gérer », toujours sur la carte de qui peut gérer, mène au bloc en bas de la page de la publication.
+	await carte.getByRole('link', { name: /^Gérer la publication/ }).click();
+	await page.waitForURL(new RegExp(`/echanges/vie/${id}#gerer-publication$`));
 	const gerer = page.locator('section#gerer-publication');
 	await expect(gerer.getByRole('heading', { name: 'Gérer la publication' })).toBeVisible();
 
@@ -28,14 +30,22 @@ test('sur le mur, aucun « Plus » ; sur la page de la publication, « Gérer la
 	await gerer.getByLabel('Texte', { exact: true }).fill(`${texte} revu`);
 	await gerer.getByRole('button', { name: 'Enregistrer', exact: true }).click();
 	await expect(page.locator('article').getByText(`${texte} revu`, { exact: true })).toBeVisible();
+	// Le retour du geste s'affiche près des boutons.
+	await expect(gerer.getByText('Publication modifiée.', { exact: true })).toBeVisible();
 
 	await gerer.locator('summary', { hasText: 'Supprimer la publication' }).click();
 	const supprimer = gerer.getByRole('button', { name: 'Supprimer la publication', exact: true });
 	await supprimer.click();
 	await expect(gerer.getByText('Cochez « Je confirme » pour supprimer la publication.', { exact: true })).toBeVisible();
+	await expect(gerer.getByLabel('Je confirme', { exact: true })).toBeFocused();
 	await gerer.getByLabel('Je confirme', { exact: true }).check();
 	await supprimer.click();
-	await page.waitForURL(/\/echanges\/vie\?supprimee$/);
+	// De retour sur le mur, qui le dit ; l'adresse perd ?supprimee ensuite.
 	await expect(page.getByText('Publication supprimée.', { exact: true })).toBeVisible();
+	await page.waitForURL(/\/echanges\/vie$/);
 	await expect(page.locator('article').filter({ hasText: texte })).toHaveCount(0);
+	// La page disparue a été remplacée dans l'historique : le retour n'y mène pas.
+	await page.goBack();
+	await page.waitForLoadState('networkidle');
+	expect(page.url()).not.toContain(`/echanges/vie/${id}`);
 });

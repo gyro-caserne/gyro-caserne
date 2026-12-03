@@ -2,7 +2,7 @@
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+	import { glisserPermis, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 	// Des photos en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
 	// un appui sur un lien marqué `data-visionneuse` l'ouvre, avec les autres photos de sa galerie. Sans JavaScript, le lien mène à la photo.
@@ -73,21 +73,30 @@
 	// Un appui hors de la photo et des boutons ferme.
 	const toucher = (e: MouseEvent) => {
 		if (vientDeGlisser) return void (vientDeGlisser = false);
-		if (!(e.target as Element).closest('img, button')) fermer();
+		if (!(e.target as Element).closest('img, button, .galerie-position')) fermer();
 	};
 	const fermee = () => {
 		focaliser(liens[courant] ?? liens[0]);
 		liens = [];
 	};
 
+	// Le glisser en cours s'arrête là, sans changer de photo.
+	const annulerGlisser = () => {
+		depart = null;
+		axe = null;
+		glisse = false;
+		dx = dy = 0;
+	};
 	const poser = (e: PointerEvent) => {
-		vientDeGlisser = false;
-		if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+		// Un second doigt : c'est un pincement, pas un glisser.
+		if (!e.isPrimary) return annulerGlisser();
+		if (e.button !== 0 || (e.target as Element).closest('button') || !glisserPermis(visualViewport?.scale)) return;
 		depart = { x: e.clientX, y: e.clientY };
 		axe = null;
 	};
 	const bouger = (e: PointerEvent) => {
-		if (!depart) return;
+		if (!depart || !e.isPrimary) return;
+		if (!glisserPermis(visualViewport?.scale)) return annulerGlisser();
 		const x = e.clientX - depart.x;
 		const y = e.clientY - depart.y;
 		if (!axe) {
@@ -100,12 +109,14 @@
 		else dy = Math.max(0, y);
 	};
 	const lever = (e: PointerEvent) => {
-		if (!depart) return;
+		if (!depart || !e.isPrimary) return;
+		if (e.type === 'pointercancel') return annulerGlisser();
+		const vers = axe;
 		depart = null;
 		glisse = false;
-		if (!axe) return;
+		if (!vers) return;
 		vientDeGlisser = true;
-		const sens = e.type === 'pointercancel' ? null : sensDuGeste(axe === 'x' ? dx : 0, axe === 'y' ? dy : 0);
+		const sens = sensDuGeste(vers === 'x' ? dx : 0, vers === 'y' ? dy : 0);
 		if (sens === 'fermer') return fermer();
 		if (sens === 'suivante') aller(courant + 1);
 		else if (sens === 'precedente') aller(courant - 1);
@@ -117,7 +128,10 @@
 
 <!-- Le clic vise le fond ; au clavier, Échap ou « Fermer ». -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche} onpointerdown={() => (auClavier = false)}>
+<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche} onpointerdown={() => {
+		auClavier = false;
+		vientDeGlisser = false;
+	}}>
 	<!-- Glisser à gauche ou à droite change de photo ; vers le bas, ferme. -->
 	<div class="galerie-cadre" onpointerdown={poser} onpointermove={bouger} onpointerup={lever} onpointercancel={lever} role="presentation">
 		{#if visite}

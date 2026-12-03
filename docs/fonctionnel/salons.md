@@ -62,7 +62,7 @@ Exemple : le rapporteur de l'Amicale annonce le repas de Sainte-Barbe dans Vie d
 
 Autour de chaque publication : « J'aime », commentaires (l'auteur ou un modérateur peut les fermer), épingle (modérateurs, dix publications épinglées au plus par mur). L'auteur modifie ou supprime ; un modérateur supprime. La suppression est inscrite au journal, sans le contenu.
 
-Sur le mur, une publication n'a pas de menu « Plus ». « Répondre en privé » y est un lien discret à côté de « Commenter ». Épingler, fermer ou rouvrir les commentaires, modifier et supprimer se font en bas de la page de la publication, dans « Gérer la publication », pour qui en a le droit. La suppression, grave, se déplie, dit ce qui sera perdu et demande « Je confirme », puis ramène au mur, qui affiche « Publication supprimée ». Le suivi reste à portée par la ligne de présence ou de confirmation.
+Sur le mur, une publication n'a pas de menu « Plus ». « Répondre en privé » y est un lien discret à côté de « Commenter ». Épingler, fermer ou rouvrir les commentaires, modifier et supprimer se font en bas de la page de la publication, dans « Gérer la publication », pour qui en a le droit ; un lien « Gérer » y mène toujours depuis la carte du mur, même commentaires fermés ou mur en lecture seule. La suppression, grave, se déplie, dit ce qui sera perdu et demande « Je confirme », puis ramène au mur, qui affiche « Publication supprimée ». Le suivi reste à portée par la ligne de présence ou de confirmation.
 
 ### Selon la présence de Gyro
 

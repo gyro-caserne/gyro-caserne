@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { PublicationVue } from '@gyro-caserne/socle';
@@ -146,9 +147,25 @@ describe('page d’une publication', () => {
 		expect(html({ publication: { ...publication, epinglee: true, commentairesFermes: true } })).toMatch(/Retirer l’épingle[\s\S]*Rouvrir les commentaires|Rouvrir les commentaires[\s\S]*Retirer l’épingle/);
 	});
 
-	it('suppression refusée faute de « Je confirme » : le message dans le bloc, replié ouvert', () => {
+	it('suppression refusée faute de « Je confirme » : le message à côté du bouton, replié ouvert', () => {
 		const page = html({}, { cible: 'supprimer', message: 'Cochez « Je confirme » pour supprimer la publication.' });
-		expect(page).toMatch(/<details class="repli[^"]*" open[^>]*><summary[^>]*>Supprimer la publication<\/summary>[\s\S]*?Cochez « Je confirme » pour supprimer la publication\./);
+		expect(page).toMatch(/<details class="repli[^"]*" open[^>]*><summary[^>]*>Supprimer la publication<\/summary>[\s\S]*?Je confirme[\s\S]*?Cochez « Je confirme » pour supprimer la publication\.[\s\S]*?>(<!---->)?Supprimer la publication(<!---->)?<\/button>/);
+	});
+
+	it('les retours des gestes de gestion s’affichent dans « Gérer la publication », pas en haut de la carte', () => {
+		const page = html({}, { cible: 'gerer', succes: 'Publication épinglée.' });
+		const bloc = page.slice(page.indexOf('id="gerer-publication"'));
+		expect(bloc).toMatch(/<p class="gerer-retour[^"]*">Publication épinglée\.<\/p>/);
+		expect(page.slice(0, page.indexOf('id="gerer-publication"'))).not.toMatch(/<p class="succes/);
+		const refus = html({}, { cible: 'gerer', message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' });
+		expect(refus.slice(refus.indexOf('id="gerer-publication"'))).toMatch(/<p class="gerer-retour echec[^"]*">Dix publications/);
+	});
+
+	it('gestes de gestion et suppression sans rechargement ; supprimée, l’entrée d’historique est remplacée (le retour ne mène pas à une page disparue)', () => {
+		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(source).toMatch(/action="\?\/supprimer" class="formulaire" use:enhance=\{surSuppressionPublication\}/);
+		expect(source).toMatch(/goto\(result\.location, \{ replaceState: true, invalidateAll: true \}\)/);
+		for (const action of ['epingler', 'fermerCommentaires', 'modifier']) expect(source, action).toMatch(new RegExp(`action="\\?/${action}"[^>]*use:enhance=`));
 	});
 
 	it('« Répondre en privé » reste sur la page de la publication', () => {

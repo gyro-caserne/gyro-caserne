@@ -117,6 +117,12 @@ describe('page d’un mur', () => {
 		expect(style).toMatch(/\.mosaique \{[^}]*margin: 0 var\(--espace-16\);[^}]*border-radius: var\(--rayon-bouton\);[^}]*overflow: hidden;/);
 		expect(style).not.toMatch(/\.mosaique-\d \{[^}]*(margin|padding|border-radius)/);
 		expect(style).not.toMatch(/\.photos\b/);
+		// Le joint entre les photos, en jeton.
+		expect(style).toMatch(/\.mosaique \{[^}]*gap: var\(--espace-2\);/);
+		// Deux photos : des cases carrées, pas des portraits qui recadrent les paysages.
+		expect(style).toMatch(/\.mosaique-2 \{\s*aspect-ratio: 2 \/ 1;/);
+		// Une seule : sa place est réservée avant le chargement (pas de saut du fil), dans une case carrée de hauteur limitée.
+		expect(style).toMatch(/\.mosaique-1 img \{[^}]*aspect-ratio: 1 \/ 1;/);
 	});
 
 	it('au nom d’un comité : son icône et son nom, « par » l’auteur dessous, sans initiales ni rôle', () => {
@@ -157,9 +163,20 @@ describe('page d’un mur', () => {
 		for (const geste of ['?/epingler', '?/modifier', '?/supprimer', '?/fermerCommentaires', 'class="plus', '>Plus<']) expect(tout, geste).not.toContain(geste);
 	});
 
-	it('de retour d’une publication supprimée, le mur le dit', () => {
+	it('de retour d’une publication supprimée, le mur le dit, puis retire ?supprimee de l’adresse', () => {
 		expect(html({ supprimee: true })).toMatch(/<p class="mur-supprimee[^"]*">Publication supprimée\.<\/p>/);
 		expect(html()).not.toContain('Publication supprimée.');
+		const mur = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(mur).toMatch(/searchParams\.delete\('supprimee'\)/);
+		expect(mur).toMatch(/replaceState\(/);
+	});
+
+	it('qui peut gérer une publication y accède toujours depuis le mur, même commentaires fermés ou mur en lecture seule', () => {
+		const droits = { modifier: false, supprimer: true, epingler: false, fermer: false, suivre: false };
+		const lien = /<a class="lien-gerer[^"]*" href="\/echanges\/vie\/1#gerer-publication" aria-label="Gérer la publication d’Alice Martin">Gérer<\/a>/;
+		expect(html({ publications: [pub({ droits, commentairesFermes: true })] })).toMatch(lien);
+		expect(html({ mur: { ...mur, lectureSeule: true, peutReagir: false }, publications: [pub({ droits })] })).toMatch(lien);
+		expect(html({ publications: [pub({ droits: { ...droits, supprimer: false, suivre: true } })] })).not.toContain('lien-gerer');
 	});
 
 	it('plus de formulaire en bas du mur : un lien « Publier dans <mur> », pour qui peut publier', () => {

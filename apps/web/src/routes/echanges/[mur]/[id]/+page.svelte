@@ -3,6 +3,7 @@
 	import Retour from '#lib/ui/Retour.svelte';
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { tick, untrack } from 'svelte';
 	import { texteSuivi } from '#lib/murs/modification.ts';
 	import type { Personne } from '@gyro-caserne/socle';
@@ -26,6 +27,15 @@
 	// « Gérer la publication » : un geste par droit.
 	const gerer = $derived(p.droits.epingler || p.droits.fermer || p.droits.modifier || p.droits.supprimer);
 	const refusSuppression = $derived(form?.cible === 'supprimer' ? form.message : undefined);
+	const retourGerer = $derived(form?.cible === 'gerer' ? form : undefined);
+	// Supprimée, la page n'existe plus : on la remplace par le mur dans l'historique (le retour ne mène pas à une page disparue).
+	// Refusée (« Je confirme » pas coché) : le message est à côté du bouton, le focus sur la case.
+	const surSuppressionPublication: SubmitFunction = () => async ({ result, update }) => {
+		if (result.type === 'redirect') return goto(result.location, { replaceState: true, invalidateAll: true });
+		await update({ reset: false });
+		await tick();
+		document.querySelector<HTMLInputElement>('#gerer-publication input[name="confirmation"]')?.focus();
+	};
 	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
 	let texteModifie = $state(untrack(() => p.texte));
 	let texteLu = untrack(() => p.texte);
@@ -185,6 +195,8 @@
 	<!-- Les gestes rares, en bas de la page seulement : rien de tout cela sur le mur. -->
 	<section id="gerer-publication" aria-labelledby="titre-gerer" class="bloc">
 		<h2 id="titre-gerer">Gérer la publication</h2>
+		<!-- Annoncé par la zone unique de la page ; ici, visible près des boutons. -->
+		{#if retourGerer}<p class="gerer-retour {retourGerer.succes ? 'succes' : 'echec'}">{retourGerer.succes ?? retourGerer.message}</p>{/if}
 		<div class="gerer-gestes">
 			{#if p.droits.epingler}
 				<form method="POST" action="?/epingler" use:enhance={garderFocus}>
@@ -216,11 +228,11 @@
 		{#if p.droits.supprimer}
 			<details class="repli" open={refusSuppression !== undefined}>
 				<summary>Supprimer la publication</summary>
-				<form method="POST" action="?/supprimer" class="formulaire">
+				<form method="POST" action="?/supprimer" class="formulaire" use:enhance={surSuppressionPublication}>
 					<input type="hidden" name="id" value={p.id} />
-					{#if refusSuppression}<p class="echec">{refusSuppression}</p>{/if}
 					<p>La publication, ses photos et ses commentaires seront supprimés.</p>
 					<label class="case"><input type="checkbox" name="confirmation" value="oui" /> Je confirme</label>
+					{#if refusSuppression}<p class="echec">{refusSuppression}</p>{/if}
 					<Bouton type="submit" variante="grave">Supprimer la publication</Bouton>
 				</form>
 			</details>
@@ -240,11 +252,15 @@
 		gap: var(--espace-8);
 		min-height: var(--cible);
 	}
-	.echec {
+	.echec,
+	.succes {
 		padding: var(--espace-8) var(--espace-12);
 		border-radius: var(--rayon-petit);
 		border: 2px solid var(--accent);
 		font-weight: 600;
+	}
+	.succes {
+		border-color: var(--ok);
 	}
 	.noms {
 		margin: 0;

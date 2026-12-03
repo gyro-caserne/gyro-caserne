@@ -39,3 +39,8 @@ export function retenue(dx: number, index: number, nombre: number): number {
 	const auBout = (dx > 0 && index === 0) || (dx < 0 && index === nombre - 1);
 	return auBout ? Math.round(dx / 3) : dx;
 }
+
+// Photo agrandie à deux doigts : le doigt la déplace (le navigateur s'en charge), la galerie ne bouge pas.
+export function glisserPermis(echelle: number | undefined): boolean {
+	return (echelle ?? 1) <= 1;
+}

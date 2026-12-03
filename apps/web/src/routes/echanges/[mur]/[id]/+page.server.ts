@@ -25,6 +25,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 };
 
+// Le retour d'un geste de gestion va au bloc « Gérer la publication », près de ses boutons.
+async function dansGerer(geste: ReturnType<typeof surPublication>) {
+	const fait = await geste;
+	if (isActionFailure(fait)) return fail<Reponse>(fait.status, { ...(fait.data ?? {}), cible: 'gerer' });
+	return { ...fait, cible: 'gerer' };
+}
+
 export const actions: Actions = {
 	...gestes,
 	// Depuis le bloc Suivi : les convoqués sans réponse sont relancés (le socle vérifie tout).
@@ -33,19 +40,24 @@ export const actions: Actions = {
 			const n = await relancer(r.locals.base, acteur, id, maintenantParis());
 			return `Relance envoyée à ${n} ${n > 1 ? 'personnes' : 'personne'}.`;
 		}),
-	// « Gérer la publication », en bas de sa page, pour qui en a le droit (le socle vérifie tout).
+	// « Gérer la publication », en bas de sa page, pour qui en a le droit (le socle vérifie tout). Leurs retours s'y affichent.
+	fermerCommentaires: (r) => dansGerer(gestes.fermerCommentaires(r)),
 	epingler: (r) =>
-		surPublication(r, async (acteur, id, f) => {
-			const oui = f.get('oui') === '1';
-			await epingler(r.locals.base, acteur, id, oui, maintenantParis());
-			return oui ? 'Publication épinglée.' : 'Épingle retirée.';
-		}),
+		dansGerer(
+			surPublication(r, async (acteur, id, f) => {
+				const oui = f.get('oui') === '1';
+				await epingler(r.locals.base, acteur, id, oui, maintenantParis());
+				return oui ? 'Publication épinglée.' : 'Épingle retirée.';
+			})
+		),
 	modifier: (r) =>
-		surPublication(r, async (acteur, id, f) => {
-			const texte = f.get('texte');
-			await modifierPublication(r.locals.base, acteur, id, { texte: typeof texte === 'string' ? texte : '' }, maintenantParis());
-			return 'Publication modifiée.';
-		}),
+		dansGerer(
+			surPublication(r, async (acteur, id, f) => {
+				const texte = f.get('texte');
+				await modifierPublication(r.locals.base, acteur, id, { texte: typeof texte === 'string' ? texte : '' }, maintenantParis());
+				return 'Publication modifiée.';
+			})
+		),
 	// Grave : « Je confirme » d'abord. Supprimée, sa page n'existe plus : retour au mur, qui le dit.
 	supprimer: async (r) => {
 		if ((await r.request.clone().formData()).get('confirmation') !== 'oui') return fail<Reponse>(400, { cible: 'supprimer', message: 'Cochez « Je confirme » pour supprimer la publication.' });

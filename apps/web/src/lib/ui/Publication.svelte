@@ -5,7 +5,7 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
-	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
+	import { deNom, heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
@@ -57,6 +57,8 @@
 	const lien = $derived(`/echanges/${p.cle}/${p.id}`);
 	// Le suivi (auteur, modérateurs, et qui suit les activités du planning) : la ligne de présence ou de confirmation y mène ; sur la page de la publication, il est plus bas.
 	const suivi = $derived(p.droits.suivre ? (seule ? '#suivi' : `${lien}#suivi`) : null);
+	// Qui peut gérer la publication y accède toujours depuis le mur, même quand rien d'autre n'y mène.
+	const gerer = $derived(!seule && (p.droits.epingler || p.droits.fermer || p.droits.modifier || p.droits.supprimer));
 	const prive = $derived(messagerie && p.auteur.ecrireA !== null ? `/echanges/messages/a/${p.auteur.ecrireA}?publication=${p.id}` : null);
 	const auteurDeLAnnonce = $derived(p.droits.modifier);
 	const bravo = $derived(p.type === 'bravo');
@@ -212,6 +214,7 @@
 					<a class="pilule" href="{lien}#commenter">Commenter</a>
 				{/if}
 			{/if}
+			{#if gerer}<a class="lien-gerer" href="{lien}#gerer-publication" aria-label="Gérer la publication {deNom(auteur)}">Gérer</a>{/if}
 			{#if prive}<a class="lien-prive" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
 			{#if !agir || p.commentaires > 0 || p.commentairesFermes}<span class="doux">{agir ? commentaires : `${aimes}, ${commentaires}`}</span>{/if}
 		</div>
@@ -492,7 +495,7 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 2px;
+		gap: var(--espace-2);
 		border-radius: var(--rayon-bouton);
 		overflow: hidden;
 	}
@@ -500,7 +503,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.mosaique-2 {
-		aspect-ratio: 3 / 2;
+		aspect-ratio: 2 / 1;
 	}
 	.mosaique-3 {
 		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -531,7 +534,9 @@
 		width: 100%;
 		background: var(--fond);
 	}
+	/* Une case carrée réservée avant le chargement (le fil ne saute pas) : la photo y tient entière, en hauteur comme en largeur. */
 	.mosaique-1 img {
+		aspect-ratio: 1 / 1;
 		height: auto;
 		object-fit: contain;
 		max-height: 28rem;
@@ -541,8 +546,9 @@
 		object-fit: cover;
 	}
 
-	/* Répondre en privé : un lien discret à côté de « Commenter », la cible reste grande. */
-	.lien-prive {
+	/* Répondre en privé, Gérer : des liens discrets à côté de « Commenter », la cible reste grande. */
+	.lien-prive,
+	.lien-gerer {
 		min-height: var(--cible);
 		display: inline-flex;
 		align-items: center;

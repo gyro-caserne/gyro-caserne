@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import { photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+import { glisserPermis, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 // La visionneuse lit l'état de la page : une photo ouverte y est notée.
 const etat = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -168,5 +168,26 @@ describe('galerie', () => {
 		expect(retenue(-60, 2, 3)).toBe(-20);
 		expect(retenue(60, 0, 1)).toBe(20);
 		expect(retenue(60, 1, 3)).toBe(60);
+	});
+
+	it('photo zoomée (pincement) : le doigt déplace la photo agrandie, pas la galerie', () => {
+		expect(glisserPermis(undefined)).toBe(true);
+		expect(glisserPermis(1)).toBe(true);
+		expect(glisserPermis(1.6)).toBe(false);
+	});
+});
+
+describe('glisser dans la visionneuse', () => {
+	it('ignoré quand la photo est zoomée ; un second doigt (pincement) ou pointercancel annule le glisser en cours, sans changer de photo', () => {
+		expect(source.match(/glisserPermis\(visualViewport\?\.scale\)/g)!.length).toBeGreaterThanOrEqual(2);
+		expect(source).toMatch(/if \(!e\.isPrimary\) return annulerGlisser\(\);/);
+		expect(source).toMatch(/if \(e\.type === 'pointercancel'\) return annulerGlisser\(\);/);
+		expect(source).toMatch(/const annulerGlisser = \(\) => \{[^}]*depart = null;[^}]*dx = dy = 0;/);
+	});
+
+	it('toucher le compteur ne ferme pas ; un appui après un glisser n’est jamais avalé', () => {
+		expect(source).toMatch(/closest\('img, button, \.galerie-position'\)/);
+		// Tout appui, où qu'il tombe, efface la trace du glisser précédent.
+		expect(source).toMatch(/onpointerdown=\{\(\) => \{\s*auClavier = false;\s*vientDeGlisser = false;/);
 	});
 });
