@@ -16,7 +16,7 @@ export const load: LayoutServerLoad = async ({ locals, depends }) => {
 	// les demandes de réservation à trancher pour qui gère et les remplacements à valider pour les chefs ; le visage de « Moi » ;
 	// la version de l'écusson du centre (null sans écusson : l'en-tête reste comme avant) ; la pastille d'Échanges,
 	// les messages non lus, ensuite suivis toutes les 30 s par la page ; une ligne pour les nouveautés du suivi du centre (chef, adjoint). Une requête.
-	const { cloche, visage, ecusson, nonLus, suivi, exterieur } = acteur === null ? { cloche: 0, visage: null, ecusson: null, nonLus: 0, suivi: null, exterieur: false } : await lireEnTete(base, acteur, aujourdhui, maintenant);
+	const { cloche, visage, ecusson, nonLus, suivi, exterieur, valideur } = acteur === null ? { cloche: 0, visage: null, ecusson: null, nonLus: 0, suivi: null, exterieur: false, valideur: false } : await lireEnTete(base, acteur, aujourdhui, maintenant);
 	// Une personne extérieure n'a Caserne que pour réserver. Ses droits sont déjà lus (Réglages) : pas de requête de plus.
 	const caserne = !exterieur || (acteur !== null && (await droitsDe(base, acteur, aujourdhui)).some((d) => d.droit === 'RESERVER'));
 	return {
@@ -25,6 +25,8 @@ export const load: LayoutServerLoad = async ({ locals, depends }) => {
 		estPersonne: acteur?.type === 'personne',
 		// Retraité, réserve citoyenne : ni planning, ni remplacements, ni ce qui sert aux agents du centre.
 		exterieur,
+		// Chef d'équipe, de centre ou adjoint : « Mes remplacements » dit aussi « à valider ».
+		valideur,
 		caserne,
 		// Qui regarde, pour les fêtes déjà vues sur ce navigateur.
 		qui: acteur === null ? '' : acteur.type === 'personne' ? `p${acteur.id}` : 'super',
@@ -49,9 +51,9 @@ async function lireEnTete(base: App.Locals['base'], acteur: NonNullable<App.Loca
 	try {
 		const e = await enTeteDe(base, acteur, aujourdhui, maintenant);
 		// Le suivi du centre ne compte que pour une ligne, quel que soit le nombre de ses nouveautés.
-		return { cloche: e.nonLues + e.remplacementsAValider + e.signalements + e.aTrancher + (e.suivi ? 1 : 0), visage: e.visage, ecusson: e.ecusson, nonLus: e.nonLus, suivi: e.suivi, exterieur: e.exterieur };
+		return { cloche: e.nonLues + e.remplacementsAValider + e.signalements + e.aTrancher + (e.suivi ? 1 : 0), visage: e.visage, ecusson: e.ecusson, nonLus: e.nonLus, suivi: e.suivi, exterieur: e.exterieur, valideur: e.valideur };
 	} catch (erreur) {
 		console.error('Cloche illisible', resumeErreur(erreur));
-		return { cloche: 0, visage: null, ecusson: null, nonLus: 0, suivi: null, exterieur: false };
+		return { cloche: 0, visage: null, ecusson: null, nonLus: 0, suivi: null, exterieur: false, valideur: false };
 	}
 }

@@ -31,7 +31,7 @@
 {#if data.reduite}
 	<!-- Une demande reçue puis tranchée sans l'agent : ce qu'elle est devenue, rien de plus. -->
 	<div class="page">
-		<EnTetePage titre="Remplacement" retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
+		<EnTetePage titre="Remplacement" retour={{ href: '/remplacements', libelle: 'Mes remplacements' }} />
 		<section class="carte issue" aria-label="Ce qu’est devenue la demande">
 			<p class="phrase">{phraseIssue(data.reduite)}</p>
 			{#if data.reduite.texte}<p class="doux">{majuscule(data.reduite.texte)}</p>{/if}
@@ -39,7 +39,7 @@
 	</div>
 {:else}
 	<div class="page">
-		<EnTetePage titre={v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
+		<EnTetePage titre={v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Mes remplacements' }} />
 		<p class="reussite" class:masque={!form?.succes && !envoyee} role="status">{form?.succes ?? (envoyee ? (v.genre === 'remplacement' ? 'Demande envoyée. Vous serez prévenu dès qu’un collègue répond.' : 'Échange proposé. Vous serez prévenu de sa réponse.') : '')}</p>
 		<p class="erreur" class:masque={!form?.message} role="alert">{form?.message ?? ''}</p>
 

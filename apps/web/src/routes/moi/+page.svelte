@@ -78,7 +78,7 @@
 			<!-- Le planning et ses suites : pas pour une personne extérieure, qui y serait refusée. -->
 			{#if !data.exterieur}
 				<li><Rangee href="/remplacements/demander" titre="Me faire remplacer" sous="Quelques heures, des gardes ou un échange" /></li>
-				<li><Rangee href="/remplacements" titre="Remplacements" sous="Mes demandes, celles pour moi, à valider" /></li>
+				<li><Rangee href="/remplacements" titre="Mes remplacements" sous={data.valideur ? 'Ce que je demande, ce qu’on me propose, à valider' : 'Ce que je demande et ce qu’on me propose'} /></li>
 				<li><Rangee href="/moi/vacances" titre="Mes vacances" sous="Mes dates d’été, ou disponible tout l’été" /></li>
 				<li><Rangee href="/moi/agenda" titre="Ajouter à mon agenda" sous="Mes astreintes et manœuvres dans l’agenda du téléphone" /></li>
 			{/if}

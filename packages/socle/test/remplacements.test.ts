@@ -177,6 +177,10 @@ describe('demande ouverte', () => {
 		expect((await enTeteDe(base, elodie, '2026-11-01', maintenant)).remplacementsAValider).toBe(0);
 		await valider(base, chef, id, maintenant, reglage);
 		expect((await enTeteDe(base, chef, '2026-11-01', maintenant)).remplacementsAValider).toBe(0);
+		// Qui valide (chef d'équipe, de centre ou adjoint ; Élodie est cheffe de son équipe), même sans rien à valider : « Mes remplacements » le dit dans Moi.
+		expect((await enTeteDe(base, chef, '2026-11-01', maintenant)).valideur).toBe(true);
+		expect((await enTeteDe(base, elodie, '2026-11-01', maintenant)).valideur).toBe(true);
+		expect((await enTeteDe(base, bruno, '2026-11-01', maintenant)).valideur).toBe(false);
 	});
 
 	it('chef de centre et adjoint : le second qui agit apprend « Déjà traité par… », sans rien écrire', async () => {
