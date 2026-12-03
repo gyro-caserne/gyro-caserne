@@ -81,7 +81,6 @@
 	};
 
 	const poser = (e: PointerEvent) => {
-		auClavier = false;
 		vientDeGlisser = false;
 		if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
 		depart = { x: e.clientX, y: e.clientY };
@@ -118,7 +117,7 @@
 
 <!-- Le clic vise le fond ; au clavier, Échap ou « Fermer ». -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche}>
+<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche} onpointerdown={() => (auClavier = false)}>
 	<!-- Glisser à gauche ou à droite change de photo ; vers le bas, ferme. -->
 	<div class="galerie-cadre" onpointerdown={poser} onpointermove={bouger} onpointerup={lever} onpointercancel={lever} role="presentation">
 		{#if visite}

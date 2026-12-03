@@ -2,15 +2,11 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
-	import { untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
-	import { texteSuivi } from '#lib/murs/modification.ts';
 	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
-	import Bouton from './Bouton.svelte';
-	import Compteur from './Compteur.svelte';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -35,7 +31,7 @@
 		// `confirmer` : elle peut dire qu'elle a pris connaissance, même là où elle ne fait que lire (profil extérieur).
 		confirmer?: boolean;
 		lectureSeule?: boolean;
-		// Sur la page de la publication : ses commentaires y sont en entier, la modération reste sur le mur.
+		// Sur la page de la publication : ses commentaires y sont en entier.
 		seule?: boolean;
 		// Gyro du bravo s'anime à l'arrivée : un seul par page.
 		animer?: boolean;
@@ -68,16 +64,6 @@
 	// « J'aime » devient « Applaudir » sur un bravo : même donnée.
 	const aimer = $derived(bravo ? 'Applaudir' : 'J’aime');
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
-	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
-	// svelte-ignore state_referenced_locally
-	let texteModifie = $state(p.texte);
-	// svelte-ignore state_referenced_locally
-	let texteLu = p.texte;
-	$effect.pre(() => {
-		const nouveau = p.texte;
-		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
-		texteLu = nouveau;
-	});
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
@@ -226,6 +212,7 @@
 					<a class="pilule" href="{lien}#commenter">Commenter</a>
 				{/if}
 			{/if}
+			{#if prive}<a class="lien-prive" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
 			{#if !agir || p.commentaires > 0 || p.commentairesFermes}<span class="doux">{agir ? commentaires : `${aimes}, ${commentaires}`}</span>{/if}
 		</div>
 
@@ -241,50 +228,6 @@
 		{#if retour?.succes}<p class="succes">{retour.succes}</p>{/if}
 		{#if retour?.message}<p class="echec">{retour.message}</p>{/if}
 
-		{#if prive || p.droits.fermer || (!seule && (p.droits.epingler || p.droits.modifier || p.droits.supprimer))}
-			<details class="plus">
-				<summary>Plus<span class="masque"> : gestes sur la publication</span></summary>
-			<div class="gestes">
-				{#if prive}<a class="pilule" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
-				{#if p.droits.fermer}
-					<form method="POST" action="?/fermerCommentaires" use:enhance={garderFocus}>
-						<input type="hidden" name="id" value={p.id} />
-						<input type="hidden" name="oui" value={p.commentairesFermes ? '0' : '1'} />
-						<Bouton type="submit" variante="secondaire">{p.commentairesFermes ? 'Rouvrir les commentaires' : 'Fermer les commentaires'}</Bouton>
-					</form>
-				{/if}
-				{#if !seule && p.droits.epingler}
-					<form method="POST" action="?/epingler">
-						<input type="hidden" name="id" value={p.id} />
-						<input type="hidden" name="oui" value={p.epinglee ? '0' : '1'} />
-						<Bouton type="submit" variante="secondaire">{p.epinglee ? 'Retirer l’épingle' : 'Épingler'}</Bouton>
-					</form>
-				{/if}
-				{#if !seule && p.droits.modifier}
-					<details class="repli">
-						<summary>Modifier</summary>
-						<form method="POST" action="?/modifier" class="formulaire">
-							<input type="hidden" name="id" value={p.id} />
-							<label for="modifier-{p.id}">Texte</label>
-							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
-							<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
-							<Bouton type="submit">Enregistrer</Bouton>
-						</form>
-					</details>
-				{/if}
-				{#if !seule && p.droits.supprimer}
-					<details class="repli">
-						<summary>Supprimer</summary>
-						<form method="POST" action="?/supprimer" class="formulaire">
-							<input type="hidden" name="id" value={p.id} />
-							<p>La publication, ses photos et ses commentaires seront supprimés.</p>
-							<Bouton type="submit" variante="grave">Confirmer la suppression</Bouton>
-						</form>
-					</details>
-				{/if}
-			</div>
-			</details>
-		{/if}
 	</div>
 </article>
 
@@ -598,43 +541,18 @@
 		object-fit: cover;
 	}
 
-	.gestes {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: var(--espace-8);
-	}
-	details:not(.plus) > summary {
+	/* Répondre en privé : un lien discret à côté de « Commenter », la cible reste grande. */
+	.lien-prive {
 		min-height: var(--cible);
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		padding: 0 var(--espace-16);
-		border: 1px solid var(--trait);
-		border-radius: var(--rayon-petit);
-		font-weight: 600;
-		cursor: pointer;
-	}
-	details[open] {
-		flex-basis: 100%;
-	}
-	.formulaire {
-		display: flex;
-		flex-direction: column;
-		gap: var(--espace-8);
-		padding-top: var(--espace-8);
-	}
-	.formulaire > :global(button) {
-		align-self: flex-start;
-	}
-	label {
-		font-weight: 600;
-	}
-	textarea {
-		padding: var(--espace-12) var(--espace-16);
-		background: var(--surface);
+		padding: 0 var(--espace-8);
 		color: var(--encre);
-		font: 400 var(--texte-16) var(--police);
+		font: 600 var(--texte-15) var(--police);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
+
 	.echec,
 	.succes {
 		padding: var(--espace-8) var(--espace-12);

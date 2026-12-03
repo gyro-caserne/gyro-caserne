@@ -63,6 +63,8 @@
 	</div>
 {/if}
 
+{#if data.supprimee}<p class="mur-supprimee">Publication supprimée.</p>{/if}
+
 <div class="annonce" role="status">{annonceSucces}</div>
 <div class="annonce" role="alert">{annonceEchec}</div>
 
@@ -100,6 +102,14 @@
 {/if}
 
 <style>
+	/* De retour d'une publication supprimée depuis sa page. */
+	.mur-supprimee {
+		margin: 0 0 var(--espace-16);
+		padding: var(--espace-8) var(--espace-12);
+		border: 2px solid var(--ok);
+		border-radius: var(--rayon-petit);
+		font-weight: 600;
+	}
 	/* La bande du mur, à sa couleur. Au téléphone, elle va d'un bord à l'autre. */
 	.bande {
 		--retour-couleur: currentColor;

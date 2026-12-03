@@ -347,7 +347,7 @@ describe('direction B', () => {
 		expect(source('lib/ui/Bouton.svelte')).toMatch(/\.grave \{[^}]*color: var\(--accent\);[^}]*border: 1px solid var\(--accent\);/);
 		for (const [f, motif] of [
 			['routes/reglages/comites/[id]/+page.svelte', /<Bouton type="submit" variante="grave">Dissoudre le comité<\/Bouton>/],
-			['lib/ui/Publication.svelte', /<Bouton type="submit" variante="grave">Confirmer la suppression<\/Bouton>/],
+			['routes/echanges/[mur]/[id]/+page.svelte', /<Bouton type="submit" variante="grave">Supprimer la publication<\/Bouton>/],
 			['routes/engins/anomalies/[id]/+page.svelte', /<Bouton type="submit" variante="grave"[^>]*>\{e\.etat === 'indisponible'/]
 		] as const) expect(source(f), f).toMatch(motif);
 	});
@@ -359,10 +359,11 @@ describe('direction B', () => {
 
 	it('ce qui est rare se range sous « Plus », utilisable sans JavaScript', () => {
 		expect(source('app.css')).toMatch(/\.plus > summary \{[^}]*min-height: var\(--cible\);/);
-		const p = source('lib/ui/Publication.svelte');
-		expect(p).toMatch(/<details class="plus[^"]*">\s*<summary>Plus<span class="masque">/);
-		const plus = p.slice(p.indexOf('<details class="plus'));
-		for (const geste of ['Répondre en privé', 'fermerCommentaires', 'epingler', 'Modifier', 'Supprimer']) expect(plus, geste).toContain(geste);
+		// Une publication du mur n'a pas de « Plus » : ses gestes rares sont en bas de sa propre page (« Gérer la publication »).
+		expect(source('lib/ui/Publication.svelte')).not.toContain('class="plus');
+		const seule = source('routes/echanges/[mur]/[id]/+page.svelte');
+		const gerer = seule.slice(seule.indexOf('<section id="gerer-publication"'));
+		for (const geste of ['fermerCommentaires', 'epingler', 'Modifier le texte', 'Supprimer la publication']) expect(gerer, geste).toContain(geste);
 		expect(source('routes/engins/fiches/[id]/+page.svelte')).toMatch(/<details class="plus"[^>]*>\s*<summary>Gérer la zone/);
 		expect(source('routes/engins/[id]/+page.svelte')).toMatch(/<details class="plus">\s*<summary>Gérer l’engin/);
 	});

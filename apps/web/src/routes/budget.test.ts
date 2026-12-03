@@ -690,6 +690,19 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 			});
 			expect(n2, nom).toBeLessThanOrEqual(BUDGET);
 		}
+		// « Gérer la publication », sur sa page seulement.
+		const gestion: [string, [string, string][]][] = [
+			['epingler', [['oui', '1']]],
+			['modifier', [['texte', 'Note revue']]]
+		];
+		for (const [nom, champs] of gestion) {
+			const n = await compter(async () => {
+				const r = await (actionsPublication as any)[nom]({ locals, params: params(annonce), request: await requeteFormulaire([['id', String(annonce)], ...champs]) });
+				expect(r, nom).toMatchObject({ succes: expect.any(String) });
+				await page(annonce);
+			});
+			expect(n, nom).toBeLessThanOrEqual(BUDGET);
+		}
 	});
 
 	it('/echanges/messages : 30 conversations, dont un groupe de 60 ; la pastille en 2 requêtes au plus', async () => {

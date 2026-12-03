@@ -21,15 +21,16 @@ async function photoFictive(page: Page): Promise<Buffer> {
 	return Buffer.from(adresse.split(',')[1]!, 'base64');
 }
 
-// Publie une photo sur Vie du centre ; de retour sur le mur, la page est prête (arrivée sans rechargement).
-async function publierPhoto(page: Page, texte: string) {
+// Publie des photos sur Vie du centre ; de retour sur le mur, la page est prête (arrivée sans rechargement).
+async function publierPhoto(page: Page, texte: string, nombre = 1) {
 	await page.goto('/echanges/vie');
 	await page.getByRole('link', { name: /^Publier dans / }).click();
 	const formulaire = page.locator('form[action="?/publier"]');
 	// Avec JavaScript, les champs d'événement se cachent : la page est prête.
 	await expect(formulaire.getByRole('group', { name: 'Pour un événement' })).toBeHidden();
 	await formulaire.getByLabel('Votre message', { exact: true }).fill(texte);
-	await formulaire.getByLabel('Photos').setInputFiles({ name: 'essai.jpg', mimeType: 'image/jpeg', buffer: await photoFictive(page) });
+	const buffer = await photoFictive(page);
+	await formulaire.getByLabel('Photos').setInputFiles(Array.from({ length: nombre }, (_, i) => ({ name: `essai-${i + 1}.jpg`, mimeType: 'image/jpeg', buffer })));
 	await formulaire.getByRole('button', { name: /^Publier/ }).click();
 	await page.waitForURL(/\/echanges\/[^/]+#publication-\d+$/);
 }
@@ -89,4 +90,74 @@ test('une photo s’ouvre en grand sans quitter la page ; retour, Fermer, Échap
 	await page.waitForLoadState('networkidle');
 	await expect(publication).toBeVisible();
 	await expect(ouverte).toHaveCount(0);
+});
+
+test('les photos d’une publication s’enchaînent : glisser, flèches, touches, « 2 sur 3 » ; un seul pas d’historique ; glisser vers le bas ferme', async ({ page }) => {
+	const texte = `Galerie ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+	await publierPhoto(page, texte, 3);
+	const publication = page.locator('article').filter({ hasText: texte });
+	await expect(publication.locator('ul.mosaique-3 a[data-visionneuse]')).toHaveCount(3);
+	const liens = publication.locator('a[data-visionneuse]');
+	const adresse = page.url();
+	const ouverte = page.locator('dialog.visionneuse[open]');
+	const position = ouverte.locator('.galerie-position');
+	const vue = ouverte.locator('li.galerie-photo:not([inert]) img');
+
+	// Ouverte sur la photo touchée.
+	await liens.nth(1).click();
+	await expect(position).toHaveText('Photo 2 sur 3');
+	await expect(vue).toHaveAttribute('alt', /^Photo 2 sur 3, publiée par /);
+
+	// Touches gauche et droite ; au bout, rien de plus.
+	await page.keyboard.press('ArrowRight');
+	await expect(position).toHaveText('Photo 3 sur 3');
+	await page.keyboard.press('ArrowRight');
+	await expect(position).toHaveText('Photo 3 sur 3');
+	await page.keyboard.press('ArrowLeft');
+	await expect(position).toHaveText('Photo 2 sur 3');
+
+	// Les flèches à l'écran, sur ordinateur.
+	await ouverte.getByRole('button', { name: 'Photo précédente' }).click();
+	await expect(position).toHaveText('Photo 1 sur 3');
+	await expect(ouverte.getByRole('button', { name: 'Photo précédente' })).toHaveAttribute('aria-disabled', 'true');
+
+	// Glisser vers la gauche : la suivante ; le glisser ne ferme pas.
+	const boite = (await ouverte.boundingBox())!;
+	const milieu = { x: boite.x + boite.width / 2, y: boite.y + boite.height / 2 };
+	const glisser = async (dx: number, dy: number) => {
+		await page.mouse.move(milieu.x, milieu.y);
+		await page.mouse.down();
+		await page.mouse.move(milieu.x + dx / 2, milieu.y + dy / 2, { steps: 5 });
+		await page.mouse.move(milieu.x + dx, milieu.y + dy, { steps: 5 });
+		await page.mouse.up();
+	};
+	await glisser(-200, 0);
+	await expect(position).toHaveText('Photo 2 sur 3');
+	await expect(ouverte).toBeVisible();
+	expect(page.url()).toBe(adresse);
+
+	// Un seul pas d'historique pour toute la visite : un retour ferme et laisse sur la page.
+	await page.goBack();
+	await expect(ouverte).toHaveCount(0);
+	await page.waitForTimeout(500);
+	expect(page.url()).toBe(adresse);
+	await expect(publication).toBeVisible();
+
+	// Glisser vers le bas ferme ; le focus revient à la photo regardée, sans contour au pointeur.
+	await liens.nth(2).click();
+	await expect(position).toHaveText('Photo 3 sur 3');
+	await glisser(0, 250);
+	await expect(ouverte).toHaveCount(0);
+	await page.waitForTimeout(500);
+	expect(page.url()).toBe(adresse);
+	await expect(liens.nth(2)).toBeFocused();
+
+	// Au clavier : Échap, puis le focus revient à la photo regardée.
+	await liens.nth(0).focus();
+	await page.keyboard.press('Enter');
+	await expect(position).toHaveText('Photo 1 sur 3');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Escape');
+	await expect(ouverte).toHaveCount(0);
+	await expect(liens.nth(1)).toBeFocused();
 });

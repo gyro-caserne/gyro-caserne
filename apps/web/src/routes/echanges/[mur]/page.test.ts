@@ -152,14 +152,14 @@ describe('page d’un mur', () => {
 		expect(html({ publications: [pub({ type: 'evenement', evenement: { ...evenement, fin: null } })] })).toContain('7 h 45, Caserne');
 	});
 
-	it('gestes selon les droits', () => {
-		const sans = html({ publications: [pub()] });
-		expect(sans).not.toContain('?/epingler');
-		expect(sans).not.toContain('?/supprimer');
-		const tout = html({ publications: [pub({ droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true } })] });
-		expect(tout).toContain('action="?/epingler"');
-		expect(tout).toContain('action="?/modifier"');
-		expect(tout).toContain('Confirmer la suppression');
+	it('aucun « Plus » sur le mur : épingler, fermer les commentaires, modifier, supprimer sont sur la page de la publication', () => {
+		const tout = html({ estPersonne: true, messagerie: true, publications: [pub({ auteur: { prenom: 'Alice', nom: 'Martin', couleur: null, role: null, ecrireA: 5 }, droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true } })] });
+		for (const geste of ['?/epingler', '?/modifier', '?/supprimer', '?/fermerCommentaires', 'class="plus', '>Plus<']) expect(tout, geste).not.toContain(geste);
+	});
+
+	it('de retour d’une publication supprimée, le mur le dit', () => {
+		expect(html({ supprimee: true })).toMatch(/<p class="mur-supprimee[^"]*">Publication supprimée\.<\/p>/);
+		expect(html()).not.toContain('Publication supprimée.');
 	});
 
 	it('plus de formulaire en bas du mur : un lien « Publier dans <mur> », pour qui peut publier', () => {
@@ -329,12 +329,6 @@ describe('gestes sur une publication', () => {
 		expect(auteur).not.toContain('Voir le suivi');
 	});
 
-	it('fermer ou rouvrir les commentaires selon le droit', () => {
-		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true, suivre: true };
-		expect(agir(pub({ droits }))).toMatch(/action="\?\/fermerCommentaires"[\s\S]*Fermer les commentaires/);
-		expect(agir(pub({ droits, commentairesFermes: true }))).toContain('Rouvrir les commentaires');
-		expect(agir(pub())).not.toContain('?/fermerCommentaires');
-	});
 });
 
 
@@ -423,6 +417,9 @@ describe('cartes par type', () => {
 		const lien = /<a[^>]*href="([^"]*)"[^>]*>Répondre en privé<\/a>/.exec(avec);
 		expect(lien).not.toBeNull();
 		expect(lien![0]).toContain('aria-label="Répondre en privé à Alice Martin"');
+		// Un lien discret, à côté de « Commenter », sans menu à ouvrir.
+		expect(lien![0]).toMatch(/class="lien-prive[^"]*"/);
+		expect(avec).toMatch(/<div class="reactions[^"]*">[\s\S]*?>Commenter<\/a>[\s\S]*?>Répondre en privé<\/a>[\s\S]*?<\/div>/);
 		const url = new URL(lien![1]!.replaceAll('&amp;', '&'), 'http://x');
 		expect(url.pathname).toBe('/echanges/messages/a/5');
 		expect(url.search).toBe(`?publication=${publication.id}`);

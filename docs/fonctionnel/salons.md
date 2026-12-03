@@ -62,6 +62,8 @@ Exemple : le rapporteur de l'Amicale annonce le repas de Sainte-Barbe dans Vie d
 
 Autour de chaque publication : « J'aime », commentaires (l'auteur ou un modérateur peut les fermer), épingle (modérateurs, dix publications épinglées au plus par mur). L'auteur modifie ou supprime ; un modérateur supprime. La suppression est inscrite au journal, sans le contenu.
 
+Sur le mur, une publication n'a pas de menu « Plus ». « Répondre en privé » y est un lien discret à côté de « Commenter ». Épingler, fermer ou rouvrir les commentaires, modifier et supprimer se font en bas de la page de la publication, dans « Gérer la publication », pour qui en a le droit. La suppression, grave, se déplie, dit ce qui sera perdu et demande « Je confirme », puis ramène au mur, qui affiche « Publication supprimée ». Le suivi reste à portée par la ligne de présence ou de confirmation.
+
 ### Selon la présence de Gyro
 
 Couleurs, visages et cartes restent à tous les niveaux. Gyro (en-tête, bravo) n'apparaît pas en Sobre, reste immobile en Équilibré et s'anime une fois à l'arrivée en Vivant ; « Réduire les animations » l'arrête. La phrase d'en-tête prend une pointe d'humour en Vivant.
@@ -102,7 +104,8 @@ Exemple : Zoé a 30 ans. Paul ouvre Échanges, voit « Zoé Bernard fête son an
 - Réduites dans le navigateur avant l'envoi (côté long 1 600 px, moins pour une photo très détaillée), en JPEG ou WebP, **200 Ko au plus** chacune.
 - Rangées dans **une base à part**, réservée aux photos, sans coût : elle tient 500 Mo, environ 2 500 photos. La page Réglages montre la place prise (« Photos : 120 Mo sur 500 Mo ») au chef de centre, à l'adjoint et au super administrateur, avec une alerte à partir de 80 %. Voir [0010](../decisions/0010-photos-dans-leur-base.md).
 - **Privées** : servies seulement à qui peut lire le mur, jamais par une adresse publique.
-- Un appui sur une photo l'ouvre en grand, sans quitter la page ; « Fermer » ou le retour du téléphone y ramène. De même pour les photos des messages, de la prise de garde et des anomalies.
+- Sur le mur, les photos d'une publication s'affichent en **mosaïque**, avec les mêmes marges et les mêmes coins : une seule est montrée entière, sans recadrage, hauteur limitée ; deux côte à côte ; trois avec une grande à gauche et deux petites empilées ; quatre deux par deux.
+- Un appui sur une photo l'ouvre en grand, sans quitter la page. Les photos d'une même publication s'enchaînent : glisser du doigt à gauche ou à droite, flèches à l'écran sur ordinateur, touches gauche et droite ; « 2 sur 4 » dit où l'on en est, et le changement est annoncé aux lecteurs d'écran. Glisser vers le bas, « Fermer », Échap ou le retour du téléphone ferment, et toute la visite ne compte que pour un pas d'historique (l'appli installée sur iPhone n'a pas de bouton retour). Avec « Réduire les animations », on passe d'une photo à l'autre sans mouvement. Le contour de focus ne se montre qu'au clavier. Sans JavaScript, le lien mène à la photo. Les photos des messages, de la prise de garde et des anomalies s'ouvrent de même, une par une.
 - Supprimer une publication supprime ses photos.
 
 ## Conservation

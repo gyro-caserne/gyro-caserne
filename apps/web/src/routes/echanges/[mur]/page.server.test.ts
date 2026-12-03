@@ -60,44 +60,15 @@ describe('un mur', () => {
 	});
 });
 
-describe('modération', () => {
-	it('l’auteur modifie ; un autre agent ne supprime pas ; le chef épingle et supprime', async () => {
-		const { base, chef, alice, bruno } = await preparer();
-		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Avant' }, maintenantParis()));
-		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', 'Après']])).toMatchObject({ cible: `publication:${id}`, succes: 'Publication modifiée.' });
-		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', '']])).toMatchObject({ status: 400, data: { cible: `publication:${id}`, message: 'Écrivez le texte de la publication.' } });
-		expect(await agir('supprimer', locaux(base, bruno), 'vie', [['id', id]])).toMatchObject({ status: 403, data: { cible: `publication:${id}` } });
-		expect(await agir('epingler', locaux(base, alice), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ status: 403 });
-		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ succes: 'Publication épinglée.' });
-		expect((await base.select().from(publication))[0]).toMatchObject({ texte: 'Après', epinglee: 1 });
-		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '0']])).toMatchObject({ succes: 'Épingle retirée.' });
-		expect(await agir('supprimer', locaux(base, chef), 'vie', [['id', id]])).toMatchObject({ succes: 'Publication supprimée.' });
-		expect(await base.select().from(publication)).toHaveLength(0);
-		expect(await base.select().from(journal).where(eq(journal.action, 'supprimer_publication'))).toHaveLength(1);
+describe('gestion depuis le mur', () => {
+	it('épingler, modifier, supprimer : sur la page de la publication seulement', () => {
+		for (const nom of ['epingler', 'modifier', 'supprimer']) expect(Object.keys(actions), nom).not.toContain(nom);
 	});
 
-	it('onzième épingle refusée, message sous la publication', async () => {
-		const { base, chef } = await preparer();
-		for (let i = 0; i < 10; i++) await publier(base, base.photos, chef, 'vie', { type: 'message', texte: `n°${i}` }, maintenantParis());
-		await base.update(publication).set({ epinglee: 1 });
-		const id = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Onzième' }, maintenantParis()));
-		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({
-			status: 400,
-			data: { cible: `publication:${id}`, message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' }
-		});
-	});
-
-	it('une publication d’un autre mur que celui de l’adresse, ou inconnue : 404', async () => {
-		const { base, chef, alice, bruno, e2 } = await preparer();
-		const id = String(await publier(base, base.photos, bruno, `equipe:${e2.id}`, { type: 'message', texte: 'Équipe 2' }, maintenantParis()));
-		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', id]])).toMatchObject({ status: 404 });
-		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', '999']])).toMatchObject({ status: 404 });
-		// Le chef peut supprimer partout, mais seulement depuis le mur de la publication.
-		const vie = String(await publier(base, base.photos, bruno, 'vie', { type: 'message', texte: 'Vie' }, maintenantParis()));
-		expect(await agir('supprimer', locaux(base, chef), 'centre', [['id', vie]])).toMatchObject({ status: 404, data: { message: 'Cette publication n’existe plus.' } });
-		expect(await agir('epingler', locaux(base, chef), `equipe:${e2.id}`, [['id', vie], ['oui', '1']])).toMatchObject({ status: 404 });
-		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', 'abc']])).toMatchObject({ status: 400 });
-		expect(await base.select().from(publication)).toHaveLength(2);
+	it('de retour d’une suppression (?supprimee), le mur le dit', async () => {
+		const { base, alice } = await preparer();
+		expect((await charger(locaux(base, alice), 'vie', '?supprimee')).supprimee).toBe(true);
+		expect((await charger(locaux(base, alice), 'vie')).supprimee).toBe(false);
 	});
 });
 
