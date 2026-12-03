@@ -19,6 +19,8 @@ Chef de centre, adjoint, chef de garde ou rapporteur : pour une annonce, cochez 
 
 Pour épingler votre publication, fermer ses commentaires, la modifier ou la supprimer, appuyez sur « Gérer » sous votre publication. Vous arrivez en bas de sa page, dans « Gérer la publication ». Seuls les gestes que vous avez le droit de faire y sont. Pour supprimer, dépliez « Supprimer la publication », cochez « Je confirme », puis appuyez sur « Supprimer la publication ». Vous revenez alors sur le mur.
 
+Sur le mur, un événement montre l'heure, le lieu et les convoqués à côté de sa date, puis le texte dessous. Un texte de plus de six lignes environ se replie : appuyez sur « Lire la suite » pour le lire en entier sur place, et sur « Réduire le texte » pour le replier. La page de la publication le montre toujours en entier.
+
 Les photos s'affichent en mosaïque. Appuyez sur une photo pour l'ouvrir en grand ; glissez du doigt à gauche ou à droite pour passer aux autres (« 2 sur 4 » dit où vous en êtes), vers le bas pour fermer. Sur ordinateur, utilisez les flèches à l'écran ou celles du clavier.
 
 Les publications sont effacées au bout de 24 mois (durée réglée par le centre), sauf les épinglées.
