@@ -49,7 +49,7 @@ describe('Me faire remplacer : le choix', () => {
 		expect(html).not.toContain('Étape');
 		expect(html).not.toContain('class="phrase');
 		expect(html.match(/<span class="tuile[^"]*" aria-hidden="true"/g)).toHaveLength(5);
-		expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?Remplacements/);
+		expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?Mes remplacements/);
 	});
 
 	it('« Quelques heures » dit les durées réglées par le centre', () => {

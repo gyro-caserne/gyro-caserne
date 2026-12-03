@@ -1,8 +1,8 @@
 # Comment venir en renfort ?
 
-Quand une garde des 7 prochains jours n'est pas armée et pas encore commencée et que vous pouvez combler un poste, elle apparaît dans « Gardes à armer », sur l'accueil et dans Remplacements.
+Quand une garde des 7 prochains jours n'est pas armée et pas encore commencée et que vous pouvez combler un poste, elle apparaît dans « Gardes à armer », sur l'accueil et dans « Mes remplacements ».
 
-1. Ouvrez l'accueil, ou « Remplacements ».
+1. Ouvrez l'accueil, ou « Mes remplacements » (Planning ou Moi).
 2. Sous « Gardes à armer », lisez la garde, les heures et ce qui manque.
 3. Appuyez sur « Je peux venir ». Vous venez pour toutes les heures de la carte.
 4. Le chef de garde, le chef de centre ou l'adjoint confirme ou décline. Vous êtes prévenu dans la cloche.

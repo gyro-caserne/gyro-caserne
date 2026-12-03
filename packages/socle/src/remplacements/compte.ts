@@ -11,6 +11,9 @@ const tient = (qui: SQL, systemes: string, equipe: SQL | null, aujourdhui: strin
 		and p.statut in (${STATUTS}) and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui})
 		${equipe === null ? sql`` : sql`and a.perimetre_id = ${equipe}`})`;
 
+// Qui valide des remplacements : chef d'une équipe, chef de centre ou adjoint (comme requeteChefs, contexte.ts).
+export const valideurSql = (moi: number | SQL, aujourdhui: string) => tient(sql`a.personne_id = ${moi}`, "'chef_equipe', 'chef_centre', 'chef_centre_adjoint'", null, aujourdhui);
+
 // `moi` : un identifiant, ou la colonne d'une requête (la pastille de chaque personne d'un lot d'envois).
 export function aValiderPar(moi: number | SQL, aujourdhui: string, maintenant: string): SQL<number> {
 	const equipe = sql`d.equipe_id`;

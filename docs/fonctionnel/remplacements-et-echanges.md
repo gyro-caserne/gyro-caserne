@@ -14,13 +14,13 @@ Un agent qui ne peut pas tenir son astreinte trouve un remplaçant dans l'appli,
 - **Échange de manœuvre** : un agent convoqué à une manœuvre échange sa place avec un collègue convoqué à une autre. Chacun est convoqué à la place de l'autre (la publication de la manœuvre et l'agenda suivent ; chacun est noté présent à sa nouvelle manœuvre). Pas pour une manœuvre de tout le centre. Pas de validation : le collègue accepte, le chef de garde est informé.
 - **Aptitudes** : la liste du centre (CA2, CA1, CE, COD1, COD2, INC, SAP, DIV, FDF1, FDF2 par défaut), chacune **contrôlée en remplacement** ou non (par défaut : commandement et conduite). Chaque agent a les siennes, datées (obtention, expiration facultative).
 
-## La page Remplacements
+## La page Mes remplacements
 
-Planning → « Remplacements » (avec le nombre de demandes à traiter). Quatre onglets : **Pour moi**, **Mes demandes**, **À valider** (pour les chefs), **Historique**. En tête, « Me faire remplacer ».
+Planning, ou Moi, puis « Mes remplacements » (dans Planning, avec le nombre de demandes à traiter ; dans Moi, la ligne grise « Ce que je demande et ce qu'on me propose », et « …, à valider » pour un chef). Quatre onglets : **Pour moi**, **Mes demandes**, **À valider** (pour les chefs), **Historique**. En tête, « Me faire remplacer ».
 
 ## Me faire remplacer : le choix
 
-« Me faire remplacer » (plaque d'astreinte de l'Accueil et du Planning, page Remplacements, Moi) ouvre d'abord un choix, une ligne par façon de faire :
+« Me faire remplacer » (plaque d'astreinte de l'Accueil et du Planning, page Mes remplacements, Moi) ouvre d'abord un choix, une ligne par façon de faire :
 
 - **Quelques heures aujourd'hui** (2 ou 3 h de son astreinte du jour, ou les durées réglées par le centre), seulement le jour de son astreinte, tant qu'il reste une plage libre ;
 - **Une ou plusieurs gardes** : le parcours en 3 étapes ;
@@ -74,10 +74,10 @@ Pour être remplacé quelques heures d'une astreinte **à venir**, que l'on conn
 Une nuit de 19 h à 7 h se partage souvent : Marc jusqu'à 23 h, Paul de 23 h à 3 h, Léa à partir de 3 h (décision 0055).
 
 - Sur une demande **« Une ou plusieurs gardes »** ou **« Un créneau »**, en attente, celui qui l'a reçue choisit **Tout** (« Accepter », le geste d'avant, d'un seul appui) ou **une partie** : un début et une fin à la minute, dans ce qui reste à pourvoir, dans une seule période de la demande (une demande sur plusieurs nuits se partage nuit par nuit). Pas de durée minimale.
-- L'écran : une **barre de la période**, avec les parties prises (prénom, en couleur, et leurs heures écrites dessous) et le **reste à pourvoir** en clair ; pour prendre une partie, deux poignées à faire glisser (ou à régler au clavier), des raccourcis (« Tout le reste », « Jusqu'à 1 h », « À partir de 1 h ») et les deux heures modifiables à la minute ; le bouton dit ce qu'on prend (« Prendre de 3 h à 7 h »).
+- L'écran : « Une partie » est sur la ligne d'« Accepter » et « Refuser », dans la liste comme sur la page de la demande ; il ouvre le choix juste sous ces boutons (sur place, ou depuis la liste en arrivant sur la page, déjà ouvert), la carte « Qui prend quoi » restant dessous pour la lecture. Une **barre de la période**, avec les parties prises (prénom, en couleur, et leurs heures écrites dessous) et le **reste à pourvoir** en clair ; pour prendre une partie, deux poignées à faire glisser (ou à régler au clavier), des raccourcis (« Tout le reste », « Jusqu'à 1 h », « À partir de 1 h ») et les deux heures modifiables à la minute ; le bouton dit ce qu'on prend (« Prendre de 3 h à 7 h »).
 - **La partie prise est conclue** pour lui, ou à valider par le chef de garde si une aptitude contrôlée lui manque sur cette partie (règles habituelles). Elle devient sa propre demande, rattachée à la demande d'origine : planning, plaque, agenda et armement des gardes la lisent comme un créneau conclu.
 - **Le reste reste ouvert**. Ceux qui l'avaient reçue et sont libres dessus sont prévenus de ce qui reste (« Julie Martin, reste à pourvoir mardi 8 décembre, de 3 h à 7 h »). Une demande adressée à un collègue précis : il peut prendre une partie, le reste s'ouvre alors à tous.
-- **Destinataires** : une demande ouverte va aussi à ceux qui ne sont libres que sur une partie, avec ce qu'ils peuvent prendre (« …, vous êtes libre mardi 8 décembre, de 23 h à 3 h ») ; eux ne voient que « Prendre une partie ». La nuit (22 h à 7 h), la cloche sans sonnerie, comme d'habitude.
+- **Destinataires** : une demande ouverte va aussi à ceux qui ne sont libres que sur une partie, avec ce qu'ils peuvent prendre (« …, vous êtes libre mardi 8 décembre, de 23 h à 3 h ») ; eux ne voient que « Une partie », le choix déjà ouvert. La nuit (22 h à 7 h), la cloche sans sonnerie, comme d'habitude.
 - **Pas de chevauchement** : une minute n'est prise que par une seule personne, même si deux collègues appuient au même instant (le second lit « Ces heures viennent d'être prises. Choisissez de nouveau. »).
 - **Le reste expire morceau par morceau** : chaque morceau non pris expire à son propre début, le demandeur est prévenu et reste d'astreinte sur ces heures. À 22 h, on peut encore prendre 3 h à 7 h ; sur plusieurs nuits, les nuits suivantes restent ouvertes. C'est vrai aussi d'une demande sur plusieurs nuits dont personne n'a rien pris.
 - **Se retirer** : celui qui a pris une partie peut se désister jusqu'à son début ; ses heures reviennent dans la demande, recollées au reste, le demandeur et les libres sont prévenus. De même si le chef refuse une partie à valider (le remplaçant écarté ne revoit plus la demande).

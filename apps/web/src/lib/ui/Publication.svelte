@@ -2,11 +2,13 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
+	import { onMount, tick, untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
 	import { deNom, heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
+	import { aReplier, surveillerRepli } from './repli.ts';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -68,6 +70,27 @@
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
+	// Un texte long se replie, sur un mur seulement : sans JavaScript il reste entier, et la page de la publication le montre en entier.
+	let texte = $state<HTMLElement>();
+	let mesure = $state(false);
+	let longue = $state(false);
+	let deplie = $state(false);
+	// Déplié par l'agent, on n'y touche plus.
+	async function mesurer() {
+		if (seule || deplie || !texte) return;
+		mesure = true;
+		await tick();
+		if (!texte) return;
+		longue = aReplier(texte, parseFloat(getComputedStyle(texte).lineHeight) || 0);
+		mesure = longue;
+	}
+	// À l'arrivée et quand le texte change (modifié) ; puis polices chargées et largeur changée.
+	$effect(() => {
+		void p.texte;
+		untrack(() => void mesurer());
+	});
+	onMount(() => (seule || !texte ? undefined : surveillerRepli(texte, mesurer)));
+
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
 	// (vote, prise de connaissance), à la publication.
 	let carte = $state<HTMLElement>();
@@ -81,6 +104,13 @@
 {#snippet versSuivi()}
 	<span class="masque">{', voir le suivi'}</span>
 	<svg class="chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+{/snippet}
+
+{#snippet corps()}
+	<div class="publication-corps">
+		<p class="texte publication-texte" class:replie={mesure && !deplie} id="texte-{p.id}" bind:this={texte}>{p.texte}</p>
+		{#if longue}<button type="button" class="lire-suite" aria-expanded={deplie ? 'true' : 'false'} aria-controls="texte-{p.id}" onclick={() => (deplie = !deplie)}>{deplie ? 'Réduire le texte' : 'Lire la suite'}</button>{/if}
+	</div>
 {/snippet}
 
 {#snippet signature()}
@@ -132,15 +162,16 @@
 
 		{#if p.evenement}
 			{@const e = p.evenement}
+			<!-- L'en-tête de l'événement : quand, où et qui, à côté de la tuile ; le texte dessous, pleine largeur. -->
 			<div class="rdv">
 				<TuileDate iso={e.debut} />
 				<span class="colonne">
-					<strong class="texte titre-evenement">{p.texte}</strong>
-					<span class="doux">{heure(e.debut)}{e.fin ? ` à ${heure(e.fin)}` : ''}, {e.lieu}</span>
-					<span class="doux petit">Convoqués : {convoques}{e.convoque ? ' (vous l’êtes)' : ''}</span>
+					<span class="quand-ou">{heure(e.debut)}{e.fin ? ` à ${heure(e.fin)}` : ''}, {e.lieu}</span>
+					<span class="doux">Convoqués : {convoques}{e.convoque ? ' (vous l’êtes)' : ''}</span>
 					{#if e.moment === 'enCours' && !p.annulee}<span><Pastille ton="ok">En cours</Pastille></span>{/if}
 				</span>
 			</div>
+			{@render corps()}
 			<svelte:element this={suivi ? 'a' : 'p'} href={suivi} class="presents" class:vers-suivi={suivi}>
 				{#if e.presents.length > 0}
 					<span class="visages">{#each e.presents as v, i (i)}<Visage prenom={v.prenom} nom={v.nom} couleur={v.couleur} taille={30} />{/each}</span>
@@ -160,7 +191,7 @@
 				</form>
 			{/if}
 		{:else}
-			<p class="texte">{p.texte}</p>
+			{@render corps()}
 		{/if}
 
 		{#if p.sondage}<Sondage id={p.id} sondage={p.sondage} agir={agir && (p.evenement?.convoque ?? true)} nonConvoque={p.evenement?.convoque === false} {garderFocus} />{/if}
@@ -357,21 +388,44 @@
 		font-weight: 600;
 	}
 
-	/* Événement */
+	/* Au-delà de six lignes, replié (une fois la page prête) ; « Lire la suite » le déplie sur place, sans mouvement. */
+	.publication-corps {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--espace-4);
+	}
+	.publication-texte {
+		align-self: stretch;
+	}
+	.publication-texte.replie {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 6;
+		line-clamp: 6;
+		overflow: hidden;
+	}
+	.lire-suite {
+		min-height: var(--cible);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--encre);
+		font: 600 var(--texte-15) var(--police);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
+	/* Événement : la tuile, et à côté quand, où et qui. */
 	.rdv {
 		display: flex;
 		align-items: center;
 		gap: var(--espace-12);
 	}
-	.titre-evenement {
-		font-size: var(--texte-18);
-		line-height: 1.3;
-	}
-	.rdv .doux {
-		font-size: var(--texte-15);
-	}
-	.rdv .petit {
-		font-size: var(--texte-14);
+	.quand-ou {
+		font-size: var(--texte-16);
+		font-weight: 600;
 	}
 	.presents {
 		display: flex;

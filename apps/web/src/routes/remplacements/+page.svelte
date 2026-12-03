@@ -31,12 +31,12 @@
 </script>
 
 <svelte:head>
-	<title>Remplacements</title>
+	<title>Mes remplacements</title>
 </svelte:head>
 
 <div class="page">
 	<EnTetePage
-		titre="Remplacements"
+		titre="Mes remplacements"
 		retour={{ href: '/planning', libelle: 'Planning' }}
 		action={data.personne ? { href: '/remplacements/demander', libelle: 'Me faire remplacer', dessin: REMPLACER } : undefined}
 	/>

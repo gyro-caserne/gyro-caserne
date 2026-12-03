@@ -366,6 +366,38 @@ describe('cartes par type', () => {
 		expect(lu(1, 1)).toContain('1 sur 1 a confirmé');
 	});
 
+	it('événement : heure, lieu et convoqués groupés à côté de la tuile ; le texte dessous, pleine largeur, sans gras', () => {
+		const evenement = { debut: '2026-11-05T19:00', fin: '2026-11-05T21:00', lieu: 'Caserne', convoques: [2], convoque: false, moment: 'avenir' as const, reponse: null, compte: { present: 0, absent: 0, incertain: 0 }, presents: [] };
+		const page = html({ publications: [pub({ type: 'evenement', texte: 'Manœuvre incendie\nTenue de feu.', evenement })] });
+		const tete = page.slice(page.indexOf('class="rdv'), page.indexOf('</div>', page.indexOf('class="rdv')));
+		expect(tete).toMatch(/aria-label="jeudi 5 novembre"[\s\S]*?19 h à 21 h, Caserne[\s\S]*?Convoqués : Équipe 2/);
+		expect(tete).not.toContain('Manœuvre incendie');
+		expect(page).toMatch(/<p class="texte publication-texte[^"]*" id="texte-1">Manœuvre incendie\nTenue de feu\.<\/p>/);
+		expect(page.indexOf('Convoqués')).toBeLessThan(page.indexOf('id="texte-1"'));
+		expect(page.indexOf('id="texte-1"')).toBeLessThan(page.indexOf('class="presents'));
+		expect(page).not.toMatch(/<strong[^>]*>Manœuvre incendie/);
+	});
+
+	it('texte long : entier sans JavaScript ; replié à six lignes avec « Lire la suite » (aria-expanded) une fois la page prête ; entier sur la page de la publication ; commentaires inchangés', () => {
+		const long = Array.from({ length: 20 }, (_, i) => `Ligne ${i + 1}`).join('\n');
+		const page = html({ publications: [pub({ texte: long })] });
+		expect(page).toContain(long);
+		expect(page).not.toMatch(/class="texte publication-texte[^"]*replie/);
+		expect(page).not.toContain('Lire la suite');
+		// Le bouton n'existe qu'avec JavaScript, une fois le texte mesuré.
+		expect(source).toMatch(/\{#if longue\}<button type="button" class="lire-suite" aria-expanded=\{deplie \? 'true' : 'false'\} aria-controls="texte-\{p\.id\}"/);
+		expect(source).toContain("{deplie ? 'Réduire le texte' : 'Lire la suite'}");
+		expect(source).toMatch(/class:replie=\{mesure && !deplie\}/);
+		// La mesure est refaite quand le texte change, une fois les polices chargées et quand la largeur change.
+		expect(source).toMatch(/\$effect\(\(\) => \{\s*void p\.texte;\s*untrack\(\(\) => void mesurer\(\)\);/);
+		expect(source).toMatch(/onMount\(\(\) => \(seule \|\| !texte \? undefined : surveillerRepli\(texte, mesurer\)\)\)/);
+		expect(source).toMatch(/if \(seule \|\| deplie \|\| !texte\) return;/);
+		const style = source.slice(source.indexOf('<style'));
+		expect(style).toMatch(/\.publication-texte\.replie \{[^}]*-webkit-line-clamp: 6;[^}]*overflow: hidden;/);
+		// Les commentaires gardent leur texte entier.
+		expect(style).not.toMatch(/\.commentaires[^{]*\{[^}]*line-clamp/);
+	});
+
 	it('événement : la tuile date, les présents et trois boutons avec leur mot', () => {
 		const presents = [
 			{ prenom: 'Tom', nom: 'Agent', couleur: '#d4a017' },

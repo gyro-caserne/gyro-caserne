@@ -12,7 +12,7 @@ import { nombreAValider } from './reservations.ts';
 import { agentsDuJour, estConvoque, type Convocation, estMembre, exigerMur, lecturesAgents, type CleMur, type ComiteLu } from './murs.ts';
 import { periodeCourte } from './reservations-calcul.ts';
 import { texteDemande } from './remplacements/tranches.ts';
-import { aValiderPar } from './remplacements/compte.ts';
+import { aValiderPar, valideurSql } from './remplacements/compte.ts';
 import { TITRES_AVIS } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
 import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
@@ -452,11 +452,11 @@ export async function enTeteDe(
 	acteur: Acteur,
 	aujourdhui: string,
 	maintenant = `${aujourdhui}T00:00`
-): Promise<{ nonLues: number; remplacementsAValider: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean }> {
+): Promise<{ nonLues: number; remplacementsAValider: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean; valideur: boolean }> {
 	exigerDate(aujourdhui);
 	if (acteur.type !== 'personne') {
 		const [signalements, aTrancher, ecusson] = await Promise.all([nombreSignalements(base, acteur, aujourdhui), nombreAValider(base, acteur, aujourdhui), ecussonDuCentre(base)]);
-		return { nonLues: 0, remplacementsAValider: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false };
+		return { nonLues: 0, remplacementsAValider: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false, valideur: false };
 	}
 	const qui = sql`"personne"."id"`;
 	const [l] = await base
@@ -475,12 +475,14 @@ export async function enTeteDe(
 			suivi: sql<number | null>`${nouveautesSuiviSql(aujourdhui)}`,
 			ecusson: sql<number | null>`(select ${ecusson.photoId} from ${ecusson})`,
 			// Une personne d'un profil extérieur (retraité, réserve citoyenne) : la navigation n'offre pas le planning.
-			exterieur: sql<number>`exists (select 1 from profil pr where pr.id = "personne"."profil_id" and pr.type_personne = 'exterieur')`
+			exterieur: sql<number>`exists (select 1 from profil pr where pr.id = "personne"."profil_id" and pr.type_personne = 'exterieur')`,
+			// Qui valide des remplacements : « Mes remplacements » le dit dans Moi.
+			valideur: sql<number>`${valideurSql(qui, aujourdhui)}`
 		})
 		.from(personne)
 		.where(eq(personne.id, acteur.id));
-	if (!l) return { nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false };
-	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1 };
+	if (!l) return { nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false, valideur: false };
+	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1, valideur: l.valideur === 1 };
 }
 
 export async function toutMarquerLu(base: Base, acteur: Acteur, maintenant: string): Promise<void> {

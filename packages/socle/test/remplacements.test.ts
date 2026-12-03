@@ -177,6 +177,16 @@ describe('demande ouverte', () => {
 		expect((await enTeteDe(base, elodie, '2026-11-01', maintenant)).remplacementsAValider).toBe(0);
 		await valider(base, chef, id, maintenant, reglage);
 		expect((await enTeteDe(base, chef, '2026-11-01', maintenant)).remplacementsAValider).toBe(0);
+		// Qui valide (chef d'équipe, de centre ou adjoint ; Élodie est cheffe de son équipe), même sans rien à valider : « Mes remplacements » le dit dans Moi.
+		expect((await enTeteDe(base, chef, '2026-11-01', maintenant)).valideur).toBe(true);
+		expect((await enTeteDe(base, elodie, '2026-11-01', maintenant)).valideur).toBe(true);
+		expect((await enTeteDe(base, bruno, '2026-11-01', maintenant)).valideur).toBe(false);
+		// Un mandat de chef terminé, ou pas encore commencé, ne compte pas.
+		const [equipe2] = await base.select({ id: attribution.perimetreId }).from(attribution).where(eq(attribution.personneId, n.elodie));
+		const [chefEquipe] = await base.select({ id: responsabilite.id }).from(responsabilite).where(eq(responsabilite.systeme, 'chef_equipe'));
+		const mandat = { personneId: n.bruno, responsabiliteId: chefEquipe!.id, perimetreType: 'equipe' as const, perimetreId: equipe2!.id, saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' };
+		await base.insert(attribution).values([{ ...mandat, debut: '2026-01-01', fin: '2026-10-31' }, { ...mandat, debut: '2026-12-01' }]);
+		expect((await enTeteDe(base, bruno, '2026-11-01', maintenant)).valideur).toBe(false);
 	});
 
 	it('chef de centre et adjoint : le second qui agit apprend « Déjà traité par… », sans rien écrire', async () => {
@@ -185,6 +195,8 @@ describe('demande ouverte', () => {
 		const [adj] = await base.insert(personne).values({ email: 'adj@exemple.fr', prenom: 'Paul', nom: 'Adjoint', profilId: agent!.id }).returning();
 		await nommer(adj!.id, 'chef_centre_adjoint', null);
 		const adjoint: Acteur = { type: 'personne', id: adj!.id };
+		// L'adjoint valide aussi : « Mes remplacements » le dit dans Moi.
+		expect((await enTeteDe(base, adjoint, '2026-11-01', maintenant)).valideur).toBe(true);
 		await base.insert(aptitudeAgent).values({ personneId: n.elodie, aptitudeId: await apt('CA2'), obtenueLe: '2020-01-01' });
 		const demander = async () => {
 			const id = await demanderRemplacement(base, elodie, { periodes: [nuitLundi9], cibleId: null }, maintenant, reglage);

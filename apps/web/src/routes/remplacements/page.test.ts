@@ -45,6 +45,7 @@ describe('page Remplacements', () => {
 
 	it('onglets en liens, l’actif marqué ; vide soigné', () => {
 		const html = page({});
+		expect(html).toMatch(/<h1[^>]*>Mes remplacements</);
 		expect(html).toMatch(/<a[^>]*href="\?onglet=pour-moi"[^>]*aria-current="page"/);
 		expect(html).not.toContain('À valider');
 		expect(html).toContain('Aucune demande pour vous.');

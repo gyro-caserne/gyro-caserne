@@ -107,6 +107,8 @@ describe('onglet Planning', () => {
 			const vide = { ...publiee, prochaine: { ...publiee.prochaine, manoeuvre: null, fete: null } };
 			const html = page({ planning: vide });
 			expect(html.match(/href="\/remplacements"/g)).toHaveLength(1);
+			// Le même libellé que dans Moi.
+			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>Mes remplacements/);
 			expect(html).not.toContain('À venir');
 			expect(html).toMatch(/class="colonnes[^"]*seule/);
 			expect(page({})).not.toMatch(/class="colonnes[^"]*seule/);

@@ -31,7 +31,7 @@
 {#if data.reduite}
 	<!-- Une demande reçue puis tranchée sans l'agent : ce qu'elle est devenue, rien de plus. -->
 	<div class="page">
-		<EnTetePage titre="Remplacement" retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
+		<EnTetePage titre="Remplacement" retour={{ href: '/remplacements', libelle: 'Mes remplacements' }} />
 		<section class="carte issue" aria-label="Ce qu’est devenue la demande">
 			<p class="phrase">{phraseIssue(data.reduite)}</p>
 			{#if data.reduite.texte}<p class="doux">{majuscule(data.reduite.texte)}</p>{/if}
@@ -39,7 +39,7 @@
 	</div>
 {:else}
 	<div class="page">
-		<EnTetePage titre={v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
+		<EnTetePage titre={v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Mes remplacements' }} />
 		<p class="reussite" class:masque={!form?.succes && !envoyee} role="status">{form?.succes ?? (envoyee ? (v.genre === 'remplacement' ? 'Demande envoyée. Vous serez prévenu dès qu’un collègue répond.' : 'Échange proposé. Vous serez prévenu de sa réponse.') : '')}</p>
 		<p class="erreur" class:masque={!form?.message} role="alert">{form?.message ?? ''}</p>
 
@@ -52,7 +52,16 @@
 			<p class="sdis"><strong>À faire :</strong> mettez à jour votre disponibilité dans l’appli du SDIS. C’est elle qui fait foi pour l’alerte.</p>
 		{/if}
 
-		<CarteDemande {v} detail={false} niveau={2} />
+		<!-- D'une demande à l'autre (lien « Voir la partie de… »), la carte repart de zéro, choix d'une partie compris. -->
+		{#key v.id}
+		<CarteDemande {v} detail={false} niveau={2} partieOuverte={!v.gestes.accepter || data.partie}>
+			{#snippet partie()}
+				{#if v.partage}
+					<PrendrePartie id={v.id} libres={v.partage.libresPourMoi} toutLeReste={v.partage.libresPourMoi.length === v.partage.reste.length && v.partage.libresPourMoi.every((p, i) => p.debut === v.partage!.reste[i]?.debut && p.fin === v.partage!.reste[i]?.fin)} />
+				{/if}
+			{/snippet}
+		</CarteDemande>
+		{/key}
 
 		{#if v.partage && (v.partage.parties.length > 0 || v.gestes.prendrePartie)}
 			<section class="carte partage" aria-labelledby="titre-partage">
@@ -64,13 +73,6 @@
 					</ul>
 				{/if}
 			</section>
-		{/if}
-
-		{#if v.gestes.prendrePartie && v.partage}
-			<details class="plus carte" id="partie" open={!v.gestes.accepter || data.partie}>
-				<summary>{v.gestes.accepter ? 'Une partie seulement' : 'Prendre une partie'}</summary>
-				<PrendrePartie id={v.id} libres={v.partage.libresPourMoi} toutLeReste={v.partage.libresPourMoi.length === v.partage.reste.length && v.partage.libresPourMoi.every((p, i) => p.debut === v.partage!.reste[i]?.debut && p.fin === v.partage!.reste[i]?.fin)} />
-			</details>
 		{/if}
 
 		{#if v.origineId}

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { VueDemande } from '@gyro-caserne/socle';
@@ -35,6 +36,10 @@ const demande = (v: Partial<VueDemande> = {}) =>
 		...v
 	}) as VueDemande;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ordonne = (html: string, ...morceaux: string[]) => {
+	const places = morceaux.map((m) => html.indexOf(m));
+	for (const [i, m] of morceaux.entries()) expect(places[i], m).toBeGreaterThan(i === 0 ? -1 : places[i - 1]!);
+};
 const page = (data: Record<string, unknown>) => render(Page as any, { props: { data: { disponibles: [], recue: 3, valideurs: [], envoyee: false, ...data }, form: null } }).body;
 
 describe('page d’une demande', () => {
@@ -45,11 +50,17 @@ describe('page d’une demande', () => {
 			reste: [{ debut: '2026-11-09T23:00', fin: '2026-11-10T06:00' }],
 			libresPourMoi: [{ debut: '2026-11-09T23:00', fin: '2026-11-10T06:00' }]
 		};
-		const html = page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, accepter: true, prendrePartie: true } }) });
+		const html = page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, accepter: true, refuser: true, prendrePartie: true } }) });
 		expect(html).toContain('Nuit du lundi 9 novembre, de 18 h à 6 h');
 		expect(html).toMatch(/Marc Petit<\/span><span class="heures[^"]*">de 18 h à 23 h/);
 		expect(html).toMatch(/Reste à pourvoir<\/span><span class="heures[^"]*">de 23 h à 6 h/);
-		expect(html).toContain('Une partie seulement');
+		// « Une partie » sur la ligne d'Accepter et Refuser ; le choix juste dessous, replié, avant « Qui prend quoi ».
+		ordonne(html, 'action="?/accepter"', '>Une partie<', 'action="?/refuser"', 'id="partie"', 'Qui prend quoi');
+		expect(html).toMatch(/<a class="bouton secondaire[^"]*" href="\/remplacements\/7\?partie#partie">Une partie</);
+		expect(html).toMatch(/<div class="choix-partie[^"]*" id="partie" hidden/);
+		expect(html).not.toContain('Une partie seulement');
+		// Venu du lien « Une partie » de la liste : déplié.
+		expect(page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, accepter: true, prendrePartie: true } }), partie: true })).toMatch(/<div class="choix-partie[^"]*" id="partie">/);
 		expect(html).toMatch(/role="slider"[^>]*aria-label="Début"[^>]*aria-valuetext="23 h"/);
 		expect(html).toMatch(/role="slider"[^>]*aria-label="Fin"[^>]*aria-valuetext="6 h"/);
 		// Chaque poignée est bornée par l'autre : le début s'arrête une minute avant la fin, et inversement.
@@ -62,8 +73,19 @@ describe('page d’une demande', () => {
 		expect(html).toContain('name="debut"');
 		// Libre sur une partie seulement : pas de « Tout », la partie est ouverte d'emblée.
 		const seulement = page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, prendrePartie: true } }) });
-		expect(seulement).toMatch(/<details class="plus carte[^"]*" id="partie" open/);
-		expect(seulement).toContain('Prendre une partie');
+		expect(seulement).toMatch(/<a class="bouton principal[^"]*" href="\/remplacements\/7\?partie#partie">Une partie</);
+		expect(seulement).toMatch(/<div class="choix-partie[^"]*" id="partie">/);
+		expect(seulement).not.toContain('<details');
+	});
+
+	it('avec JavaScript, « Une partie » devient un bouton qui déplie le choix sur place', () => {
+		const carte = readFileSync(new URL('../../../lib/remplacements/CarteDemande.svelte', import.meta.url), 'utf8');
+		expect(carte).toMatch(/<button type="button" class="bouton [^"]*"[^>]*aria-expanded=\{ouverte \? 'true' : 'false'\} aria-controls="partie" onclick=\{\(\) => \(ouverte = !ouverte\)\}>Une partie/);
+	});
+
+	it('d’une demande à l’autre, la carte repart de zéro : le choix d’une partie suit la demande affichée', () => {
+		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(source).toMatch(/\{#key v\.id\}\s*<CarteDemande [\s\S]*?<\/CarteDemande>\s*\{\/key\}/);
 	});
 
 	it('une partie prise : le lien vers toute la demande', () => {

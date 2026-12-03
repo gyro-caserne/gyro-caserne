@@ -20,6 +20,12 @@ describe('/moi', () => {
 		expect(page).toMatch(/<form[^>]*method="POST"[^>]*action="\?\/deconnecter"[\s\S]*?<button[^>]*type="submit"[^>]*>[\s\S]*?Se déconnecter/);
 	});
 
+	it('« Mes remplacements » : ce que je demande et ce qu’on me propose ; pour qui valide, à valider aussi', () => {
+		expect(html({ estPersonne: true })).toMatch(/<a[^>]*href="\/remplacements"[^>]*>[\s\S]*?Mes remplacements[\s\S]*?Ce que je demande et ce qu’on me propose</);
+		expect(html({ estPersonne: true, valideur: true })).toMatch(/<a[^>]*href="\/remplacements"[^>]*>[\s\S]*?Mes remplacements[\s\S]*?Ce que je demande, ce qu’on me propose, à valider</);
+		expect(html({ estPersonne: true })).not.toContain('>Remplacements<');
+	});
+
 	it('« Installer l’appli », pour tous (super administrateur compris), avant « Affichage »', () => {
 		for (const estPersonne of [true, false]) {
 			const page = html({ estPersonne });
