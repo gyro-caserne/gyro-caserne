@@ -1,33 +1,55 @@
 <script lang="ts">
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { photoVisee } from './visionneuse.ts';
+	import { untrack } from 'svelte';
+	import { photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
-	// Une photo en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
-	// un appui sur un lien marqué `data-visionneuse` l'ouvre. Sans JavaScript, le lien mène à la photo.
-	// L'ouverture ajoute un pas à l'historique : le retour du téléphone la ferme, et chaque fermeture revient de ce pas.
+	// Des photos en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
+	// un appui sur un lien marqué `data-visionneuse` l'ouvre, avec les autres photos de sa galerie. Sans JavaScript, le lien mène à la photo.
+	// L'ouverture ajoute un seul pas à l'historique pour toute la visite : le retour du téléphone la ferme, et chaque fermeture revient de ce pas.
 	let fenetre: HTMLDialogElement;
-	let cadre: HTMLDivElement;
-	let origine: HTMLElement | null = null;
+	let fermerBouton: HTMLButtonElement;
+	// Les liens de la galerie sur la page : le focus revient à celui de la photo regardée en dernier.
+	let liens: HTMLElement[] = [];
 	// Déjà en train de fermer : un second appui ne doit pas reculer encore (on quitterait la page, et l'appli sur iPhone).
 	let ferme = false;
-	const photo = $derived(page.state.photo ?? null);
+	// Le contour de focus ne se montre qu'au clavier : ni à l'ouverture au doigt, ni au retour sur la photo.
+	let auClavier = $state(false);
+	const visite = $derived(page.state.photo ?? null);
+	const photos = $derived(visite?.photos ?? []);
+	let courant = $state(untrack(() => page.state.photo?.index ?? 0));
+
+	// Le doigt posé : son départ ; l'axe est choisi au premier vrai mouvement, puis la photo le suit.
+	let depart: { x: number; y: number } | null = null;
+	let axe: 'x' | 'y' | null = null;
+	let dx = $state(0);
+	let dy = $state(0);
+	let glisse = $state(false);
+	// Un glisser se termine par un clic : il ne doit pas fermer.
+	let vientDeGlisser = false;
+
+	const focaliser = (el: HTMLElement | undefined) => el?.focus({ focusVisible: auClavier } as FocusOptions);
 
 	// Avant SvelteKit (phase de capture) : le lien ne doit pas être suivi.
 	const appui = (e: MouseEvent) => {
 		const vue = photoVisee(e);
 		if (!vue) return;
 		e.preventDefault();
-		origine = vue.lien as unknown as HTMLElement;
+		liens = vue.liens as unknown as HTMLElement[];
+		// Un clic sans pointeur (detail 0) vient du clavier.
+		auClavier = e.detail === 0;
 		// L'adresse entière : '' perdrait le fragment (#publication-…), et la fermeture ne reviendrait pas à la même adresse.
-		pushState(location.href, { photo: { src: vue.src, alt: vue.alt } });
+		pushState(location.href, { photo: { photos: vue.photos, index: vue.index } });
 	};
 	$effect(() => {
-		if (photo && !fenetre.open) {
+		if (visite && !fenetre.open) {
 			ferme = false;
+			courant = visite.index;
+			dx = dy = 0;
 			fenetre.showModal();
-		}
-		else if (!photo && fenetre.open) fenetre.close();
+			fermerBouton.blur();
+			focaliser(fermerBouton);
+		} else if (!visite && fenetre.open) fenetre.close();
 	});
 	const fermer = () => {
 		if (!page.state.photo) return fenetre.close();
@@ -40,13 +62,55 @@
 		e.preventDefault();
 		fermer();
 	};
-	// Un appui hors de la photo ferme.
+	const aller = (i: number) => {
+		if (i >= 0 && i < photos.length) courant = i;
+	};
+	const touche = (e: KeyboardEvent) => {
+		auClavier = true;
+		if (e.key === 'ArrowLeft') aller(courant - 1);
+		else if (e.key === 'ArrowRight') aller(courant + 1);
+	};
+	// Un appui hors de la photo et des boutons ferme.
 	const toucher = (e: MouseEvent) => {
-		if (e.target === fenetre || e.target === cadre) fermer();
+		if (vientDeGlisser) return void (vientDeGlisser = false);
+		if (!(e.target as Element).closest('img, button')) fermer();
 	};
 	const fermee = () => {
-		origine?.focus();
-		origine = null;
+		focaliser(liens[courant] ?? liens[0]);
+		liens = [];
+	};
+
+	const poser = (e: PointerEvent) => {
+		auClavier = false;
+		vientDeGlisser = false;
+		if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+		depart = { x: e.clientX, y: e.clientY };
+		axe = null;
+	};
+	const bouger = (e: PointerEvent) => {
+		if (!depart) return;
+		const x = e.clientX - depart.x;
+		const y = e.clientY - depart.y;
+		if (!axe) {
+			if (Math.hypot(x, y) < 8) return;
+			axe = Math.abs(x) >= Math.abs(y) ? 'x' : 'y';
+			glisse = true;
+			(e.currentTarget as Element).setPointerCapture(e.pointerId);
+		}
+		if (axe === 'x') dx = retenue(x, courant, photos.length);
+		else dy = Math.max(0, y);
+	};
+	const lever = (e: PointerEvent) => {
+		if (!depart) return;
+		depart = null;
+		glisse = false;
+		if (!axe) return;
+		vientDeGlisser = true;
+		const sens = e.type === 'pointercancel' ? null : sensDuGeste(axe === 'x' ? dx : 0, axe === 'y' ? dy : 0);
+		if (sens === 'fermer') return fermer();
+		if (sens === 'suivante') aller(courant + 1);
+		else if (sens === 'precedente') aller(courant - 1);
+		dx = dy = 0;
 	};
 </script>
 
@@ -54,13 +118,29 @@
 
 <!-- Le clic vise le fond ; au clavier, Échap ou « Fermer ». -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-<dialog class="visionneuse" aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher}>
-	<button type="button" class="fermer" onclick={fermer}
+<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche}>
+	<!-- Glisser à gauche ou à droite change de photo ; vers le bas, ferme. -->
+	<div class="galerie-cadre" onpointerdown={poser} onpointermove={bouger} onpointerup={lever} onpointercancel={lever} role="presentation">
+		{#if visite}
+			<ul class="galerie-bande" class:galerie-glisse={glisse} style:transform="translate3d(calc({-courant * 100}% + {dx}px), {dy}px, 0)">
+				{#each photos as photo, i (photo.src)}
+					<li class="galerie-photo" aria-hidden={i === courant ? undefined : 'true'} inert={i !== courant}><img src={photo.src} alt={photo.alt} draggable="false" /></li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+	{#if photos.length > 1}
+		<p class="galerie-position" aria-live="polite"><span class="masque">{'Photo '}</span>{courant + 1} sur {photos.length}</p>
+		<button type="button" class="galerie-fleche galerie-precedente" aria-disabled={courant === 0} onclick={() => aller(courant - 1)}
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg><span class="masque">Photo précédente</span></button
+		>
+		<button type="button" class="galerie-fleche galerie-suivante" aria-disabled={courant === photos.length - 1} onclick={() => aller(courant + 1)}
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg><span class="masque">Photo suivante</span></button
+		>
+	{/if}
+	<button type="button" class="fermer" bind:this={fermerBouton} onclick={fermer}
 		><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg><span class="masque">Fermer</span></button
 	>
-	<div class="cadre" bind:this={cadre}>
-		{#if photo}<img src={photo.src} alt={photo.alt} />{/if}
-	</div>
 </dialog>
 
 <style>
@@ -74,6 +154,7 @@
 		margin: 0;
 		padding: 0;
 		border: none;
+		overflow: hidden;
 		background: var(--fond-photo);
 		color: var(--encre-photo);
 	}
@@ -83,13 +164,26 @@
 	.visionneuse::backdrop {
 		background: var(--fond-photo);
 	}
-	.cadre {
+	/* Le doigt garde la main sur la photo (le zoom à deux doigts reste au navigateur). */
+	.galerie-cadre {
 		width: 100%;
 		height: 100%;
+		touch-action: pinch-zoom;
+		user-select: none;
+	}
+	.galerie-bande {
+		height: 100%;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: flex;
+	}
+	.galerie-photo {
+		flex: 0 0 100%;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: calc(var(--cible) + var(--espace-16) + env(safe-area-inset-top)) var(--espace-8) calc(var(--espace-16) + env(safe-area-inset-bottom));
+		padding: calc(var(--cible) + var(--espace-16) + env(safe-area-inset-top)) var(--espace-8) calc(var(--cible) + var(--espace-16) + env(safe-area-inset-bottom));
 		box-sizing: border-box;
 	}
 	img {
@@ -98,10 +192,9 @@
 		max-height: 100%;
 		object-fit: contain;
 	}
-	.fermer {
+	.fermer,
+	.galerie-fleche {
 		position: absolute;
-		top: calc(var(--espace-8) + env(safe-area-inset-top));
-		right: var(--espace-8);
 		width: var(--cible);
 		height: var(--cible);
 		display: inline-flex;
@@ -112,9 +205,59 @@
 		border-radius: var(--rayon-bouton);
 		background: var(--voile-photo);
 		color: var(--encre-photo);
+		cursor: pointer;
 	}
-	.fermer:focus-visible {
+	.fermer {
+		top: calc(var(--espace-8) + env(safe-area-inset-top));
+		right: var(--espace-8);
+	}
+	.galerie-fleche {
+		top: 50%;
+		translate: 0 -50%;
+	}
+	.galerie-precedente {
+		left: var(--espace-8);
+	}
+	.galerie-suivante {
+		right: var(--espace-8);
+	}
+	.galerie-fleche[aria-disabled='true'] {
+		opacity: 0.4;
+		cursor: default;
+	}
+	/* Au doigt, on glisse : les flèches ne se voient qu'atteintes au clavier (ou par un lecteur d'écran). */
+	.galerie-fleche:not(:focus-visible) {
+		clip-path: inset(50%);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.galerie-fleche:not(:focus-visible) {
+			clip-path: none;
+		}
+	}
+	.galerie-position {
+		position: absolute;
+		left: 50%;
+		bottom: calc(var(--espace-16) + env(safe-area-inset-bottom));
+		translate: -50% 0;
+		margin: 0;
+		padding: var(--espace-4) var(--espace-12);
+		border-radius: var(--rayon-bouton);
+		background: var(--voile-photo);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.fermer:focus-visible,
+	.galerie-fleche:focus-visible {
 		outline: 3px solid var(--entete-focus);
 		outline-offset: 2px;
+	}
+	/* Ouverte au doigt : aucun contour, même là où le navigateur en met un d'office. */
+	.au-doigt :focus-visible {
+		outline: none;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.galerie-bande:not(.galerie-glisse) {
+			transition: transform var(--duree-panneau) var(--courbe-tiroir);
+		}
 	}
 </style>
