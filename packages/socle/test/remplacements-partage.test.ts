@@ -14,6 +14,7 @@ import { demandeVue, remplacementsDe } from '../src/remplacements/lectures.ts';
 import { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, refuserValidation } from '../src/remplacements/demandes.ts';
 import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, gardeArmement, personne, profil, responsabilite } from '../src/schema.ts';
 import { filDeNotifications } from '../src/notifications.ts';
+import { enregistrerFete } from '../src/planning/fetes.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const reglage = centreExemple.astreinte;
@@ -400,6 +401,18 @@ describe('suites de la review', () => {
 		await annulerDemande(base, elodie, prise.id, '2026-11-09T19:00', reglage);
 		expect((await demande(prise.id)).etat).toBe('annulee');
 		expect(await demande(origine)).toMatchObject({ etat: 'annulee', motif: 'Plus aucune partie prise' });
+	});
+
+	it('une fête rend les parties inutiles : elles sont annulées, et la demande entièrement pourvue avec elles', async () => {
+		const { base, chef, chloe, ouverte, parties, demande } = await jeu();
+		const origine = await ouverte();
+		await prendrePartie(base, chloe, origine, p('09T18:00', '09T22:00'), maintenant, reglage);
+		await prendrePartie(base, chef, origine, p('09T22:00', '10T06:00'), maintenant, reglage);
+		const equipe2 = (await base.select().from(equipe).orderBy(equipe.ordreRotation))[1]!.id;
+		// La nuit du lundi passe à l'équipe 2 : Alice n'est plus d'astreinte.
+		expect(await enregistrerFete(base, chef, { nom: 'Loto', debut: '2026-11-09T18:00', fin: '2026-11-10T06:00', equipeId: equipe2 }, maintenant, reglage, true)).toMatchObject({ id: expect.any(Number) });
+		expect((await parties(origine)).map((x) => x.etat)).toEqual(['annulee', 'annulee']);
+		expect((await demande(origine)).etat).toBe('annulee');
 	});
 
 	it('une demande sur plusieurs nuits est relancée la veille de chaque nuit, une fois par jour', async () => {
