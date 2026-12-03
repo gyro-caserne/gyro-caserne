@@ -97,12 +97,12 @@ test.describe.serial('remplacement partagé', () => {
 		await debut.focus();
 		await chloe.keyboard.press('ArrowRight');
 		await expect(debut).toHaveAttribute('aria-valuetext', '19 h 15');
-		await expect(chloe.getByLabel('Début', { exact: true })).toHaveValue(`${releve}T19:15`);
+		await expect(chloe.getByRole('textbox', { name: 'Début', exact: true })).toHaveValue(`${releve}T19:15`);
 		await chloe.keyboard.press('ArrowLeft');
 		// Le raccourci, puis la fin à la minute.
 		await chloe.getByRole('button', { name: 'Jusqu’à 21 h', exact: true }).click();
 		await expect(chloe.getByRole('button', { name: 'Prendre de 19 h à 21 h', exact: true })).toBeVisible();
-		await chloe.getByLabel('Fin', { exact: true }).fill(`${releve}T21:30`);
+		await chloe.getByRole('textbox', { name: 'Fin', exact: true }).fill(`${releve}T21:30`);
 		await sansViolation(chloe);
 		await chloe.getByRole('button', { name: 'Prendre de 19 h à 21 h 30', exact: true }).click();
 		await expect(chloe.getByRole('status')).toContainText('Partie prise.');
