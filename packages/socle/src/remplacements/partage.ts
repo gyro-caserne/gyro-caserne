@@ -105,8 +105,9 @@ export async function prendre(base: Base, ctx: Contexte, d: LigneDemande, destin
 // `ecarter` : le remplaçant ne revoit plus la demande d'origine (refus du chef). Écritures à placer dans le batch du geste.
 export function libererPartie(base: Base, ctx: Contexte, d: LigneDemande, origine: LigneDemande, destinataires: { personneId: number; refuseLe: string | null }[], qui: number, motif: string, maintenant: string, depuis: EtatDemande[], ecarter: boolean) {
 	const rendues = periodesDe(d.periodes).filter((p) => p.debut > ctx.maintenant);
-	const repart = rendues.length > 0 && (origine.etat === 'attente' || origine.etat === 'expiree' || (origine.etat === 'conclue' && origine.remplacantId === null));
-	const reste = recoller(periodesDe(origine.periodes), rendues, periodesDe(origine.periodesDemandees ?? origine.periodes));
+	const recollee = resteRendu(origine, rendues, ctx.maintenant);
+	const repart = rendues.length > 0 && recollee !== null;
+	const reste = recollee ?? [];
 	const inchangee = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${origine.id} and ${demandeRemplacement.etat} = ${origine.etat} and ${demandeRemplacement.periodes} = ${origine.periodes})`;
 	const liberee = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${d.id} and ${demandeRemplacement.etat} = 'annulee' and ${demandeRemplacement.trancheeLe} = ${maintenant} and ${demandeRemplacement.trancheePar} = ${`personne:${qui}`})`;
 	const encore = repart ? destinataires.filter((x) => x.refuseLe === null && x.personneId !== d.remplacantId && x.personneId !== d.demandeurId && libresSur(ctx, x.personneId, rendues, d.id).length > 0).map((x) => x.personneId) : [];
@@ -131,9 +132,27 @@ export function libererPartie(base: Base, ctx: Contexte, d: LigneDemande, origin
 						.where(and(eq(destinataireRemplacement.demandeId, origine.id), eq(destinataireRemplacement.personneId, d.remplacantId ?? 0), liberee))
 				]
 			: []),
-		...avis(base, encore, origine.id, 'recue', `${nomDe(ctx, d.demandeurId)} est de nouveau sans remplaçant, ${texteDemande(rendues, true)}`, URL_POUR_MOI, maintenant, liberee)
+		...avis(base, encore, origine.id, 'recue', `${nomDe(ctx, d.demandeurId)} est de nouveau sans remplaçant, ${texteDemande(rendues, true)}`, URL_POUR_MOI, maintenant, liberee, 'remplacements', false, rendues)
 	] as const;
 }
+
+// Le reste d'une demande d'origine qui reprend des heures rendues, ou `null` si elle ne repart pas (annulée, refusée, prise en entier).
+// Seuls les morceaux encore à venir se recollent : un morceau commencé n'est plus à prendre (en attente, il expire au prochain réveil ;
+// une demande expirée n'en garde aucun). Sinon, des heures rendues recollées à un morceau commencé ne se prendraient plus.
+export function resteRendu(origine: LigneDemande, rendues: Periode[], maintenant: string): Periode[] | null {
+	if (!(origine.etat === 'attente' || origine.etat === 'expiree' || (origine.etat === 'conclue' && origine.remplacantId === null))) return null;
+	const actuel = periodesDe(origine.periodes);
+	const commences = origine.etat === 'attente' ? actuel.filter((p) => p.debut <= maintenant) : [];
+	return [...commences, ...recoller(actuel.filter((p) => p.debut > maintenant), rendues, periodesDe(origine.periodesDemandees ?? origine.periodes))].sort((a, b) => a.debut.localeCompare(b.debut));
+}
+
+// Une demande entièrement partagée dont plus aucune partie n'est en cours (annulées par un chef, une fête ou un départ, expirées) :
+// annulée, le demandeur redevient d'astreinte sur ces heures. À placer dans le batch, après les écritures qui annulent des parties.
+export const fermerOrigines = (base: Base, maintenant: string) =>
+	instruction(
+		base,
+		sql`update demande_remplacement set etat = 'annulee', motif = 'Plus aucune partie prise', tranchee_le = ${maintenant} where etat = 'conclue' and remplacant_id is null and periodes_demandees is not null and not exists (select 1 from demande_remplacement c where c.origine_id = demande_remplacement.id and c.etat in ('a_valider', 'conclue'))`
+	);
 
 // Les parties prises en cours d'une demande, déjà lues dans le contexte.
 export const partiesDe = (ctx: Contexte, id: number) => ctx.demandes.filter((x) => x.origineId === id && ENCORE_PRISES.includes(x.etat)).sort((a, b) => a.debut.localeCompare(b.debut));

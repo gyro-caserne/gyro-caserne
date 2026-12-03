@@ -82,7 +82,10 @@ Une nuit de 19 h à 7 h se partage souvent : Marc jusqu'à 23 h, Paul de 23 h à
 - **Le reste expire morceau par morceau** : chaque morceau non pris expire à son propre début, le demandeur est prévenu et reste d'astreinte sur ces heures. À 22 h, on peut encore prendre 3 h à 7 h ; sur plusieurs nuits, les nuits suivantes restent ouvertes. C'est vrai aussi d'une demande sur plusieurs nuits dont personne n'a rien pris.
 - **Se retirer** : celui qui a pris une partie peut se désister jusqu'à son début ; ses heures reviennent dans la demande, recollées au reste, le demandeur et les libres sont prévenus. De même si le chef refuse une partie à valider (le remplaçant écarté ne revoit plus la demande).
 - **Annuler** : le demandeur annule ce qui n'est pas encore pris ; les parties prises ou à valider restent. Un chef qui annule la demande n'annule aussi que le reste ; il annule les parties une par une. Une partie qui se libère après l'annulation ne repart pas : le demandeur reste d'astreinte.
-- **Départ** du remplaçant d'une partie : la partie est annulée, le demandeur prévenu.
+- **Départ** du remplaçant d'une partie : comme un désistement, ses heures à venir redeviennent à pourvoir dans la demande (recollées au reste), le demandeur et ceux qui l'avaient reçue sont prévenus.
+- **Plus aucune partie** : si toutes les parties d'une demande entièrement pourvue sont annulées (par un chef, une fête) ou expirent, la demande est close (« Annulée », motif « Plus aucune partie prise ») et le demandeur reste d'astreinte.
+- **Relance** : une demande sur plusieurs nuits est relancée la veille de chaque nuit encore à pourvoir, à partir de 8 h, une fois par jour.
+- **Dans la cloche**, chaque avis dit les heures dont il parle (le morceau expiré, le reste du moment), et le reste d'une demande partagée se dit par ses heures.
 - « Quelques heures aujourd'hui » et les échanges ne se partagent pas.
 
 ## Les règles

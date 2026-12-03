@@ -12,7 +12,8 @@ import { recoller } from '../src/remplacements/tranches.ts';
 import { prendrePartie } from '../src/remplacements/partage.ts';
 import { demandeVue, remplacementsDe } from '../src/remplacements/lectures.ts';
 import { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, refuserValidation } from '../src/remplacements/demandes.ts';
-import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, personne, profil, responsabilite } from '../src/schema.ts';
+import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, gardeArmement, personne, profil, responsabilite } from '../src/schema.ts';
+import { filDeNotifications } from '../src/notifications.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const reglage = centreExemple.astreinte;
@@ -276,12 +277,20 @@ describe('se libérer, annuler', () => {
 		await expect(annulerDemande(base, alice, pleine, maintenant, reglage)).rejects.toThrow('Tout est pris. Demandez aux remplaçants de se désister');
 	});
 
-	it('départ du remplaçant d’une partie : elle est annulée, le titulaire prévenu', async () => {
-		const { base, chef, chloe, n, ouverte, parties } = await jeu();
+	it('départ du remplaçant d’une partie : elle redevient à pourvoir, comme un désistement ; le titulaire et les autres sont prévenus', async () => {
+		const { base, bruno, chef, chloe, n, ouverte, parties, demande, textesDe } = await jeu();
 		const origine = await ouverte();
 		await prendrePartie(base, chloe, origine, p('09T22:00', '10T02:00'), maintenant, reglage);
+		await prendrePartie(base, chloe, origine, p('10T03:00', '10T04:00'), maintenant, reglage);
 		await changerStatut(base, base.photos, chef, n.chloe, 'parti', maintenant);
-		expect((await parties(origine))[0]).toMatchObject({ etat: 'annulee', motif: 'Départ du remplaçant' });
+		expect((await parties(origine)).map((x) => [x.etat, x.motif])).toEqual([
+			['annulee', 'Départ du remplaçant'],
+			['annulee', 'Départ du remplaçant']
+		]);
+		expect(await demande(origine)).toMatchObject({ etat: 'attente', periodes: JSON.stringify([nuitLundi9]), debut: nuitLundi9.debut });
+		expect(await textesDe(n.alice)).toContain('Départ de votre remplaçant, du lundi 9 novembre, 22 h au mardi 10 novembre, 2 h. Vous redevenez responsable.');
+		expect((await textesDe(n.bruno)).at(-1)).toBe('De nouveau à pourvoir après un départ, du lundi 9 novembre, 22 h au mardi 10 novembre, 2 h et mardi 10 novembre, de 3 h à 4 h');
+		expect(await prendrePartie(base, bruno, origine, p('09T23:00', '10T01:00'), maintenant, reglage)).toBe('a_valider');
 	});
 });
 
@@ -290,9 +299,10 @@ describe('expiration morceau par morceau', () => {
 		const { base, bruno, chloe, n, ouverte, demande, textesDe } = await jeu();
 		const origine = await ouverte();
 		await prendrePartie(base, chloe, origine, p('09T20:00', '10T02:00'), maintenant, reglage);
-		expect(await remplacementsDuMoment(base, '2026-11-09T18:00')).toEqual({ expirees: 1, relances: 0 });
+		// À 18 h, la fin de nuit (le lendemain) est aussi relancée.
+		expect(await remplacementsDuMoment(base, '2026-11-09T18:00')).toEqual({ expirees: 1, relances: 1 });
 		expect(await demande(origine)).toMatchObject({ etat: 'attente', periodes: JSON.stringify([p('10T02:00', '10T06:00')]), debut: '2026-11-10T02:00' });
-		expect((await textesDe(n.alice)).at(-1)).toBe('lundi 9 novembre, de 18 h à 20 h, le titulaire reste responsable');
+		expect(await textesDe(n.alice)).toContain('lundi 9 novembre, de 18 h à 20 h, le titulaire reste responsable');
 		expect(await prendrePartie(base, bruno, origine, p('10T03:00', '10T06:00'), '2026-11-09T22:00', reglage)).toBe('a_valider');
 		expect(await remplacementsDuMoment(base, '2026-11-10T02:00')).toEqual({ expirees: 1, relances: 0 });
 		expect((await demande(origine)).etat).toBe('expiree');
@@ -301,7 +311,8 @@ describe('expiration morceau par morceau', () => {
 	it('une demande sur plusieurs nuits : les nuits suivantes restent ouvertes', async () => {
 		const { base, alice, demande } = await jeu();
 		const id = await demanderRemplacement(base, alice, { periodes: [nuitLundi9, nuitMardi10], cibleId: null }, maintenant, reglage);
-		expect(await remplacementsDuMoment(base, '2026-11-09T18:00')).toEqual({ expirees: 1, relances: 0 });
+		// La nuit du mardi, le lendemain, est relancée en même temps.
+		expect(await remplacementsDuMoment(base, '2026-11-09T18:00')).toEqual({ expirees: 1, relances: 1 });
 		expect(await demande(id)).toMatchObject({ etat: 'attente', periodes: JSON.stringify([nuitMardi10]), debut: nuitMardi10.debut });
 		expect(await remplacementsDuMoment(base, '2026-11-10T18:00')).toEqual({ expirees: 1, relances: 0 });
 		expect((await demande(id)).etat).toBe('expiree');
@@ -327,5 +338,90 @@ describe('les écrans', () => {
 		// Une demande jamais partagée : le reste est toute la demande.
 		const simple = await demanderRemplacement(base, alice, { periodes: [nuitMardi10], cibleId: null }, maintenant, reglage);
 		expect((await demandeVue(base, bruno, simple, maintenant, reglage)).demande!.partage).toEqual({ demandees: [nuitMardi10], parties: [], reste: [nuitMardi10], libresPourMoi: [nuitMardi10] });
+	});
+});
+
+describe('suites de la review', () => {
+	it('reste expiré, puis désistement : les heures rendues se reprennent', async () => {
+		const { base, chloe, bruno, ouverte, parties, demande } = await jeu();
+		const origine = await ouverte();
+		await prendrePartie(base, chloe, origine, p('09T22:00', '10T06:00'), maintenant, reglage);
+		await remplacementsDuMoment(base, '2026-11-09T18:00');
+		expect((await demande(origine)).etat).toBe('expiree');
+		const [partie] = await parties(origine);
+		await desister(base, chloe, partie!.id, '2026-11-09T19:00', reglage);
+		expect(await demande(origine)).toMatchObject({ etat: 'attente', periodes: JSON.stringify([p('09T22:00', '10T06:00')]), debut: '2026-11-09T22:00' });
+		expect(await prendrePartie(base, bruno, origine, p('09T23:00', '10T01:00'), '2026-11-09T19:30', reglage)).toBe('a_valider');
+	});
+
+	it('cloche : une demande entièrement pourvue par d’autres ne compte plus dans les non lues', async () => {
+		const { base, chef, chloe, bruno, ouverte } = await jeu();
+		const origine = await ouverte();
+		expect((await filDeNotifications(base, bruno, maintenant)).nonLues).toBe(1);
+		await prendrePartie(base, chloe, origine, p('09T22:00', '10T06:00'), maintenant, reglage);
+		await prendrePartie(base, chef, origine, p('09T18:00', '09T22:00'), maintenant, reglage);
+		const fil = await filDeNotifications(base, bruno, maintenant);
+		expect(fil.nonLues).toBe(0);
+		expect(fil.lignes.filter((l) => l.type === 'remplacement').every((l) => 'issue' in l && l.issue === 'Prise')).toBe(true);
+	});
+
+	it('cloche : un avis dit la période dont il parle, pas les périodes actuelles de la demande', async () => {
+		const { base, alice } = await jeu();
+		await demanderRemplacement(base, alice, { periodes: [nuitLundi9, nuitMardi10], cibleId: null }, maintenant, reglage);
+		await remplacementsDuMoment(base, '2026-11-09T18:00');
+		const lignes = (await filDeNotifications(base, alice, '2026-11-09T18:05')).lignes.filter((l) => l.type === 'remplacement');
+		const texte = (quoi: string) => lignes.filter((l) => 'quoi' in l && l.quoi === quoi).map((l) => ('texte' in l ? l.texte : ''));
+		expect(texte('expiree')).toEqual(['Alice Test, nuit du lundi 9 novembre']);
+		expect(texte('relance')).toEqual(['Alice Test, nuit du mardi 10 novembre']);
+	});
+
+	it('le reste d’une demande partagée se dit par ses heures : liste, cloche, relance', async () => {
+		const { base, alice, bruno, chloe, n, ouverte, textesDe } = await jeu();
+		const origine = await ouverte();
+		await prendrePartie(base, chloe, origine, p('09T18:00', '09T20:00'), maintenant, reglage);
+		const reste = 'du lundi 9 novembre, 20 h au mardi 10 novembre, 6 h';
+		expect((await remplacementsDe(base, alice, maintenant, reglage)).miennes.find((v) => v.id === origine)!.texte).toBe(reste);
+		expect((await filDeNotifications(base, bruno, maintenant)).lignes.map((l) => ('texte' in l ? l.texte : ''))).toContain(`Alice Test, ${reste}`);
+		await remplacementsDuMoment(base, '2026-11-08T08:00');
+		expect((await textesDe(n.alice)).at(-1)).toBe(`Personne n’a encore accepté votre demande, ${reste}`);
+	});
+
+	it('entièrement pourvue : dite par ses périodes demandées ; plus aucune partie en cours, elle est close', async () => {
+		const { base, alice, bruno, chloe, elodie, ouverte, parties, demande } = await jeu();
+		const origine = await ouverte();
+		await prendrePartie(base, bruno, origine, p('09T18:00', '09T22:00'), maintenant, reglage);
+		await prendrePartie(base, chloe, origine, p('09T22:00', '10T06:00'), maintenant, reglage);
+		expect((await remplacementsDe(base, alice, maintenant, reglage)).miennes.find((v) => v.id === origine)).toMatchObject({ etat: 'conclue', texte: 'du lundi 9 novembre, 18 h au mardi 10 novembre, 6 h' });
+		// La partie à valider expire à son début : celle de Chloé tient, la demande reste pourvue.
+		await remplacementsDuMoment(base, '2026-11-09T18:00');
+		expect((await demande(origine)).etat).toBe('conclue');
+		// Le chef annule la partie de Chloé : Alice redevient d'astreinte, la demande ne reste pas « Conclue ».
+		const prise = (await parties(origine)).find((x) => x.etat === 'conclue')!;
+		await annulerDemande(base, elodie, prise.id, '2026-11-09T19:00', reglage);
+		expect((await demande(prise.id)).etat).toBe('annulee');
+		expect(await demande(origine)).toMatchObject({ etat: 'annulee', motif: 'Plus aucune partie prise' });
+	});
+
+	it('une demande sur plusieurs nuits est relancée la veille de chaque nuit, une fois par jour', async () => {
+		const { base, alice, n, textesDe } = await jeu();
+		await demanderRemplacement(base, alice, { periodes: [nuitLundi9, nuitMardi10], cibleId: null }, maintenant, reglage);
+		expect(await remplacementsDuMoment(base, '2026-11-08T08:00')).toEqual({ expirees: 0, relances: 1 });
+		expect((await textesDe(n.alice)).at(-1)).toBe('Personne n’a encore accepté votre demande, nuit du lundi 9 novembre');
+		expect(await remplacementsDuMoment(base, '2026-11-08T08:10')).toEqual({ expirees: 0, relances: 0 });
+		expect(await remplacementsDuMoment(base, '2026-11-09T07:50')).toEqual({ expirees: 0, relances: 0 });
+		expect(await remplacementsDuMoment(base, '2026-11-09T08:00')).toEqual({ expirees: 0, relances: 1 });
+		expect((await textesDe(n.alice)).at(-1)).toBe('Personne n’a encore accepté votre demande, nuit du mardi 10 novembre');
+	});
+
+	it('armement : recalculé quand une partie est prise, puis retirée', async () => {
+		const { base, chloe, alice, parties } = await jeu();
+		const quand = '2026-11-05T10:00';
+		const origine = await demanderRemplacement(base, alice, { periodes: [nuitLundi9], cibleId: null }, quand, reglage);
+		const morceaux = async () => (await base.select().from(gardeArmement).where(eq(gardeArmement.tranche, nuitLundi9.debut))).map((x) => x.debut).sort();
+		await prendrePartie(base, chloe, origine, p('09T22:00', '10T02:00'), quand, reglage);
+		expect(await morceaux()).toEqual(['2026-11-09T18:00', '2026-11-09T22:00', '2026-11-10T02:00']);
+		const [partie] = await parties(origine);
+		await desister(base, chloe, partie!.id, quand, reglage);
+		expect(await morceaux()).toEqual(['2026-11-09T18:00']);
 	});
 });

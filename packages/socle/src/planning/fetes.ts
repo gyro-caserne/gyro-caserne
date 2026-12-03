@@ -9,6 +9,7 @@ import { ligneJournal } from '../journal.ts';
 import { anneePlanning, demandeRemplacement, equipe, feteCentre, gardeFeteCentre, semaineChangee } from '../schema.ts';
 import { avis as avisEquipes } from './avis.ts';
 import { avis as avisRemplacement } from '../remplacements/avis.ts';
+import { fermerOrigines } from '../remplacements/partage.ts';
 import { dAstreinte, lireContexte, periodesDe, type Contexte } from '../remplacements/contexte.ts';
 import { requeteFetes } from './plages.ts';
 import { chevauche, dePlage, jourEnLettres, texteDemande } from '../remplacements/tranches.ts';
@@ -76,7 +77,7 @@ async function effets(base: Base, acteur: Acteur, avant: FeteCentre | null, apre
 		const a = ctx.agents.find((x) => x.id === id);
 		return a ? `${a.prenom} ${a.nom}` : 'un ancien agent';
 	};
-	const textes = inutiles.map((d) => `${majuscule(texteDemande(periodesDe(d.periodes), d.creneau === 1))}, ${d.remplacantId !== null && d.etat !== 'attente' ? `${nom(d.demandeurId)} remplacé par ${nom(d.remplacantId)}` : `${nom(d.demandeurId)} cherche un remplaçant`}`);
+	const textes = inutiles.map((d) => `${majuscule(texteDemande(periodesDe(d.periodes), d.creneau === 1 || d.periodesDemandees !== null))}, ${d.remplacantId !== null && d.etat !== 'attente' ? `${nom(d.demandeurId)} remplacé par ${nom(d.remplacantId)}` : `${nom(d.demandeurId)} cherche un remplaçant`}`);
 	if (inutiles.length > 0 && !confirme) return { inutiles: textes, ecritures: [] };
 	const equipeNom = (id: number) => ctx.equipes.find((e) => e.id === id)?.nom ?? 'Une autre équipe';
 	const phrase = apres ? `${quandFete(apres)}. ${equipeNom(apres.equipeId)} d’astreinte.` : `${quandFete(avant!)}, annulée. L’astreinte suit le roulement.`;
@@ -93,7 +94,8 @@ async function effets(base: Base, acteur: Acteur, avant: FeteCentre | null, apre
 	const parRemplacement = new Set(inutiles.flatMap((d) => [d.demandeurId, d.remplacantId, d.cibleId]));
 	const jour = reference.debut.slice(0, 10);
 	const agents = ctx.agents.filter((a) => !parRemplacement.has(a.id) && ids.has(equipeLe(ctx.affectations.filter((x) => x.personneId === a.id), jour) ?? 0) && a.id !== moi).map((a) => a.id);
-	return { inutiles: textes, ecritures: [...ecritures, ...avisEquipes(base, agents, 'semaine', phrase, '/planning', maintenant)] };
+	// Des parties annulées peuvent laisser une demande partagée sans plus aucune partie : elle est close aussi.
+	return { inutiles: textes, ecritures: [...ecritures, ...(inutiles.some((d) => d.origineId !== null) ? [fermerOrigines(base, maintenant)] : []), ...avisEquipes(base, agents, 'semaine', phrase, '/planning', maintenant)] };
 }
 
 // Créer (sans `id`) ou modifier une fête à venir. Des remplacements deviendraient inutiles : rien n'est écrit, la liste est rendue ;

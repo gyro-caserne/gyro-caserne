@@ -45,7 +45,11 @@
 	function toucherBarre(e: PointerEvent) {
 		if (e.target !== barre) return;
 		const n = sousLeDoigt(e);
-		poser(Math.abs(n - minutes(debut)) <= Math.abs(n - minutes(fin)) ? 'debut' : 'fin', n);
+		const quelle = Math.abs(n - minutes(debut)) <= Math.abs(n - minutes(fin)) ? 'debut' : 'fin';
+		poser(quelle, n);
+		// La poignée amenée suit ensuite le doigt, sans le relâcher.
+		tenue = quelle;
+		barre!.setPointerCapture(e.pointerId);
 	}
 	function clavier(quelle: 'debut' | 'fin', e: KeyboardEvent) {
 		const n = minutes(quelle === 'debut' ? debut : fin);
@@ -69,8 +73,8 @@
 				role="slider"
 				tabindex="0"
 				aria-label={nom}
-				aria-valuemin={0}
-				aria-valuemax={total}
+				aria-valuemin={quelle === 'debut' ? 0 : minutes(debut) + 1}
+				aria-valuemax={quelle === 'debut' ? minutes(fin) - 1 : total}
 				aria-valuenow={minutes(valeur)}
 				aria-valuetext={texte(valeur)}
 				onpointerdown={(e) => saisir(quelle, e)}

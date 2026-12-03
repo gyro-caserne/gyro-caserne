@@ -749,7 +749,9 @@ export const avisRemplacement = sqliteTable(
 			.references(() => demandeRemplacement.id, { onDelete: 'cascade' }),
 		quoi: text('quoi', { enum: AVIS_REMPLACEMENT }).notNull(),
 		creeLe: text('cree_le').notNull(),
-		lueLe: text('lue_le')
+		lueLe: text('lue_le'),
+		// Les périodes dont parle l'avis (JSON), notées à l'écriture : celles de la demande peuvent changer ensuite (décision 0055).
+		periodes: text('periodes')
 	},
 	(t) => [check('avis_remplacement_quoi', checkDans('quoi', AVIS_REMPLACEMENT)), index('avis_remplacement_personne').on(t.personneId, t.lueLe)]
 );

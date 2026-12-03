@@ -3,7 +3,8 @@ import type { Base } from '../base.ts';
 import type { AvisRemplacement } from '../listes.ts';
 import { TITRES_AVIS } from './titres.ts';
 import { mettreEnFile } from '../notifications.ts';
-import { avisRemplacement, personne } from '../schema.ts';
+import { avisRemplacement, demandeRemplacement, personne } from '../schema.ts';
+import type { Periode } from '../planning/calendrier.ts';
 
 // Ce qu'une personne apprend d'une demande : une ligne dans sa cloche et un envoi au téléphone (sujet « remplacements »).
 
@@ -15,7 +16,8 @@ const parmi = (ids: number[]) => sql`(select value from json_each(${JSON.stringi
 // Écritures à placer dans le batch de l'action. `demandeId` : un nombre, ou la demande créée dans le même batch.
 // `si` : une condition vérifiée à l'écriture (la décision a bien été prise). `lieu` : « urgences » pour le chef de centre et l'adjoint.
 // `pressant` : sonne aussi la nuit (une demande courte, une demande expirée : le titulaire reste d'astreinte).
-export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: AvisRemplacement, texte: string, url: string, maintenant: string, si?: SQL, lieu: 'remplacements' | 'urgences' = 'remplacements', pressant = false) {
+// `periodes` : celles dont parle l'avis, pour la cloche ; sans elles, celles de la demande à l'écriture (elles peuvent changer ensuite).
+export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: AvisRemplacement, texte: string, url: string, maintenant: string, si?: SQL, lieu: 'remplacements' | 'urgences' = 'remplacements', pressant = false, periodes?: Periode[]) {
 	if (ids.length === 0) return [];
 	const qui = and(inArray(personne.id, parmi(ids)), si);
 	const prefixe = `${lieu === 'urgences' ? 'urgence:' : ''}remplacement:`;
@@ -28,7 +30,8 @@ export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: A
 					demandeId: sql<number>`${demandeId}`.as('demande_id'),
 					quoi: sql<string>`${quoi}`.as('quoi'),
 					creeLe: sql<string>`${maintenant}`.as('cree_le'),
-					lueLe: sql<string | null>`null`.as('lue_le')
+					lueLe: sql<string | null>`null`.as('lue_le'),
+					periodes: (periodes ? sql<string | null>`${JSON.stringify(periodes)}` : sql<string | null>`(select ${demandeRemplacement.periodes} from ${demandeRemplacement} where ${demandeRemplacement.id} = ${demandeId})`).as('periodes')
 				})
 				.from(personne)
 				.where(qui)

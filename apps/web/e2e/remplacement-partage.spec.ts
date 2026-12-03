@@ -67,6 +67,9 @@ test.describe.serial('remplacement partagé', () => {
 	test.afterAll(({}, info) => {
 		if (info.project.name !== 'telephone') return;
 		nettoyer();
+		// L'armement des gardes ne se recalcule que sur les 7 jours à venir : rien n'est écrit pour cette semaine-là. Par sûreté,
+		// ce qu'un geste du test aurait écrit pour ce soir-là est retiré (le réveil le recalcule).
+		if (releve) executer(`DELETE FROM alerte_garde WHERE tranche LIKE '${releve}%'; DELETE FROM garde_armement WHERE tranche LIKE '${releve}%'; DELETE FROM avis_armement WHERE url LIKE '%garde=${releve}%';`);
 	});
 
 	test('une collègue prend une partie ; la demande montre qui prend quoi et ce qui reste', async ({ page, browser }, info) => {

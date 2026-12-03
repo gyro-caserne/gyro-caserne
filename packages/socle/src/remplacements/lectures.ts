@@ -7,7 +7,7 @@ import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
 import type { EtatDemande, GenreDemande } from '../listes.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
 import { avisRemplacement, demandeRemplacement, destinataireRemplacement, manoeuvre, personne } from '../schema.ts';
-import { aCouvrir, bandesDe, candidats, debutsCourts, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, valideurs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
+import { aCouvrir, parHeures, bandesDe, candidats, debutsCourts, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, valideurs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
 import { partiesDe } from './partage.ts';
 import { texteDemande } from './tranches.ts';
 
@@ -53,7 +53,8 @@ const HISTORIQUE_MAX = 20;
 const inconnu = (id: number): Qui => ({ id, prenom: '', nom: 'Agent parti' });
 
 // La fin : la dernière période, ou le début d'une manœuvre.
-const finDe = (d: LigneDemande) => [...periodesDe(d.periodes), ...periodesDe(d.periodesCible)].reduce((f, p) => (p.fin > f ? p.fin : f), d.debut);
+// Entièrement partagée (plus de reste) : la fin de ses périodes demandées.
+const finDe = (d: LigneDemande) => [...periodesDe(d.periodes), ...periodesDe(d.periodesCible), ...periodesDe(d.periodesDemandees)].reduce((f, p) => (p.fin > f ? p.fin : f), d.debut);
 
 type Lu = { personnes: Qui[]; manoeuvres: { id: number; theme: string; debut: string }[]; destinataires: { demandeId: number; personneId: number; refuseLe: string | null }[] };
 
@@ -72,7 +73,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	const man = m(d.manoeuvreId);
 	const manCible = m(d.manoeuvreCibleId);
 	const texte =
-		d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes, d.creneau === 1);
+		d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes.length > 0 || d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees), parHeures(d));
 	let manquePourMoi: string[] = [];
 	if (pourMoi && ctx && d.genre !== 'manoeuvre') {
 		manquePourMoi = manque(ctx, d.demandeurId, moi, d.debut.slice(0, 10));
@@ -205,7 +206,7 @@ export type VueReduite = { id: number; issue: 'annulee' | 'prise' | 'expiree' | 
 function reduite(d: LigneDemande, personnes: Qui[]): VueReduite {
 	const parLeDemandeur = d.etat === 'annulee' && d.motif === null && d.trancheePar === `personne:${d.demandeurId}`;
 	const issue = parLeDemandeur ? 'annulee' : d.etat === 'expiree' ? 'expiree' : d.etat === 'a_valider' || d.etat === 'conclue' ? 'prise' : 'close';
-	return { id: d.id, issue, demandeur: parLeDemandeur ? (personnes.find((p) => p.id === d.demandeurId) ?? inconnu(d.demandeurId)) : null, texte: texteDemande(periodesDe(d.periodes), d.creneau === 1) };
+	return { id: d.id, issue, demandeur: parLeDemandeur ? (personnes.find((p) => p.id === d.demandeurId) ?? inconnu(d.demandeurId)) : null, texte: texteDemande(periodesDe(d.periodes), parHeures(d)) };
 }
 
 // Le détail d'une demande, pour qui y a part. Le demandeur d'une demande ouverte voit les disponibles, ceux qui ont ses aptitudes d'abord.
@@ -288,7 +289,7 @@ export async function remplacementsAValider(base: Base, acteur: Acteur, maintena
 // Les demandes reçues qui attendent une réponse de l'acteur (À ne pas manquer). Une requête.
 export const requetePourMoi = (base: Base, moi: number, maintenant: string) =>
 	base
-		.select({ id: demandeRemplacement.id, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, debut: demandeRemplacement.debut, prenom: personne.prenom, nom: personne.nom })
+		.select({ id: demandeRemplacement.id, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, periodesDemandees: demandeRemplacement.periodesDemandees, debut: demandeRemplacement.debut, prenom: personne.prenom, nom: personne.nom })
 		.from(destinataireRemplacement)
 		.innerJoin(demandeRemplacement, eq(demandeRemplacement.id, destinataireRemplacement.demandeId))
 		.innerJoin(personne, eq(personne.id, demandeRemplacement.demandeurId))

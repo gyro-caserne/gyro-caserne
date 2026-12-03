@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "edbf9b3a-6321-4c79-a99d-6cf3e8874157",
+  "id": "6565db7f-1f68-4304-a002-6366b97c36b6",
   "prevId": "8c1fe283-0b4c-4356-a1f5-5ab72fcfb2e0",
   "tables": {
     "abonnement_push": {
@@ -1418,6 +1418,13 @@
         },
         "lue_le": {
           "name": "lue_le",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "periodes": {
+          "name": "periodes",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -21,6 +21,8 @@ export const EN_COURS = ['attente', 'a_valider', 'conclue', 'refusee'] as const;
 const SEMAINES_PROPOSEES = 12;
 
 export const periodesDe = (json: string | null): Periode[] => (json ? (JSON.parse(json) as Periode[]) : []);
+// Dite par ses heures : un créneau, ou une demande partagée (son reste, décision 0055).
+export const parHeures = (d: { creneau: number | null; periodesDemandees: string | null }) => d.creneau === 1 || d.periodesDemandees !== null;
 
 // `court` : avec les durées du remplacement court du centre (dans le même batch).
 export async function lireContexte(base: Base, maintenant: string, reglage: Reglage, court = false) {
@@ -93,7 +95,7 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		plages: plages.map(lirePlage),
 		vacances,
 		astreintes: new Map<number, SemaineCalculee[]>(),
-		heures: new Map<number, { debuts: string[]; finsMax: string[] }>()
+		heures: new Map<number, { periodes: Periode[]; debuts: string[]; finsMax: string[] }>()
 	};
 }
 
@@ -136,23 +138,39 @@ export function astreintesDe(ctx: Contexte, id: number): SemaineCalculee[] {
 // D'astreinte sur une période : ses heures, à plat et triées par début, avec la fin la plus tardive atteinte à chaque rang.
 // Une recherche par moitiés trouve les heures qui commencent avant la fin de la période : l'une la chevauche si la plus tardive
 // finit après son début. Sans parcourir toute l'année à chaque tranche vérifiée (décision 0021).
-export function dAstreinte(ctx: Contexte, id: number, p: Periode): boolean {
+function indexHeures(ctx: Contexte, id: number) {
 	let heures = ctx.heures.get(id);
 	if (!heures) {
 		const periodes = astreintesDe(ctx, id)
 			.flatMap((s) => s.periodes)
 			.sort((a, b) => (a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : 0));
 		let plusTard = '';
-		heures = { debuts: periodes.map((x) => x.debut), finsMax: periodes.map((x) => (plusTard = x.fin > plusTard ? x.fin : plusTard)) };
+		heures = { periodes, debuts: periodes.map((x) => x.debut), finsMax: periodes.map((x) => (plusTard = x.fin > plusTard ? x.fin : plusTard)) };
 		ctx.heures.set(id, heures);
 	}
+	return heures;
+}
+// Le rang qui suit la dernière de ses heures commencée avant la fin de la période (recherche par moitiés).
+function avantLaFin(heures: { debuts: string[] }, p: Periode): number {
 	let avant = 0;
 	for (let apres = heures.debuts.length; avant < apres; ) {
 		const milieu = (avant + apres) >> 1;
 		if (heures.debuts[milieu]! < p.fin) avant = milieu + 1;
 		else apres = milieu;
 	}
+	return avant;
+}
+export function dAstreinte(ctx: Contexte, id: number, p: Periode): boolean {
+	const heures = indexHeures(ctx, id);
+	const avant = avantLaFin(heures, p);
 	return avant > 0 && heures.finsMax[avant - 1]! > p.debut;
+}
+// Ses heures d'astreinte qui chevauchent la période, par le même index : on remonte tant que la plus tardive atteinte dépasse son début.
+function astreintesSur(ctx: Contexte, id: number, p: Periode): Periode[] {
+	const heures = indexHeures(ctx, id);
+	const trouvees: Periode[] = [];
+	for (let i = avantLaFin(heures, p) - 1; i >= 0 && heures.finsMax[i]! > p.debut; i--) if (heures.periodes[i]!.fin > p.debut) trouvees.push(heures.periodes[i]!);
+	return trouvees;
 }
 
 // Qui cède et qui prend quoi dans une demande : le demandeur cède dès qu'il demande ; le remplaçant prend une fois qu'il a accepté.
@@ -205,10 +223,10 @@ export const disponible = (ctx: Contexte, id: number, periodes: Periode[], sauf:
 // ni engagé dans une autre demande (`sauf` : celle qu'on traite). Réunies dans chaque période, jamais d'une période à l'autre.
 export function libresSur(ctx: Contexte, id: number, periodes: Periode[], sauf: number | null = null): Periode[] {
 	if (!peutRemplacer(ctx, id)) return [];
-	const occupe = [...astreintesDe(ctx, id).flatMap((s) => s.periodes), ...(ctx.engages.get(id) ?? []).filter((e) => e.demandeId !== sauf).map((e) => e.periode)];
+	const engage = (ctx.engages.get(id) ?? []).filter((e) => e.demandeId !== sauf).map((e) => e.periode);
 	return periodes.flatMap((p) => {
 		const libres = morceaux(ctx, [p]).filter((m) => !enVacances(ctx.vacances, id, m));
-		return reunir(soustraire(libres, occupe.filter((o) => chevauche(o, p))));
+		return reunir(soustraire(libres, [...astreintesSur(ctx, id, p), ...engage.filter((o) => chevauche(o, p))]));
 	});
 }
 

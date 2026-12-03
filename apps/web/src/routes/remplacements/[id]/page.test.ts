@@ -52,6 +52,9 @@ describe('page d’une demande', () => {
 		expect(html).toContain('Une partie seulement');
 		expect(html).toMatch(/role="slider"[^>]*aria-label="Début"[^>]*aria-valuetext="23 h"/);
 		expect(html).toMatch(/role="slider"[^>]*aria-label="Fin"[^>]*aria-valuetext="6 h"/);
+		// Chaque poignée est bornée par l'autre : le début s'arrête une minute avant la fin, et inversement.
+		expect(html).toMatch(/aria-label="Début" aria-valuemin="0" aria-valuemax="419"/);
+		expect(html).toMatch(/aria-label="Fin" aria-valuemin="1" aria-valuemax="420"/);
 		expect(html).toContain('Tout le reste');
 		expect(html).toContain('Jusqu’à 3 h');
 		expect(html).toContain('À partir de 3 h');
