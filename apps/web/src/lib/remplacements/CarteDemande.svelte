@@ -36,6 +36,7 @@
 	<!-- Sur la page d'un court refusé, la frise dit déjà par qui. -->
 	{#if v.motif && v.etat !== 'conclue' && (detail || !v.court)}<p class="motif">Motif : {v.motif}</p>{/if}
 	{#if reste}<p class="suite">{reste}</p>{/if}
+	{#if v.gestes.prendrePartie && !v.gestes.accepter && v.partage}<p class="doux">Vous êtes libre {texteDemande(v.partage.libresPourMoi, true)}.</p>{/if}
 	{#if v.gestes.accepter && v.manquePourMoi.length > 0}
 		<p class="avertissement"><strong>Attention :</strong> il vous manque {v.manquePourMoi.join(', ')}. {v.court ? 'Si vous acceptez, le chef de garde en est prévenu et peut refuser jusqu’au début.' : 'Si vous acceptez, le chef de garde devra valider.'}</p>
 	{/if}
@@ -47,6 +48,9 @@
 					<input type="hidden" name="id" value={v.id} />
 					<button type="submit" class="bouton principal">Accepter<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></button>
 				</form>
+			{/if}
+			{#if v.gestes.prendrePartie && detail}
+				<a class="bouton {v.gestes.accepter ? 'secondaire' : 'principal'}" href="/remplacements/{v.id}?partie#partie">Une partie<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></a>
 			{/if}
 			{#if v.gestes.refuser}
 				<form method="POST" action="?/refuser" use:enhance>

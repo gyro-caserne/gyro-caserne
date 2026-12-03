@@ -13,7 +13,9 @@
 		inputmode,
 		requis = false,
 		maxlength,
-		lignes
+		lignes,
+		min,
+		max
 	}: {
 		id: string;
 		libelle: string;
@@ -29,6 +31,9 @@
 		maxlength?: number;
 		// Plusieurs lignes : une zone de texte de cette hauteur.
 		lignes?: number;
+		// Une date ou une heure : les bornes proposées par le sélecteur.
+		min?: string;
+		max?: string;
 	} = $props();
 
 	const idAide = $derived(`${id}-aide`);
@@ -53,6 +58,8 @@
 		{inputmode}
 		required={requis}
 		{maxlength}
+		{min}
+		{max}
 		bind:value={valeur}
 		aria-invalid={erreur ? 'true' : undefined}
 		aria-describedby={decrit}

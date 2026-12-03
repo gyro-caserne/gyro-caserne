@@ -44,6 +44,20 @@ describe('/remplacements', () => {
 		await expect(envoyer(actionsDetail, 'desister', locaux(jeu.base, jeu.bruno), [['id', String(id)]], { id: String(id) })).rejects.toMatchObject({ status: 303, location: '/remplacements?fait=desister' });
 	});
 
+	it('une partie : Bruno prend le début de la nuit depuis la page de la demande ; la demande montre ce qui reste', async () => {
+		const jeu = await preparer();
+		const nuit = await premiereNuit(jeu);
+		await envoyer(actionsDemander, 'default', locaux(jeu.base, jeu.alice), [['periode', `${nuit.debut}|${nuit.fin}`], ['pour', 'tous']]).catch(() => null);
+		const { pourMoi } = await charger(load, locaux(jeu.base, jeu.bruno));
+		const id = String(pourMoi[0].id);
+		const plusTard = (m: string, h: number) => new Date(Date.parse(`${m}:00Z`) + h * 3_600_000).toISOString().slice(0, 16);
+		const fin = plusTard(nuit.debut, 2);
+		expect(await envoyer(actionsDetail, 'prendrePartie', locaux(jeu.base, jeu.bruno), [['id', id], ['debut', nuit.debut], ['fin', fin]], { id })).toEqual({ succes: expect.stringMatching(/^Partie prise\./) });
+		expect(await envoyer(actionsDetail, 'prendrePartie', locaux(jeu.base, jeu.chef), [['id', id], ['debut', nuit.debut], ['fin', fin]], { id })).toMatchObject({ status: 400, data: { message: 'Choisissez des heures encore à pourvoir, dans une seule période.' } });
+		const vue = await charger(detail, locaux(jeu.base, jeu.alice), `/remplacements/${id}`, { id });
+		expect(vue.demande.partage).toMatchObject({ demandees: [{ debut: nuit.debut, fin: nuit.fin }], reste: [{ debut: fin, fin: nuit.fin }], parties: [{ prenom: 'Bruno' }] });
+	});
+
 	it('refuser depuis la page de la demande, qui ne regarde alors plus l’agent : retour à la liste, avec le résultat', async () => {
 		const jeu = await preparer();
 		const nuit = await premiereNuit(jeu);

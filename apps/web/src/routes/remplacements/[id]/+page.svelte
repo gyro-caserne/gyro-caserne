@@ -1,6 +1,8 @@
 <script lang="ts">
 	import CarteDemande from '#lib/remplacements/CarteDemande.svelte';
 	import Frise from '#lib/remplacements/Frise.svelte';
+	import BarrePeriode from '#lib/remplacements/BarrePeriode.svelte';
+	import PrendrePartie from '#lib/remplacements/PrendrePartie.svelte';
 	import { frise, majuscule, phraseIssue, titreDemande } from '#lib/remplacements/textes.ts';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Visage from '#lib/ui/Visage.svelte';
@@ -51,6 +53,29 @@
 		{/if}
 
 		<CarteDemande {v} detail={false} niveau={2} />
+
+		{#if v.partage && (v.partage.parties.length > 0 || v.gestes.prendrePartie)}
+			<section class="carte partage" aria-labelledby="titre-partage">
+				<h2 id="titre-partage" class="rubrique">Qui prend quoi</h2>
+				<BarrePeriode partage={v.partage} creneau={v.creneau} />
+				{#if v.moi === 'demandeur' || v.moi === 'valideur'}
+					<ul role="list" class="parties">
+						{#each v.partage.parties as x (x.id)}<li><a href="/remplacements/{x.id}">Voir la partie de {x.prenom} {x.nom}</a></li>{/each}
+					</ul>
+				{/if}
+			</section>
+		{/if}
+
+		{#if v.gestes.prendrePartie && v.partage}
+			<details class="plus carte" id="partie" open={!v.gestes.accepter || data.partie}>
+				<summary>{v.gestes.accepter ? 'Une partie seulement' : 'Prendre une partie'}</summary>
+				<PrendrePartie id={v.id} libres={v.partage.libresPourMoi} toutLeReste={v.partage.libresPourMoi.length === v.partage.reste.length && v.partage.libresPourMoi.every((p, i) => p.debut === v.partage!.reste[i]?.debut && p.fin === v.partage!.reste[i]?.fin)} />
+			</details>
+		{/if}
+
+		{#if v.origineId}
+			<p class="doux"><a href="/remplacements/{v.origineId}">Voir toute la demande</a>, partagée entre plusieurs collègues.</p>
+		{/if}
 
 		{#if v.moi === 'demandeur' && v.ouverte && v.etat === 'attente'}
 			<section class="disponibles" aria-labelledby="titre-disponibles">
@@ -108,10 +133,19 @@
 		border-radius: var(--rayon-grand);
 	}
 	.disponibles,
-	.groupe {
+	.groupe,
+	.partage {
 		display: flex;
 		flex-direction: column;
 		gap: var(--espace-12);
+	}
+	.parties {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espace-4);
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 	.rubrique,
 	h3 {

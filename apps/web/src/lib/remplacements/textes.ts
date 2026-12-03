@@ -25,6 +25,8 @@ export function phraseIssue(r: VueReduite): string {
 export function titreDemande(v: VueDemande): string {
 	if (v.genre === 'manoeuvre') return v.moi === 'demandeur' ? `Échange de manœuvre avec ${nom(v.cible)}` : `${nom(v.demandeur)} propose d’échanger une manœuvre`;
 	if (v.genre === 'echange') return v.moi === 'demandeur' ? `Échange avec ${nom(v.cible)}` : `${nom(v.demandeur)} propose un échange`;
+	// Partagée entre plusieurs collègues (décision 0055).
+	if (v.moi === 'demandeur' && v.partage && v.partage.parties.length > 0) return v.partage.reste.length > 0 ? 'En partie pourvue' : 'Entièrement pourvue';
 	if (v.moi === 'demandeur') return v.remplacant ? `Remplacé par ${nom(v.remplacant)}` : v.cible ? `Demandé à ${nom(v.cible)}` : 'Ouverte à tous les disponibles';
 	if (v.moi === 'remplacant') return `Je remplace ${nom(v.demandeur)}`;
 	return v.remplacant ? `${nom(v.remplacant)} remplace ${nom(v.demandeur)}` : `${nom(v.demandeur)} cherche un remplaçant`;
@@ -46,6 +48,10 @@ export type Pas = { libelle: string; etat: 'fait' | 'en-cours' | 'a-venir' | 'ar
 export function frise(v: VueDemande): Pas[] {
 	const qui = v.remplacant ?? v.cible;
 	const pas: Pas[] = [{ libelle: v.genre === 'remplacement' ? 'Envoyée' : 'Proposée', etat: 'fait' }];
+	// Partagée : les parties prises, puis le reste.
+	const n = v.partage?.parties.length ?? 0;
+	if (n > 0 && (v.etat === 'attente' || v.etat === 'conclue'))
+		return [...pas, { libelle: n === 1 ? 'Une partie prise' : `${n} parties prises`, etat: 'fait' }, v.partage!.reste.length > 0 ? { libelle: 'Reste à pourvoir', etat: 'en-cours' } : { libelle: 'Tout est pris', etat: 'fait' }];
 	const acceptee = v.remplacant !== null && !['attente', 'refusee'].includes(v.etat);
 	// Refusée par le collègue visé : le demandeur peut encore l'ouvrir à tous, elle n'est pas finie.
 	if (v.etat === 'refusee') {
@@ -59,3 +65,12 @@ export function frise(v: VueDemande): Pas[] {
 	pas.push({ libelle: 'Conclue', etat: v.etat === 'conclue' ? 'fait' : 'a-venir' });
 	return pas;
 }
+
+// Une heure de la barre d'une période : « 23 h », « 3 h 30 », « minuit ».
+export function heureCourte(moment: string): string {
+	const [h, m] = moment.slice(11, 16).split(':');
+	if (h === '00' && m === '00') return 'minuit';
+	return `${Number(h)} h${m === '00' ? '' : ` ${m}`}`;
+}
+// « de 3 h à 7 h » ; un autre jour que le début : « de 22 h à 6 h ».
+export const dePartie = (p: { debut: string; fin: string }) => `de ${heureCourte(p.debut)} à ${heureCourte(p.fin)}`;
