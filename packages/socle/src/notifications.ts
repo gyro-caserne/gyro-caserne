@@ -275,7 +275,7 @@ function issueAvis(quoi: AvisRemplacement, etat: EtatDemande, remplacantId: numb
 	return etat === 'annulee' ? 'Annulée' : etat === 'expiree' ? 'Expirée' : etat === 'refusee' ? 'Refusée' : null;
 }
 const avisTrancheSql = (qui: number | SQL) =>
-	sql`${avisRemplacement.quoi} = 'recue' and exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${avisRemplacement.demandeId} and (${demandeRemplacement.etat} in ('annulee', 'expiree', 'refusee') or (${demandeRemplacement.etat} in ('a_valider', 'conclue') and ${demandeRemplacement.remplacantId} <> ${qui})))`;
+	sql`${avisRemplacement.quoi} = 'recue' and exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${avisRemplacement.demandeId} and (${demandeRemplacement.etat} in ('annulee', 'expiree', 'refusee') or (${demandeRemplacement.etat} in ('a_valider', 'conclue') and coalesce(${demandeRemplacement.remplacantId}, 0) <> ${qui})))`;
 
 // Les non-lues de `qui` (un identifiant, ou la colonne d'une requête) : publications et commentaires, et les avis.
 // Un avis de demande reçue puis tranchée sans `qui` ne compte plus.
@@ -308,7 +308,7 @@ const avisDe = (base: Base, moi: number) =>
 // Les avis de remplacement reçus par la personne, les plus récents d'abord.
 const avisRemplacementsDe = (base: Base, moi: number) =>
 	base
-		.select({ id: avisRemplacement.id, demandeId: avisRemplacement.demandeId, quoi: avisRemplacement.quoi, creeLe: avisRemplacement.creeLe, lueLe: avisRemplacement.lueLe, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, creneau: demandeRemplacement.creneau, etat: demandeRemplacement.etat, remplacantId: demandeRemplacement.remplacantId, prenom: personne.prenom, nom: personne.nom })
+		.select({ id: avisRemplacement.id, demandeId: avisRemplacement.demandeId, quoi: avisRemplacement.quoi, creeLe: avisRemplacement.creeLe, lueLe: avisRemplacement.lueLe, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, creneau: demandeRemplacement.creneau, etat: demandeRemplacement.etat, remplacantId: demandeRemplacement.remplacantId, prenom: personne.prenom, nom: personne.nom, periodesAvis: sql<string | null>`${avisRemplacement.periodes}`.as('periodes_avis'), periodesDemandees: demandeRemplacement.periodesDemandees })
 		.from(avisRemplacement)
 		.innerJoin(demandeRemplacement, eq(demandeRemplacement.id, avisRemplacement.demandeId))
 		.innerJoin(personne, eq(personne.id, demandeRemplacement.demandeurId))
@@ -399,7 +399,8 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 			demandeId: a.demandeId,
 			quoi: a.quoi,
 			titre: TITRES_AVIS[a.quoi],
-			texte: `${a.prenom} ${a.nom}, ${a.genre === 'manoeuvre' ? 'échange de manœuvre' : texteDemande(JSON.parse(a.periodes), a.creneau === 1)}`,
+			// Les périodes dont parle l'avis (notées à son écriture), sinon celles de la demande ; une demande partagée se dit par ses heures.
+			texte: `${a.prenom} ${a.nom}, ${a.genre === 'manoeuvre' ? 'échange de manœuvre' : texteDemande(JSON.parse(a.periodesAvis ?? a.periodes), a.creneau === 1 || a.periodesDemandees !== null)}`,
 			issue,
 			creeLe: a.creeLe,
 			lue: a.lueLe !== null || issue !== null

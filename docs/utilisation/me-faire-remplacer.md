@@ -7,6 +7,8 @@
 
 La page de la demande montre où elle en est : envoyée, acceptée, validée par le chef si une aptitude manque, conclue. Tant que personne n'a accepté, vous pouvez l'annuler. Si votre collègue refuse, « Ouvrir à tous » l'envoie aux disponibles.
 
+Vos collègues peuvent aussi en prendre une partie (Marc jusqu'à 23 h, Julie de 23 h à 3 h). La page montre alors, sur une barre et en toutes lettres, qui prend quoi et ce qui reste à pourvoir. Vous restez d'astreinte sur ce que personne ne prend. Vous pouvez annuler le reste ; les parties prises restent.
+
 Une fois conclu, mettez à jour votre disponibilité dans l'appli du SDIS : c'est elle qui fait foi pour l'alerte.
 
 Pour échanger avec un collègue : « Me faire remplacer » → « Échanger avec un collègue » : votre période, le collègue, sa période, vérifier.

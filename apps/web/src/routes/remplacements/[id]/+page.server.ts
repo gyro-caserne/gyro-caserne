@@ -12,8 +12,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const id = /^\d{1,9}$/.test(params.id) ? Number(params.id) : 0;
 	try {
 		const lue = await demandeVue(locals.base, acteur, id, maintenantParis(), centre.astreinte);
-		if ('reduite' in lue) return { reduite: lue.reduite, demande: null, disponibles: [], recue: null, valideurs: [], envoyee: false };
-		return { reduite: null, ...lue, envoyee: url.searchParams.has('envoyee') };
+		if ('reduite' in lue) return { reduite: lue.reduite, demande: null, disponibles: [], recue: null, valideurs: [], envoyee: false, partie: false };
+		// `?partie` : venu de « Une partie », le choix d'une partie s'ouvre d'emblée.
+		return { reduite: null, ...lue, envoyee: url.searchParams.has('envoyee'), partie: url.searchParams.has('partie') };
 	} catch (erreur) {
 		if (erreur instanceof DonneeInvalide) error(404, 'Demande introuvable');
 		if (erreur instanceof RefusDroit) error(403, erreur.message);

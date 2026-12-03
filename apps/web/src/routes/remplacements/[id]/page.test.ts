@@ -5,7 +5,7 @@ import type { VueDemande } from '@gyro-caserne/socle';
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 const { default: Page } = await import('./+page.svelte');
 
-const gestes = { accepter: false, refuser: false, ouvrir: false, annuler: true, desister: false, valider: false, refuserApresCoup: false };
+const gestes = { accepter: false, prendrePartie: false, refuser: false, ouvrir: false, annuler: true, desister: false, valider: false, refuserApresCoup: false };
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Test' };
 const demande = (v: Partial<VueDemande> = {}) =>
 	({
@@ -38,6 +38,40 @@ const demande = (v: Partial<VueDemande> = {}) =>
 const page = (data: Record<string, unknown>) => render(Page as any, { props: { data: { disponibles: [], recue: 3, valideurs: [], envoyee: false, ...data }, form: null } }).body;
 
 describe('page d’une demande', () => {
+	it('partagée : la barre et le texte disent qui prend quoi et ce qui reste ; pour un destinataire, prendre une partie', () => {
+		const partage = {
+			demandees: [{ debut: '2026-11-09T18:00', fin: '2026-11-10T06:00' }],
+			parties: [{ id: 9, periodes: [{ debut: '2026-11-09T18:00', fin: '2026-11-09T23:00' }], prenom: 'Marc', nom: 'Petit', etat: 'conclue' as const }],
+			reste: [{ debut: '2026-11-09T23:00', fin: '2026-11-10T06:00' }],
+			libresPourMoi: [{ debut: '2026-11-09T23:00', fin: '2026-11-10T06:00' }]
+		};
+		const html = page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, accepter: true, prendrePartie: true } }) });
+		expect(html).toContain('Nuit du lundi 9 novembre, de 18 h à 6 h');
+		expect(html).toMatch(/Marc Petit<\/span><span class="heures[^"]*">de 18 h à 23 h/);
+		expect(html).toMatch(/Reste à pourvoir<\/span><span class="heures[^"]*">de 23 h à 6 h/);
+		expect(html).toContain('Une partie seulement');
+		expect(html).toMatch(/role="slider"[^>]*aria-label="Début"[^>]*aria-valuetext="23 h"/);
+		expect(html).toMatch(/role="slider"[^>]*aria-label="Fin"[^>]*aria-valuetext="6 h"/);
+		// Chaque poignée est bornée par l'autre : le début s'arrête une minute avant la fin, et inversement.
+		expect(html).toMatch(/aria-label="Début" aria-valuemin="0" aria-valuemax="419"/);
+		expect(html).toMatch(/aria-label="Fin" aria-valuemin="1" aria-valuemax="420"/);
+		expect(html).toContain('Tout le reste');
+		expect(html).toContain('Jusqu’à 3 h');
+		expect(html).toContain('À partir de 3 h');
+		expect(html).toContain('Prendre de 23 h à 6 h');
+		expect(html).toContain('name="debut"');
+		// Libre sur une partie seulement : pas de « Tout », la partie est ouverte d'emblée.
+		const seulement = page({ demande: demande({ moi: 'destinataire', partage, origineId: null, gestes: { ...gestes, annuler: false, prendrePartie: true } }) });
+		expect(seulement).toMatch(/<details class="plus carte[^"]*" id="partie" open/);
+		expect(seulement).toContain('Prendre une partie');
+	});
+
+	it('une partie prise : le lien vers toute la demande', () => {
+		const html = page({ demande: demande({ etat: 'conclue', remplacant: bruno, creneau: true, origineId: 3, partage: null, moi: 'remplacant', gestes: { ...gestes, annuler: false } }) });
+		expect(html).toContain('href="/remplacements/3"');
+		expect(html).toContain('Voir toute la demande');
+	});
+
 	it('juste envoyée : le dit ; la frise montre où elle en est ; les gestes possibles', () => {
 		const html = page({ demande: demande(), envoyee: true });
 		expect(html).toContain('Demande envoyée.');

@@ -57,7 +57,8 @@ export { aptitudesDe, aptitudesEtListe, APTITUDES_PAR_DEFAUT, donnerAptitude, en
 export { armement, armementDuCentre, enginTemoin, enregistrerArmement, LIBELLES_NIVEAU, LIBELLES_POSTE, lireArmement, NIVEAUX, POSTES, postesDe, type Engin, type Niveau, type Poste, type Postes, type ReglageArmement } from './armement.ts';
 export { chevauche as chevauchePeriode, dePlage, reunir, soustraire, texteCreneau, texteDemande, texteTranche, tranchesDe } from './remplacements/tranches.ts';
 export { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, echangerPlace, manoeuvresEchangeables, ouvrirATous, proposerEchange, proposerEchangeManoeuvre, refuserApresCoup, refuserDemande, refuserValidation, valider } from './remplacements/demandes.ts';
-export { demandeVue, nombreRemplacementsAValider, pourDemander, pourDemanderCourt, pourDemanderCreneau, remplacementsAValider, remplacementsDe, type Gestes, type Qui, type VueDemande, type VueReduite } from './remplacements/lectures.ts';
+export { demandeVue, nombreRemplacementsAValider, pourDemander, pourDemanderCourt, pourDemanderCreneau, remplacementsAValider, remplacementsDe, type Gestes, type Partage, type Qui, type VueDemande, type VueReduite } from './remplacements/lectures.ts';
+export { prendrePartie } from './remplacements/partage.ts';
 export { bandesDe, candidats, disponibles, lireContexte, mesTranches, tranchesDuJour, type EtatTranche } from './remplacements/contexte.ts';
 export { remplacementsDuMoment } from './remplacements/moment.ts';
 export { chargerAptitudesFictives, chargerRemplacementsFictifs } from './remplacements/fictif.ts';

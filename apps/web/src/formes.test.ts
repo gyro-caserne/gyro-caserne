@@ -173,6 +173,18 @@ describe('direction B', () => {
 		expect(source('app.css')).toContain("@import '@fontsource/barlow/700.css';");
 	});
 
+	it('la plage d’heures : deux curseurs ARIA, une cible de 44 px, un trait d’encre sans pilule, doublée des champs Début et Fin', () => {
+		const plage = source('lib/ui/Plage.svelte');
+		expect(plage).toMatch(/role="slider"/);
+		expect(plage).toMatch(/aria-valuetext=/);
+		expect(plage).toMatch(/\.poignee \{[^}]*width: var\(--cible\);[^}]*height: var\(--cible\);/);
+		expect(plage).toMatch(/\.trait \{[^}]*background: var\(--encre\);/);
+		expect(plage).not.toMatch(/999px|transition|animation|box-shadow/);
+		const partie = source('lib/remplacements/PrendrePartie.svelte');
+		expect(partie).toMatch(/<Plage /);
+		expect(partie).toMatch(/libelle="Début"[\s\S]*libelle="Fin"/);
+	});
+
 	it('aucun halo coloré sous un bouton', () => {
 		expect(relever(/box-shadow:[^;]*--rouge[^;]*;/g)).toEqual([]);
 	});

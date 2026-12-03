@@ -40,7 +40,7 @@ import { load as planning } from './planning/+page.server';
 import { actions as actionsPreparer, load as preparer } from './planning/preparer/+page.server';
 import { load as pageManoeuvre } from './planning/preparer/manoeuvre/+page.server';
 import { actions as actionsRemplacements, load as remplacements } from './remplacements/+page.server';
-import { load as demandeRemplacementPage } from './remplacements/[id]/+page.server';
+import { actions as actionsDemandeRemplacement, load as demandeRemplacementPage } from './remplacements/[id]/+page.server';
 import { actions as actionsDemander, load as pageDemander } from './remplacements/demander/+page.server';
 import { load as pageEchangeManoeuvre } from './remplacements/manoeuvre/+page.server';
 import { load as pageCourt } from './remplacements/court/+page.server';
@@ -928,6 +928,17 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 			await (remplacements as any)({ locals, url: new URL('http://localhost/remplacements') });
 		});
 		expect(accepter, 'accepter').toBeLessThanOrEqual(BUDGET);
+		// Une partie de l'autre demande (la première heure du créneau) : pas une requête de plus que « Tout ».
+		const { pourMoi: encore } = await (remplacements as any)({ locals, url: new URL('http://localhost/remplacements') });
+		const autreDemande = encore[0];
+		const debutPartie = autreDemande.periodes[0].debut as string;
+		const finPartie = decale(debutPartie, 1);
+		const partie = await compter(async () => {
+			expect(await (actionsDemandeRemplacement as any).prendrePartie({ locals, request: new Request('http://x', { method: 'POST', body: new URLSearchParams([['id', String(autreDemande.id)], ['debut', debutPartie], ['fin', finPartie]]) }) })).toMatchObject({ succes: expect.any(String) });
+			await (racine as any)({ depends: () => {}, locals });
+			await (remplacements as any)({ locals, url: new URL('http://localhost/remplacements') });
+		});
+		expect(partie, 'prendre une partie').toBeLessThanOrEqual(accepter);
 		const detail = await compter(async () => {
 			await (racine as any)({ depends: () => {}, locals: deLAgent });
 			await (demandeRemplacementPage as any)({ locals: deLAgent, params: { id }, url: new URL(`http://localhost/remplacements/${id}?envoyee`) });

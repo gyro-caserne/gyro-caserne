@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import centre from '$centre';
-import { accepterDemande, annulerDemande, desister, DonneeInvalide, ouvrirATous, RefusDroit, refuserApresCoup, refuserDemande, refuserValidation, valider, type Acteur } from '@gyro-caserne/socle';
+import { accepterDemande, annulerDemande, desister, DonneeInvalide, ouvrirATous, prendrePartie, RefusDroit, refuserApresCoup, refuserDemande, refuserValidation, valider, type Acteur } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 
 export function exigerConnecte(locals: App.Locals): Acteur {
@@ -52,6 +52,18 @@ export const gestesRemplacement = {
 			return refus(erreur);
 		}
 		return { succes: etat === 'a_valider' ? 'Accepté. Le chef de garde doit maintenant valider. Vous serez prévenu.' : 'Accepté. C’est conclu. Pensez à mettre à jour votre disponibilité dans l’appli du SDIS.' };
+	},
+	// Une partie d'une demande : début et fin à la minute (décision 0055).
+	prendrePartie: async ({ locals, request }: { locals: App.Locals; request: Request }) => {
+		const acteur = exigerConnecte(locals);
+		const formulaire = await request.formData();
+		let etat: string;
+		try {
+			etat = await prendrePartie(locals.base, acteur, idDe(formulaire.get('id')), { debut: formulaire.get('debut'), fin: formulaire.get('fin') }, m(), r);
+		} catch (erreur) {
+			return refus(erreur);
+		}
+		return { succes: etat === 'a_valider' ? 'Partie prise. Le chef de garde doit maintenant valider. Vous serez prévenu.' : 'Partie prise. C’est conclu. Pensez à mettre à jour votre disponibilité dans l’appli du SDIS.' };
 	},
 	refuser: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => refuserDemande(b, a, id, m(), r), RESULTATS.refuser),
 	ouvrir: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => ouvrirATous(b, a, id, m(), r), 'Demande ouverte à tous les disponibles.'),

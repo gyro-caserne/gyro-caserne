@@ -7,3 +7,5 @@ Pour les chefs de garde (et le chef de centre ou l'adjoint quand l'équipe n'a p
 3. Appuyez sur « Valider ». Pour refuser : « Refuser », un motif si vous voulez (il va aux deux agents), puis « Refuser le remplacement ».
 
 Refusée, la demande repart et les deux agents sont prévenus. Sans décision au début de la période, elle expire : le titulaire reste responsable.
+
+Une demande prise en plusieurs parties : chaque partie se valide à part, avec l'aptitude qui manque sur ses seules heures. Refusée, la partie revient dans la demande et ses heures redeviennent à prendre.

@@ -47,6 +47,13 @@ export function reunir(periodes: Periode[]): Periode[] {
 	return unies;
 }
 
+// Le reste d'une demande partagée, une partie rendue : ses heures se recollent au reste, sans jamais passer d'une période
+// demandée à la suivante (un morceau reste dans une seule période).
+export function recoller(reste: Periode[], rendues: Periode[], demandees: Periode[]): Periode[] {
+	const tout = [...reste, ...rendues];
+	return demandees.flatMap((d) => reunir(tout.filter((p) => d.debut <= p.debut && p.fin <= d.fin)));
+}
+
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const jourEnLettres = (moment: string) => `${JOURS[rangDuJour(moment.slice(0, 10))]} ${Number(moment.slice(8, 10)) === 1 ? '1er' : Number(moment.slice(8, 10))} ${MOIS[Number(moment.slice(5, 7)) - 1]}`;

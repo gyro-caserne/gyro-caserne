@@ -7,13 +7,17 @@ import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
 import type { EtatDemande, GenreDemande } from '../listes.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
 import { avisRemplacement, demandeRemplacement, destinataireRemplacement, manoeuvre, personne } from '../schema.ts';
-import { aCouvrir, bandesDe, candidats, debutsCourts, disponibles, EN_COURS, exigerCreneau, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, valideurs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
+import { aCouvrir, parHeures, bandesDe, candidats, debutsCourts, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, valideurs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
+import { partiesDe } from './partage.ts';
 import { texteDemande } from './tranches.ts';
 
 // Ce que montrent les écrans : Pour moi, Mes demandes, À valider, l'historique, le détail d'une demande.
 
 export type Qui = { id: number; prenom: string; nom: string };
-export type Gestes = { accepter: boolean; refuser: boolean; ouvrir: boolean; annuler: boolean; desister: boolean; valider: boolean; refuserApresCoup: boolean };
+export type Gestes = { accepter: boolean; prendrePartie: boolean; refuser: boolean; ouvrir: boolean; annuler: boolean; desister: boolean; valider: boolean; refuserApresCoup: boolean };
+// Une demande de gardes ou d'un créneau (décision 0055) : ses périodes demandées, les parties prises, le reste à pourvoir
+// et, pour un destinataire, les heures du reste où il est libre.
+export type Partage = { demandees: Periode[]; parties: { id: number; periodes: Periode[]; prenom: string; nom: string; etat: EtatDemande }[]; reste: Periode[]; libresPourMoi: Periode[] };
 export type VueDemande = {
 	id: number;
 	genre: GenreDemande;
@@ -40,17 +44,23 @@ export type VueDemande = {
 	moi: 'demandeur' | 'remplacant' | 'destinataire' | 'valideur' | null;
 	manquePourMoi: string[];
 	gestes: Gestes;
+	// Une partie prise : sa demande d'origine.
+	origineId: number | null;
+	partage: Partage | null;
 };
 
 const HISTORIQUE_MAX = 20;
 const inconnu = (id: number): Qui => ({ id, prenom: '', nom: 'Agent parti' });
 
 // La fin : la dernière période, ou le début d'une manœuvre.
-const finDe = (d: LigneDemande) => [...periodesDe(d.periodes), ...periodesDe(d.periodesCible)].reduce((f, p) => (p.fin > f ? p.fin : f), d.debut);
+// Entièrement partagée (plus de reste) : la fin de ses périodes demandées.
+const finDe = (d: LigneDemande) => [...periodesDe(d.periodes), ...periodesDe(d.periodesCible), ...periodesDe(d.periodesDemandees)].reduce((f, p) => (p.fin > f ? p.fin : f), d.debut);
 
 type Lu = { personnes: Qui[]; manoeuvres: { id: number; theme: string; debut: string }[]; destinataires: { demandeId: number; personneId: number; refuseLe: string | null }[] };
 
-function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte | null, maintenant: string): VueDemande {
+// `detail` : la page d'une demande, qui dit où l'agent est libre dans le reste. Une liste ne le calcule pas : il faudrait les semaines
+// d'astreinte, que les listes ne calculent jamais (décision 0021) ; elle propose « Accepter » et « Une partie ».
+function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte | null, maintenant: string, detail = false): VueDemande {
 	const qui = (id: number | null) => (id === null ? null : (lu.personnes.find((p) => p.id === id) ?? inconnu(id)));
 	const m = (id: number | null) => lu.manoeuvres.find((x) => x.id === id) ?? null;
 	const avenir = d.debut > maintenant;
@@ -63,13 +73,35 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	const man = m(d.manoeuvreId);
 	const manCible = m(d.manoeuvreCibleId);
 	const texte =
-		d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes, d.creneau === 1);
+		d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes.length > 0 || d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees), parHeures(d));
 	let manquePourMoi: string[] = [];
 	if (pourMoi && ctx && d.genre !== 'manoeuvre') {
 		manquePourMoi = manque(ctx, d.demandeurId, moi, d.debut.slice(0, 10));
 		if (d.genre === 'echange' && periodesCible[0]) manquePourMoi = [...new Set([...manquePourMoi, ...manque(ctx, moi, d.demandeurId, periodesCible[0].debut.slice(0, 10))])];
 	}
 	const enCours = (EN_COURS as readonly string[]).includes(d.etat);
+	// Entièrement partagée : plus rien à prendre, chaque partie se gère à part.
+	const pleine = d.etat === 'conclue' && d.remplacantId === null && d.genre === 'remplacement';
+	let partage: Partage | null = null;
+	let toutPourMoi = true;
+	let partageable = false;
+	if (ctx && d.genre === 'remplacement' && d.court !== 1 && d.origineId === null) {
+		const reste = d.etat === 'attente' ? periodes : [];
+		const aPrendre = reste.filter((p) => p.debut > maintenant);
+		const libresPourMoi = detail && pourMoi && aPrendre.length > 0 ? libresSur(ctx, moi, aPrendre, d.id) : [];
+		// Libre sur une partie seulement : il ne prend pas « Tout ».
+		toutPourMoi = libresPourMoi.length === 0 || disponible(ctx, moi, aCouvrir(ctx, d), d.id);
+		partageable = pourMoi && aPrendre.length > 0 && (!detail || libresPourMoi.length > 0);
+		partage = {
+			demandees: d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees),
+			parties: partiesDe(ctx, d.id).map((x) => {
+				const r = qui(x.remplacantId)!;
+				return { id: x.id, periodes: periodesDe(x.periodes), prenom: r.prenom, nom: r.nom, etat: x.etat };
+			}),
+			reste,
+			libresPourMoi
+		};
+	}
 	return {
 		id: d.id,
 		genre: d.genre,
@@ -93,11 +125,14 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 		ouverte: d.genre === 'remplacement' && d.cibleId === null,
 		moi: d.demandeurId === moi ? 'demandeur' : d.remplacantId === moi ? 'remplacant' : recue || d.cibleId === moi ? 'destinataire' : estValideur ? 'valideur' : null,
 		manquePourMoi,
+		origineId: d.origineId,
+		partage,
 		gestes: {
-			accepter: pourMoi,
+			accepter: pourMoi && toutPourMoi,
+			prendrePartie: partageable,
 			refuser: pourMoi,
 			ouvrir: avenir && d.demandeurId === moi && d.genre === 'remplacement' && d.cibleId !== null && ['attente', 'refusee'].includes(d.etat),
-			annuler: avenir && enCours && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
+			annuler: avenir && enCours && !pleine && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
 			desister: avenir && d.remplacantId === moi && d.genre !== 'manoeuvre' && ['a_valider', 'conclue'].includes(d.etat),
 			valider: avenir && estValideur && d.etat === 'a_valider',
 			// Court conclu : le demandeur, ou le chef si une aptitude manque, refuse le remplaçant avant le début.
@@ -153,7 +188,7 @@ export async function remplacementsDe(base: Base, acteur: Acteur, maintenant: st
 	const active = (v: VueDemande) => (EN_COURS as readonly string[]).includes(v.etat) && v.fin > m;
 	const impliques = vues.filter((v) => v.moi === 'demandeur' || v.moi === 'remplacant' || (v.moi === 'destinataire' && v.cible?.id === moi));
 	return {
-		pourMoi: vues.filter((v) => v.gestes.accepter),
+		pourMoi: vues.filter((v) => v.gestes.accepter || v.gestes.prendrePartie),
 		miennes: impliques.filter(active),
 		aValider: vues.filter((v) => v.gestes.valider),
 		historique: impliques
@@ -171,7 +206,7 @@ export type VueReduite = { id: number; issue: 'annulee' | 'prise' | 'expiree' | 
 function reduite(d: LigneDemande, personnes: Qui[]): VueReduite {
 	const parLeDemandeur = d.etat === 'annulee' && d.motif === null && d.trancheePar === `personne:${d.demandeurId}`;
 	const issue = parLeDemandeur ? 'annulee' : d.etat === 'expiree' ? 'expiree' : d.etat === 'a_valider' || d.etat === 'conclue' ? 'prise' : 'close';
-	return { id: d.id, issue, demandeur: parLeDemandeur ? (personnes.find((p) => p.id === d.demandeurId) ?? inconnu(d.demandeurId)) : null, texte: texteDemande(periodesDe(d.periodes), d.creneau === 1) };
+	return { id: d.id, issue, demandeur: parLeDemandeur ? (personnes.find((p) => p.id === d.demandeurId) ?? inconnu(d.demandeurId)) : null, texte: texteDemande(periodesDe(d.periodes), parHeures(d)) };
 }
 
 // Le détail d'une demande, pour qui y a part. Le demandeur d'une demande ouverte voit les disponibles, ceux qui ont ses aptitudes d'abord.
@@ -196,7 +231,7 @@ export async function demandeVue(base: Base, acteur: Acteur, id: number, mainten
 	const destinataire = destinataires.find((x) => x.personneId === moi);
 	if (!partie && destinataire && d.etat !== 'attente') return { reduite: reduite(d, personnes) };
 	if (!partie && (destinataire?.refuseLe !== null || d.etat !== 'attente')) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Cette demande ne vous concerne pas.');
-	const v = vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, maintenant.slice(0, 16));
+	const v = vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, maintenant.slice(0, 16), true);
 	const voitDisponibles = v.moi === 'demandeur' && d.genre === 'remplacement' && d.etat === 'attente' && d.debut > maintenant.slice(0, 16);
 	return {
 		demande: v,
@@ -254,7 +289,7 @@ export async function remplacementsAValider(base: Base, acteur: Acteur, maintena
 // Les demandes reçues qui attendent une réponse de l'acteur (À ne pas manquer). Une requête.
 export const requetePourMoi = (base: Base, moi: number, maintenant: string) =>
 	base
-		.select({ id: demandeRemplacement.id, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, debut: demandeRemplacement.debut, prenom: personne.prenom, nom: personne.nom })
+		.select({ id: demandeRemplacement.id, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, periodesDemandees: demandeRemplacement.periodesDemandees, debut: demandeRemplacement.debut, prenom: personne.prenom, nom: personne.nom })
 		.from(destinataireRemplacement)
 		.innerJoin(demandeRemplacement, eq(demandeRemplacement.id, destinataireRemplacement.demandeId))
 		.innerJoin(personne, eq(personne.id, demandeRemplacement.demandeurId))
