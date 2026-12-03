@@ -320,9 +320,10 @@ describe('les écrans', () => {
 			reste: [p('09T18:00', '09T22:00'), p('10T02:00', '10T06:00')],
 			libresPourMoi: []
 		});
+		// Dans la liste, « Accepter » et « Une partie », sans calculer les semaines ; la page dit où il est libre.
 		const pourBruno = (await remplacementsDe(base, bruno, maintenant, reglage)).pourMoi.find((v) => v.id === origine)!;
 		expect(pourBruno.gestes).toMatchObject({ accepter: true, prendrePartie: true });
-		expect(pourBruno.partage!.libresPourMoi).toEqual([p('09T18:00', '09T22:00'), p('10T02:00', '10T06:00')]);
+		expect((await demandeVue(base, bruno, origine, maintenant, reglage)).demande!.partage!.libresPourMoi).toEqual([p('09T18:00', '09T22:00'), p('10T02:00', '10T06:00')]);
 		// Une demande jamais partagée : le reste est toute la demande.
 		const simple = await demanderRemplacement(base, alice, { periodes: [nuitMardi10], cibleId: null }, maintenant, reglage);
 		expect((await demandeVue(base, bruno, simple, maintenant, reglage)).demande!.partage).toEqual({ demandees: [nuitMardi10], parties: [], reste: [nuitMardi10], libresPourMoi: [nuitMardi10] });

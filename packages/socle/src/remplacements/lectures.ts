@@ -57,7 +57,9 @@ const finDe = (d: LigneDemande) => [...periodesDe(d.periodes), ...periodesDe(d.p
 
 type Lu = { personnes: Qui[]; manoeuvres: { id: number; theme: string; debut: string }[]; destinataires: { demandeId: number; personneId: number; refuseLe: string | null }[] };
 
-function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte | null, maintenant: string): VueDemande {
+// `detail` : la page d'une demande, qui dit où l'agent est libre dans le reste. Une liste ne le calcule pas : il faudrait les semaines
+// d'astreinte, que les listes ne calculent jamais (décision 0021) ; elle propose « Accepter » et « Une partie ».
+function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte | null, maintenant: string, detail = false): VueDemande {
 	const qui = (id: number | null) => (id === null ? null : (lu.personnes.find((p) => p.id === id) ?? inconnu(id)));
 	const m = (id: number | null) => lu.manoeuvres.find((x) => x.id === id) ?? null;
 	const avenir = d.debut > maintenant;
@@ -81,14 +83,16 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	const pleine = d.etat === 'conclue' && d.remplacantId === null && d.genre === 'remplacement';
 	let partage: Partage | null = null;
 	let toutPourMoi = true;
+	let partageable = false;
 	if (ctx && d.genre === 'remplacement' && d.court !== 1 && d.origineId === null) {
 		const reste = d.etat === 'attente' ? periodes : [];
 		const aPrendre = reste.filter((p) => p.debut > maintenant);
-		const libresPourMoi = pourMoi && aPrendre.length > 0 ? libresSur(ctx, moi, aPrendre, d.id) : [];
+		const libresPourMoi = detail && pourMoi && aPrendre.length > 0 ? libresSur(ctx, moi, aPrendre, d.id) : [];
 		// Libre sur une partie seulement : il ne prend pas « Tout ».
 		toutPourMoi = libresPourMoi.length === 0 || disponible(ctx, moi, aCouvrir(ctx, d), d.id);
+		partageable = pourMoi && aPrendre.length > 0 && (!detail || libresPourMoi.length > 0);
 		partage = {
-			demandees: periodesDe(d.periodesDemandees ?? d.periodes),
+			demandees: d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees),
 			parties: partiesDe(ctx, d.id).map((x) => {
 				const r = qui(x.remplacantId)!;
 				return { id: x.id, periodes: periodesDe(x.periodes), prenom: r.prenom, nom: r.nom, etat: x.etat };
@@ -124,7 +128,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 		partage,
 		gestes: {
 			accepter: pourMoi && toutPourMoi,
-			prendrePartie: (partage?.libresPourMoi.length ?? 0) > 0,
+			prendrePartie: partageable,
 			refuser: pourMoi,
 			ouvrir: avenir && d.demandeurId === moi && d.genre === 'remplacement' && d.cibleId !== null && ['attente', 'refusee'].includes(d.etat),
 			annuler: avenir && enCours && !pleine && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
@@ -226,7 +230,7 @@ export async function demandeVue(base: Base, acteur: Acteur, id: number, mainten
 	const destinataire = destinataires.find((x) => x.personneId === moi);
 	if (!partie && destinataire && d.etat !== 'attente') return { reduite: reduite(d, personnes) };
 	if (!partie && (destinataire?.refuseLe !== null || d.etat !== 'attente')) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Cette demande ne vous concerne pas.');
-	const v = vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, maintenant.slice(0, 16));
+	const v = vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, maintenant.slice(0, 16), true);
 	const voitDisponibles = v.moi === 'demandeur' && d.genre === 'remplacement' && d.etat === 'attente' && d.debut > maintenant.slice(0, 16);
 	return {
 		demande: v,
