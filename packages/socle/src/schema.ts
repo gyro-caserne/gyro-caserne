@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { AVIS_ETE, ETAPES_FIXES_DEMANDE, FIL_DEMANDE, QUESTIONS_DEMANDE, type ReglageDemandes, AVIS_REMPLACEMENT, AVIS_RESERVATION, checkDans, ETATS_DEMANDE, ETATS_ENGIN, ETATS_RENFORT, ETAPES_ANOMALIE, ETATS_PRISE, GENRES_DEMANDE, GENRES_ECART, MOTIFS_ATTENTE, SUIVIS_ANOMALIE, SITUATIONS_ENGIN, DROITS, ETATS_RESERVATION, FETES, FORMES_RESSOURCE, NATURES_RESPONSABILITE, REACTIONS, REPONSES_EVENEMENT, RESPONSABILITES_SYSTEME, STATUTS_OPERATIONNELS, SUPPRESSIONS_MESSAGE, TYPES_CONVERSATION, TYPES_PERIMETRE, TYPES_PERSONNE, TYPES_PHOTO, TYPES_PUBLICATION } from './listes.ts';
 
 export const profil = sqliteTable(
@@ -710,13 +710,18 @@ export const demandeRemplacement = sqliteTable(
 		// 1 : remplacement court, de 2 ou 3 h dans l'astreinte du jour (décision 0039). Vide sinon.
 		court: integer('court'),
 		// 1 : remplacement sur un créneau, début et fin libres dans ses astreintes (décision 0050). Vide sinon.
-		creneau: integer('creneau')
+		creneau: integer('creneau'),
+		// Une partie prise d'une demande (décision 0055) : la demande d'origine, qui ne garde dans `periodes` que le reste.
+		origineId: integer('origine_id').references((): AnySQLiteColumn => demandeRemplacement.id),
+		// Sur la demande d'origine, dès la première partie prise : ses périodes telles que demandées (JSON).
+		periodesDemandees: text('periodes_demandees')
 	},
 	(t) => [
 		check('demande_remplacement_genre', checkDans('genre', GENRES_DEMANDE)),
 		check('demande_remplacement_etat', checkDans('etat', ETATS_DEMANDE)),
 		index('demande_remplacement_etat').on(t.etat, t.debut),
-		index('demande_remplacement_demandeur').on(t.demandeurId)
+		index('demande_remplacement_demandeur').on(t.demandeurId),
+		index('demande_remplacement_origine').on(t.origineId)
 	]
 );
 

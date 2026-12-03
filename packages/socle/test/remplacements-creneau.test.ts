@@ -154,7 +154,8 @@ describe('créneau : le circuit de la garde entière', () => {
 		expect(morceaux(ctx, [p])).toEqual([{ debut: '2026-11-06T21:00', fin: '2026-11-07T06:00' }, { debut: '2026-11-07T06:00', fin: '2026-11-07T10:00' }]);
 		expect(disponibles(ctx, n.alice, morceaux(ctx, [p])).map((x) => x.id)).not.toContain(n.bruno);
 		const id = await demanderCreneau(base, alice, creneau(p), maintenant, reglage);
-		expect(await destinataires(id)).toEqual([n.chef, n.chloe].sort());
+		// Libre sur la seule première tranche, il la reçoit pour cette partie (remplacement partagé, décision 0055).
+		expect(await destinataires(id)).toEqual([n.chef, n.bruno, n.chloe].sort());
 		// Une nuit entière, comme avant : vue au seul jour de son début.
 		expect(disponibles(await lireContexte(base, maintenant, reglage), n.alice, [{ debut: '2026-11-06T18:00', fin: '2026-11-07T06:00' }]).map((x) => x.id)).toContain(n.bruno);
 	});

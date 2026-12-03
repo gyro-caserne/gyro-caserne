@@ -109,10 +109,12 @@ const touche = (maintenant: string, periodes: Periode[]) => periodes.some((p) =>
 
 // Un geste sur une demande (lue dans `ctx`) : l'état d'après, calculé sur le contexte déjà lu, la demande remplacée par `apres`.
 // Rien si la demande ne touche pas la fenêtre des 7 jours.
-export function gardesApresDemande(base: Base, ctx: Contexte, apres: LigneDemande, maintenant: string, si: SQL) {
-	const periodes = periodesDuGeste(apres);
+// Plusieurs demandes à la fois : une partie prise et sa demande d'origine (décision 0055).
+export function gardesApresDemande(base: Base, ctx: Contexte, apres: LigneDemande | LigneDemande[], maintenant: string, si: SQL) {
+	const liste = Array.isArray(apres) ? apres : [apres];
+	const periodes = liste.flatMap(periodesDuGeste);
 	if (!touche(ctx.maintenant, periodes)) return [];
-	const demandes = [...ctx.demandes.filter((d) => d.id !== apres.id), apres];
+	const demandes = [...ctx.demandes.filter((d) => !liste.some((x) => x.id === d.id)), ...liste];
 	const ctxApres: Contexte = { ...ctx, demandes, engages: engagesDe(demandes) };
 	return ecrituresGardes(base, ctxApres, gardesDe(ctxApres, periodes), maintenant, si);
 }

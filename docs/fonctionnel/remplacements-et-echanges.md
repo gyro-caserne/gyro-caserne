@@ -7,7 +7,7 @@ Un agent qui ne peut pas tenir son astreinte trouve un remplaçant dans l'appli,
 ## Les notions
 
 - **Période** : une tranche de son astreinte, prise dans le planning. Une **nuit** en semaine (18 h – 6 h), une **garde de 24 h** le week-end ou un férié (6 h – 6 h), la nuit du vendredi de relève ; des raccourcis (« Ce soir », « Le week-end », « Toute la semaine ») les choisissent d'un geste. Pas d'heure à saisir.
-- **Remplacement** : céder une ou plusieurs périodes. Plusieurs périodes se prennent **en bloc** ; pour les céder à des collègues différents, on fait plusieurs demandes.
+- **Remplacement** : céder une ou plusieurs périodes. Celui qui accepte prend **tout**, ou **une partie** (voir « Remplacement partagé »).
   - **Ciblé** : à un seul collègue, lui seul la reçoit et doit accepter. S'il refuse, le demandeur l'**ouvre à tous** d'un geste.
   - **Ouvert** : envoyé à tous les **disponibles** (opérationnels seulement : ni stagiaires ni inaptes temporaires ; ni d'astreinte, ni en vacances d'été, ni engagés dans une autre demande à ce moment-là). Le **premier** qui accepte l'emporte, jamais deux.
 - **Échange de périodes** : « je prends ton week-end, tu prends le mien », en même temps. Pas de dette à rendre plus tard.
@@ -69,13 +69,29 @@ Pour être remplacé quelques heures d'une astreinte **à venir**, que l'on conn
 - Partout, il se dit par ses heures, jamais « nuit du » : « Marc Petit remplace Julie Martin, mardi 10 novembre, de 20 h 10 à 22 h 40 », « du vendredi 4 décembre, 21 h au samedi 5 décembre, 7 h ». Le planning, la vue du chef de garde et l'agenda du téléphone montrent le seul créneau. La plaque d'astreinte dit « Remplacé par Marc Petit de 20 h 10 à 22 h 40 », quelle que soit sa durée, jusqu'à sa fin.
 - « Quelques heures aujourd'hui » reste tel quel : le jour même, 2 ou 3 h, conclu dès l'acceptation.
 
+## Remplacement partagé (tout ou une partie)
+
+Une nuit de 19 h à 7 h se partage souvent : Marc jusqu'à 23 h, Paul de 23 h à 3 h, Léa à partir de 3 h (décision 0055).
+
+- Sur une demande **« Une ou plusieurs gardes »** ou **« Un créneau »**, en attente, celui qui l'a reçue choisit **Tout** (« Accepter », le geste d'avant, d'un seul appui) ou **une partie** : un début et une fin à la minute, dans ce qui reste à pourvoir, dans une seule période de la demande (une demande sur plusieurs nuits se partage nuit par nuit). Pas de durée minimale.
+- L'écran : une **barre de la période**, avec les parties prises (prénom, en couleur, et leurs heures écrites dessous) et le **reste à pourvoir** en clair ; pour prendre une partie, deux poignées à faire glisser (ou à régler au clavier), des raccourcis (« Tout le reste », « Jusqu'à 1 h », « À partir de 1 h ») et les deux heures modifiables à la minute ; le bouton dit ce qu'on prend (« Prendre de 3 h à 7 h »).
+- **La partie prise est conclue** pour lui, ou à valider par le chef de garde si une aptitude contrôlée lui manque sur cette partie (règles habituelles). Elle devient sa propre demande, rattachée à la demande d'origine : planning, plaque, agenda et armement des gardes la lisent comme un créneau conclu.
+- **Le reste reste ouvert**. Ceux qui l'avaient reçue et sont libres dessus sont prévenus de ce qui reste (« Julie Martin, reste à pourvoir mardi 8 décembre, de 3 h à 7 h »). Une demande adressée à un collègue précis : il peut prendre une partie, le reste s'ouvre alors à tous.
+- **Destinataires** : une demande ouverte va aussi à ceux qui ne sont libres que sur une partie, avec ce qu'ils peuvent prendre (« …, vous êtes libre mardi 8 décembre, de 23 h à 3 h ») ; eux ne voient que « Prendre une partie ». La nuit (22 h à 7 h), la cloche sans sonnerie, comme d'habitude.
+- **Pas de chevauchement** : une minute n'est prise que par une seule personne, même si deux collègues appuient au même instant (le second lit « Ces heures viennent d'être prises. Choisissez de nouveau. »).
+- **Le reste expire morceau par morceau** : chaque morceau non pris expire à son propre début, le demandeur est prévenu et reste d'astreinte sur ces heures. À 22 h, on peut encore prendre 3 h à 7 h ; sur plusieurs nuits, les nuits suivantes restent ouvertes. C'est vrai aussi d'une demande sur plusieurs nuits dont personne n'a rien pris.
+- **Se retirer** : celui qui a pris une partie peut se désister jusqu'à son début ; ses heures reviennent dans la demande, recollées au reste, le demandeur et les libres sont prévenus. De même si le chef refuse une partie à valider (le remplaçant écarté ne revoit plus la demande).
+- **Annuler** : le demandeur annule ce qui n'est pas encore pris ; les parties prises ou à valider restent. Un chef qui annule la demande n'annule aussi que le reste ; il annule les parties une par une. Une partie qui se libère après l'annulation ne repart pas : le demandeur reste d'astreinte.
+- **Départ** du remplaçant d'une partie : la partie est annulée, le demandeur prévenu.
+- « Quelques heures aujourd'hui » et les échanges ne se partagent pas.
+
 ## Les règles
 
 - **Qui valide** : le chef de garde de l'équipe d'astreinte sur la première période, s'il n'est ni le demandeur ni le remplaçant. À défaut (pas d'autre chef dans l'équipe) : le chef de centre ou son adjoint. Une demande à valider reste comptée dans sa cloche tant qu'il n'a pas tranché.
 - **Refus du chef** : la demande repart comme au départ (une demande ouverte attend un autre collègue, le remplaçant refusé ne la revoit plus ; une demande ciblée passe « refusée »). Le remplaçant et le demandeur sont prévenus.
 - **Désistement** du remplaçant avant le début : le titulaire **redevient responsable**, il est prévenu, la demande repart de la même façon.
 - **Annuler** : le demandeur, tant que personne n'a accepté ; ensuite le remplaçant se désiste, ou le chef annule (avant le début).
-- **Délais** : on ne demande pas une période commencée. Une demande non conclue (y compris à valider) **expire au début** de sa première période ; le titulaire reste responsable et il est prévenu (le remplaçant et le chef aussi si elle attendait la validation). La **veille**, à partir de 8 h, une demande sans remplaçant est relancée une fois au demandeur et au chef de garde.
+- **Délais** : on ne demande pas une période commencée. Une demande non conclue (y compris à valider) **expire au début** de sa première période (une demande de remplacement en attente, morceau par morceau : voir « Remplacement partagé ») ; le titulaire reste responsable et il est prévenu (le remplaçant et le chef aussi si elle attendait la validation). La **veille**, à partir de 8 h, une demande sans remplaçant est relancée une fois au demandeur et au chef de garde.
 - **Départ** d'un agent : ses demandes sont annulées ; celles où il remplaçait repartent.
 - **Demande tranchée sans soi** : un collègue qui l'avait reçue la retrouve dans sa cloche avec son issue en pastille (« Annulée », « Prise », « Expirée », « Refusée ») ; la ligne ne compte plus dans les non lues. En l'ouvrant, il voit une page calme, sans erreur : « Julie Martin a annulé sa demande. », « Un collègue a déjà pris ce remplacement. » (sans nommer le remplaçant), « Cette demande a expiré. » ou « Cette demande n'est plus ouverte. » (annulée par le chef, court refusé après coup), avec la période. Celui qui ne l'a jamais reçue lit seulement « Cette demande ne vous concerne pas. »
 - **Stagiaires** (les JSP compris) et **inaptes temporaires** : jamais remplaçants, seul un opérationnel l'est. Ils ne sont ni proposés, ni prévenus d'une demande, ni ciblables, et ne peuvent pas accepter (« Un stagiaire ne prend pas la place d’un collègue », « Un inapte temporaire ne prend pas la place d’un collègue »). Pas d'échange de périodes ni de manœuvre avec eux, ni de leur part. Placés dans une équipe, ils peuvent toujours **demander** à être remplacés sur leur astreinte : c'est le cas courant de l'inapte temporaire.
@@ -95,4 +111,5 @@ Pour être remplacé quelques heures d'une astreinte **à venir**, que l'on conn
 - Marc se blesse et passe inapte temporaire : il ne reçoit plus de demandes, mais ouvre à tous sa nuit du 12 ; Bruno la prend.
 - Julie, d'astreinte ce lundi soir, demande 2 h de 20 h à 22 h. Paul (sans CA1) accepte le premier : c'est conclu, le chef de l'équipe 1 reçoit une urgence et refuse ; Julie reste d'astreinte, Paul est prévenu.
 - Julie et Bruno (équipe 2) échangent la nuit du 9 contre celle du 16. Bruno accepte : chacun tient la nuit de l'autre.
+- Julie ne peut pas tenir la nuit du mardi 8 décembre, de 18 h à 6 h. Marc prend de 18 h à 23 h, Paul (sans CA1) de 23 h à 3 h, à valider par le chef. Personne ne prend de 3 h à 6 h : à 3 h, ce morceau expire, Julie est prévenue et reste d'astreinte sur ces heures.
 - Julie sait dix jours avant qu'elle a une réunion mardi de 20 h 10 à 22 h 40. Elle demande ce créneau à Bruno, qui refuse ; elle l'ouvre à tous. Paul (sans CA1) accepte : le chef de l'équipe 1 valide. Le planning dit « Paul remplace Julie, mardi 10 novembre, de 20 h 10 à 22 h 40 » ; Julie reste d'astreinte le reste de la nuit.

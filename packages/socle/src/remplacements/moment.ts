@@ -8,7 +8,8 @@ import { texteDemande } from './tranches.ts';
 
 const RELANCE = '08:00';
 
-// Toutes les dix minutes (voir planifie.ts) : une demande non conclue expire au début de sa première période ;
+// Toutes les dix minutes (voir planifie.ts) : une demande non conclue expire au début de sa première période ; une demande de remplacement
+// (pas un court) en attente expire morceau par morceau, les suivants restent ouverts ;
 // la veille, à partir de 8 h, une demande de remplacement sans remplaçant (sauf un court, du jour même) est relancée une fois, au demandeur et au chef de garde,
 // et en urgence au chef de centre et à l'adjoint.
 // Expirée à valider : le remplaçant et le chef sont prévenus aussi.
@@ -38,13 +39,28 @@ export async function remplacementsDuMoment(base: Base, maintenant: string): Pro
 	};
 	const ecritures = [];
 	for (const d of aExpirer) {
+		// Une demande de remplacement en attente expire morceau par morceau (décision 0055) : seuls ceux commencés sortent du reste.
+		const periodes = periodesDe(d.periodes);
+		const restants = periodes.filter((p) => p.debut > m);
+		if (d.genre === 'remplacement' && d.court === null && d.etat !== 'a_valider' && restants.length > 0) {
+			const reste = JSON.stringify(restants);
+			const ecrit = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${d.id} and ${demandeRemplacement.periodes} = ${reste})`;
+			ecritures.push(
+				base
+					.update(demandeRemplacement)
+					.set({ periodes: reste, debut: restants[0]!.debut })
+					.where(and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, d.etat), eq(demandeRemplacement.periodes, d.periodes))),
+				...avis(base, [d.demandeurId], d.id, 'expiree', `${texteDemande(periodes.filter((p) => p.debut <= m), d.creneau === 1 || d.periodesDemandees !== null)}, le titulaire reste responsable`, `/remplacements/${d.id}`, maintenant, ecrit, 'remplacements', true)
+			);
+			continue;
+		}
 		const si = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${d.id} and ${demandeRemplacement.etat} = 'expiree' and ${demandeRemplacement.trancheeLe} = ${maintenant})`;
 		ecritures.push(
 			base
 				.update(demandeRemplacement)
 				.set({ etat: 'expiree', trancheePar: 'planning', trancheeLe: maintenant })
 				.where(and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, d.etat))),
-			...avis(base, [d.demandeurId, ...(d.etat === 'a_valider' && d.remplacantId !== null ? [d.remplacantId, ...valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId)] : [])], d.id, 'expiree', `${texteDemande(periodesDe(d.periodes), d.creneau === 1) || 'Échange de manœuvre'}, le titulaire reste responsable`, `/remplacements/${d.id}`, maintenant, si, 'remplacements', true)
+			...avis(base, [d.demandeurId, ...(d.etat === 'a_valider' && d.remplacantId !== null ? [d.remplacantId, ...valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId)] : [])], d.id, 'expiree', `${texteDemande(periodesDe(d.periodes), d.creneau === 1 || d.periodesDemandees !== null) || 'Échange de manœuvre'}, le titulaire reste responsable`, `/remplacements/${d.id}`, maintenant, si, 'remplacements', true)
 		);
 	}
 	// Le chef de centre et l'adjoint l'apprennent aussi, en urgence (une seule fois, même s'ils valident pour l'équipe).

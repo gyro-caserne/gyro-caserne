@@ -10,7 +10,7 @@ import { validesLe } from '../aptitudes.ts';
 import { aptitudesCouvertes, enginTemoin, reglageArmementDe, requeteArmement } from '../armement.ts';
 import { affectationEquipe, anneePlanning, aptitude, aptitudeAgent, attribution, demandeRemplacement, equipe, personne, renfortGarde, responsabilite, semaineChangee, vacancesAgent } from '../schema.ts';
 import { enVacances, heuresDe, lirePlage, requeteFetes, requetePlagesPubliees } from '../planning/plages.ts';
-import { chevauche, heure, jourEnLettres, reunir, tranchesDe } from './tranches.ts';
+import { chevauche, heure, jourEnLettres, reunir, soustraire, tranchesDe } from './tranches.ts';
 import { dureesDe, requeteDureesCourt } from './court.ts';
 
 // Ce qu'il faut savoir pour décider d'une demande, lu d'un seul bloc : les semaines publiées, les équipes de chacun,
@@ -201,6 +201,25 @@ export const aCouvrir = (ctx: Contexte, d: { periodes: string; creneau: number |
 export const disponible = (ctx: Contexte, id: number, periodes: Periode[], sauf: number | null = null) =>
 	peutRemplacer(ctx, id) && !periodes.some((p) => dAstreinte(ctx, id, p) || enVacances(ctx.vacances, id, p)) && sansEngagement(ctx, id, periodes, sauf);
 
+// Les heures de ces périodes où l'agent est libre : un opérationnel, ni d'astreinte, ni en vacances le jour du morceau (comme `morceaux`),
+// ni engagé dans une autre demande (`sauf` : celle qu'on traite). Réunies dans chaque période, jamais d'une période à l'autre.
+export function libresSur(ctx: Contexte, id: number, periodes: Periode[], sauf: number | null = null): Periode[] {
+	if (!peutRemplacer(ctx, id)) return [];
+	const occupe = [...astreintesDe(ctx, id).flatMap((s) => s.periodes), ...(ctx.engages.get(id) ?? []).filter((e) => e.demandeId !== sauf).map((e) => e.periode)];
+	return periodes.flatMap((p) => {
+		const libres = morceaux(ctx, [p]).filter((m) => !enVacances(ctx.vacances, id, m));
+		return reunir(soustraire(libres, occupe.filter((o) => chevauche(o, p))));
+	});
+}
+
+// Ceux qui ne sont libres que sur une partie de ces périodes, avec ces heures-là (une demande partagée, décision 0055).
+export function libresEnPartie(ctx: Contexte, demandeurId: number, periodes: Periode[], sauf: number | null = null): { id: number; libres: Periode[] }[] {
+	return ctx.agents
+		.filter((a) => a.id !== demandeurId && !disponible(ctx, a.id, morceaux(ctx, periodes), sauf))
+		.map((a) => ({ id: a.id, libres: libresSur(ctx, a.id, periodes, sauf) }))
+		.filter((a) => a.libres.length > 0);
+}
+
 const controleesValides = (ctx: Contexte, id: number, date: string) => {
 	const siennes = ctx.aptitudes.filter((a) => a.personneId === id && a.controlee === 1);
 	const valides = validesLe(siennes, date);
@@ -318,7 +337,7 @@ export function candidats(ctx: Contexte, demandeurId: number, periodes: Periode[
 // En heure réelle : un créneau qui passe le changement d'heure dure une heure de plus ou de moins qu'à l'horloge.
 const minutes = (de: string, a: string) => (instantDeParis(a) - instantDeParis(de)) / 60_000;
 // Une date et une heure qui existent (ni 31 novembre ni 24 h), à la minute.
-function valide(m: unknown): m is string {
+export function valide(m: unknown): m is string {
 	try {
 		exigerDateHeure(m, 'Moment');
 		return (m as string).length === 16;

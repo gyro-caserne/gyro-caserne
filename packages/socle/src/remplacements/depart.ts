@@ -33,8 +33,9 @@ export async function remplacementsAuDepart(base: Base, personneId: number, main
 		base
 			.update(demandeRemplacement)
 			.set({
-				etat: sql`case when ${demandeRemplacement.genre} = 'remplacement' and ${demandeRemplacement.cibleId} is null then 'attente' else 'refusee' end`,
-				remplacantId: null,
+				// Une partie prise d'une demande partagée est annulée, son remplaçant gardé (décision 0055).
+				etat: sql`case when ${demandeRemplacement.origineId} is not null then 'annulee' when ${demandeRemplacement.genre} = 'remplacement' and ${demandeRemplacement.cibleId} is null then 'attente' else 'refusee' end`,
+				remplacantId: sql`case when ${demandeRemplacement.origineId} is not null then ${demandeRemplacement.remplacantId} end`,
 				manque: null,
 				accepteeLe: null,
 				motif: 'Départ du remplaçant',
