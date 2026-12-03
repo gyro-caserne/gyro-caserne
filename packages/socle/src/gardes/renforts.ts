@@ -53,6 +53,7 @@ export async function proposerRenfort(base: Base, acteur: Acteur, debut: string,
 	const tranche = gardesDe(ctx, [instant])[0];
 	const morceau = tranche?.morceaux.find((x) => x.debut === debut);
 	if (!tranche || !morceau || morceau.fin <= m) throw new DonneeInvalide('Garde introuvable ou passée');
+	if (morceau.debut <= m) throw new DonneeInvalide('Garde déjà commencée');
 	if (morceau.arme) throw new DonneeInvalide('Cette garde est déjà armée');
 	// Décliné sur cette garde : pas de nouvelle proposition.
 	if (ctx.renforts.some((r) => r.personneId === moi && r.tranche === tranche.debut && r.etat === 'decline')) throw new DonneeInvalide('Votre renfort n’a pas été retenu sur cette garde');

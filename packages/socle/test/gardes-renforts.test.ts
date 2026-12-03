@@ -102,6 +102,19 @@ describe('renforts « Je peux venir »', () => {
 		expect(besoins.filter((b) => b.demande !== null).map((b) => [b.debut, b.demande])).toEqual([[VENDREDI, id]]);
 	});
 
+	it('garde commencée : plus de « Je peux venir » ni de proposition (nul ne pourrait la confirmer) ; les chefs la voient encore', async () => {
+		const { base, p, a } = await jeu();
+		const pendant = '2026-11-13T19:00';
+		const carte = async (id: number) => besoinsDe(await requeteBesoins(base, id, pendant), id).find((b) => b.debut === VENDREDI);
+		expect(await carte(p.chloe)).toBeUndefined();
+		expect(await carte(p.chef)).toMatchObject({ chef: true, peutVenir: false });
+		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, pendant, reglage)).rejects.toThrow(new DonneeInvalide('Garde déjà commencée'));
+		// À la minute du début, déjà trop tard.
+		expect(besoinsDe(await requeteBesoins(base, p.chloe, VENDREDI), p.chloe).find((b) => b.debut === VENDREDI)).toBeUndefined();
+		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, VENDREDI, reglage)).rejects.toThrow(new DonneeInvalide('Garde déjà commencée'));
+		expect(await base.select().from(renfortGarde)).toEqual([]);
+	});
+
 	it('décliné : pas de nouvelle proposition sur la même garde', async () => {
 		const { base, p, a } = await jeu();
 		await proposerRenfort(base, a(p.chloe), VENDREDI, maintenant, reglage);

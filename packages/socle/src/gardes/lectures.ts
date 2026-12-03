@@ -31,7 +31,8 @@ export function requeteBesoins(base: Base, moi: number, maintenant: string) {
 			tranche: gardeArmement.tranche,
 			trancheFin: gardeArmement.trancheFin,
 			manque: gardeArmement.manque,
-			peutVenir: sql<number>`exists (select 1 from json_each(${g('candidats')}) where value = ${moi})`.as('peut_venir'),
+			// Seulement avant le début : un renfort se confirme avant le début.
+			peutVenir: sql<number>`${g('debut')} > ${m} and exists (select 1 from json_each(${g('candidats')}) where value = ${moi})`.as('peut_venir'),
 			// Chef de garde de l'équipe, chef de centre ou adjoint, en fonction.
 			chef: sql<number>`exists (select 1 from attribution a join responsabilite r on r.id = a.responsabilite_id where a.personne_id = ${moi} and a.perimetre_type = r.type_perimetre and r.archivee_le is null and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}) and (r.systeme in ('chef_centre', 'chef_centre_adjoint') or (r.systeme = 'chef_equipe' and a.perimetre_id = ${g('equipe_id')})))`.as('chef'),
 			// Une demande en attente qui couvre le morceau : reçue par moi (ou à moi), sinon n'importe laquelle (pour les chefs).
