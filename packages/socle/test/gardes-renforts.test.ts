@@ -109,6 +109,9 @@ describe('renforts « Je peux venir »', () => {
 		expect(await carte(p.chloe)).toBeUndefined();
 		expect(await carte(p.chef)).toMatchObject({ chef: true, peutVenir: false });
 		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, pendant, reglage)).rejects.toThrow(new DonneeInvalide('Garde déjà commencée'));
+		// À la minute du début, déjà trop tard.
+		expect(besoinsDe(await requeteBesoins(base, p.chloe, VENDREDI), p.chloe).find((b) => b.debut === VENDREDI)).toBeUndefined();
+		await expect(proposerRenfort(base, a(p.chloe), VENDREDI, VENDREDI, reglage)).rejects.toThrow(new DonneeInvalide('Garde déjà commencée'));
 		expect(await base.select().from(renfortGarde)).toEqual([]);
 	});
 
