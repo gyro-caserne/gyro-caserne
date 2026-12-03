@@ -52,7 +52,13 @@
 			<p class="sdis"><strong>À faire :</strong> mettez à jour votre disponibilité dans l’appli du SDIS. C’est elle qui fait foi pour l’alerte.</p>
 		{/if}
 
-		<CarteDemande {v} detail={false} niveau={2} />
+		<CarteDemande {v} detail={false} niveau={2} partieOuverte={!v.gestes.accepter || data.partie}>
+			{#snippet partie()}
+				{#if v.partage}
+					<PrendrePartie id={v.id} libres={v.partage.libresPourMoi} toutLeReste={v.partage.libresPourMoi.length === v.partage.reste.length && v.partage.libresPourMoi.every((p, i) => p.debut === v.partage!.reste[i]?.debut && p.fin === v.partage!.reste[i]?.fin)} />
+				{/if}
+			{/snippet}
+		</CarteDemande>
 
 		{#if v.partage && (v.partage.parties.length > 0 || v.gestes.prendrePartie)}
 			<section class="carte partage" aria-labelledby="titre-partage">
@@ -64,13 +70,6 @@
 					</ul>
 				{/if}
 			</section>
-		{/if}
-
-		{#if v.gestes.prendrePartie && v.partage}
-			<details class="plus carte" id="partie" open={!v.gestes.accepter || data.partie}>
-				<summary>{v.gestes.accepter ? 'Une partie seulement' : 'Prendre une partie'}</summary>
-				<PrendrePartie id={v.id} libres={v.partage.libresPourMoi} toutLeReste={v.partage.libresPourMoi.length === v.partage.reste.length && v.partage.libresPourMoi.every((p, i) => p.debut === v.partage!.reste[i]?.debut && p.fin === v.partage!.reste[i]?.fin)} />
-			</details>
 		{/if}
 
 		{#if v.origineId}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { VueDemande } from '@gyro-caserne/socle';
 	import { texteDemande } from '@gyro-caserne/socle';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Pastille from '../ui/Pastille.svelte';
 	import Compteur from '../ui/Compteur.svelte';
@@ -8,7 +9,15 @@
 
 	// Une demande : qui, quoi, son état écrit, ce qui reste à faire, et les gestes permis à l'agent.
 	// `detail` : le titre mène à sa page, et toute la demande avec (les gestes restent au-dessus). `ligne` : une ligne de la carte d'une liste.
-	let { v, detail = true, niveau = 3, ligne = false }: { v: VueDemande; detail?: boolean; niveau?: 2 | 3; ligne?: boolean } = $props();
+	// `partie` : sur la page de la demande, le choix d'une partie, déplié sous les gestes (d'emblée si `partieOuverte`).
+	let {
+		v,
+		detail = true,
+		niveau = 3,
+		ligne = false,
+		partie,
+		partieOuverte = false
+	}: { v: VueDemande; detail?: boolean; niveau?: 2 | 3; ligne?: boolean; partie?: Snippet; partieOuverte?: boolean } = $props();
 	const etat = $derived(ETATS[v.etat]);
 	const quoi = $derived(
 		v.genre === 'manoeuvre'
@@ -21,6 +30,11 @@
 	const qui = $derived(v.demandeur.prenom ? `${v.demandeur.prenom} ${v.demandeur.nom}` : v.demandeur.nom);
 	// Le motif d'un refus, pour son compteur.
 	let motif = $state('');
+	// Sans JavaScript, « Une partie » est un lien qui recharge la page dépliée ; avec, un bouton qui déplie sur place.
+	let ouverte = $state(untrack(() => partieOuverte));
+	let monte = $state(false);
+	onMount(() => (monte = true));
+	const unePartie = $derived(v.gestes.prendrePartie && (detail || partie !== undefined));
 </script>
 
 <article class="carte" class:ligne id="demande-{v.id}" aria-labelledby="demande-{v.id}-titre">
@@ -49,7 +63,9 @@
 					<button type="submit" class="bouton principal">Accepter<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></button>
 				</form>
 			{/if}
-			{#if v.gestes.prendrePartie && detail}
+			{#if unePartie && partie && monte}
+				<button type="button" class="bouton {v.gestes.accepter ? 'secondaire' : 'principal'}" aria-expanded={ouverte ? 'true' : 'false'} aria-controls="partie" onclick={() => (ouverte = !ouverte)}>Une partie<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></button>
+			{:else if unePartie}
 				<a class="bouton {v.gestes.accepter ? 'secondaire' : 'principal'}" href="/remplacements/{v.id}?partie#partie">Une partie<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></a>
 			{/if}
 			{#if v.gestes.refuser}
@@ -104,6 +120,9 @@
 				</form>
 			{/if}
 		</div>
+	{/if}
+	{#if partie && v.gestes.prendrePartie}
+		<div class="choix-partie" id="partie" hidden={!ouverte}>{@render partie()}</div>
 	{/if}
 </article>
 
@@ -233,6 +252,15 @@
 	}
 	.plus {
 		flex-basis: 100%;
+	}
+	/* Le choix d'une partie, juste sous les gestes, séparé d'eux par le trait fin des lignes. */
+	.choix-partie {
+		margin-top: var(--espace-8);
+		padding-top: var(--espace-16);
+		border-top: 1px solid var(--trait-doux);
+	}
+	.choix-partie[hidden] {
+		display: none;
 	}
 	.plus form {
 		display: flex;

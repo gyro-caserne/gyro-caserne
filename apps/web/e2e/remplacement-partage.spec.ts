@@ -90,7 +90,14 @@ test.describe.serial('remplacement partagé', () => {
 		await connecter(chloe, 'chloe.durand@exemple.fr');
 		await chloe.goto('/remplacements');
 		await chloe.getByRole('article').filter({ hasText: MOT }).getByRole('link', { name: /^Une partie/ }).click();
-		await expect(chloe.locator('#partie')).toHaveAttribute('open', '');
+		// Le choix s'ouvre juste sous les gestes ; « Une partie » le replie et le déplie sur place.
+		await expect(chloe.locator('#partie')).toBeVisible();
+		const unePartie = chloe.getByRole('button', { name: /^Une partie/ });
+		await expect(unePartie).toHaveAttribute('aria-expanded', 'true');
+		await unePartie.click();
+		await expect(chloe.locator('#partie')).toBeHidden();
+		await unePartie.click();
+		await expect(chloe.locator('#partie')).toBeVisible();
 		const debut = chloe.getByRole('slider', { name: 'Début' });
 		await expect(debut).toHaveAttribute('aria-valuetext', '19 h');
 		// Au clavier : un quart d'heure, puis retour ; les champs suivent.
