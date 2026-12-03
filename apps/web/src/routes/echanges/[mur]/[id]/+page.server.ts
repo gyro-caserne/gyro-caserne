@@ -1,8 +1,8 @@
-import { error } from '@sveltejs/kit';
+import { error, fail, isActionFailure, redirect } from '@sveltejs/kit';
 import { asc } from 'drizzle-orm';
-import { equipe, lirePublication, relancer, suiviPublication } from '@gyro-caserne/socle';
+import { epingler, equipe, lirePublication, modifierPublication, relancer, suiviPublication, supprimerPublication } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
-import { erreurLecture, exigerActeur } from '#lib/server/formulaire-mur.ts';
+import { erreurLecture, exigerActeur, type Reponse } from '#lib/server/formulaire-mur.ts';
 import { gestes, surPublication } from '#lib/server/gestes-mur.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,6 +25,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 };
 
+// Le retour d'un geste de gestion va au bloc « Gérer la publication », près de ses boutons.
+async function dansGerer(geste: ReturnType<typeof surPublication>) {
+	const fait = await geste;
+	if (isActionFailure(fait)) return fail<Reponse>(fait.status, { ...(fait.data ?? {}), cible: 'gerer' });
+	return { ...fait, cible: 'gerer' };
+}
+
 export const actions: Actions = {
 	...gestes,
 	// Depuis le bloc Suivi : les convoqués sans réponse sont relancés (le socle vérifie tout).
@@ -32,5 +39,33 @@ export const actions: Actions = {
 		surPublication(r, async (acteur, id) => {
 			const n = await relancer(r.locals.base, acteur, id, maintenantParis());
 			return `Relance envoyée à ${n} ${n > 1 ? 'personnes' : 'personne'}.`;
-		})
+		}),
+	// « Gérer la publication », en bas de sa page, pour qui en a le droit (le socle vérifie tout). Leurs retours s'y affichent.
+	fermerCommentaires: (r) => dansGerer(gestes.fermerCommentaires(r)),
+	epingler: (r) =>
+		dansGerer(
+			surPublication(r, async (acteur, id, f) => {
+				const oui = f.get('oui') === '1';
+				await epingler(r.locals.base, acteur, id, oui, maintenantParis());
+				return oui ? 'Publication épinglée.' : 'Épingle retirée.';
+			})
+		),
+	modifier: (r) =>
+		dansGerer(
+			surPublication(r, async (acteur, id, f) => {
+				const texte = f.get('texte');
+				await modifierPublication(r.locals.base, acteur, id, { texte: typeof texte === 'string' ? texte : '' }, maintenantParis());
+				return 'Publication modifiée.';
+			})
+		),
+	// Grave : « Je confirme » d'abord. Supprimée, sa page n'existe plus : retour au mur, qui le dit.
+	supprimer: async (r) => {
+		if ((await r.request.clone().formData()).get('confirmation') !== 'oui') return fail<Reponse>(400, { cible: 'supprimer', message: 'Cochez « Je confirme » pour supprimer la publication.' });
+		const fait = await surPublication(r, async (acteur, id) => {
+			await supprimerPublication(r.locals.base, r.locals.basePhotos, acteur, id, maintenantParis());
+			return 'Publication supprimée.';
+		});
+		if (isActionFailure(fait)) return fait;
+		redirect(303, `/echanges/${r.params.mur}?supprimee`);
+	}
 };

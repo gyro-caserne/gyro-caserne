@@ -19,7 +19,7 @@ import { enArrierePlan } from './notifier.ts';
 import { echecMur, exigerActeur, type Reponse, type Valeurs } from './formulaire-mur.ts';
 
 // Sans mur (depuis l'accueil), toute publication que le socle permet de viser.
-type Requete = { locals: App.Locals; params: { mur?: string }; request: Request };
+type Requete = { locals: App.Locals; params: { mur?: string; id?: string }; request: Request };
 
 // Un identifiant envoyé par un formulaire ; null s'il n'en est pas un.
 const entier = (f: FormData, cle: string) => {
@@ -31,7 +31,7 @@ const texte = (f: FormData, cle: string) => {
 	return typeof v === 'string' ? v : '';
 };
 
-// Une publication visée depuis la page d'un mur doit être de ce mur ; sinon, elle n'existe pas ici.
+// Une publication visée depuis la page d'un mur doit être de ce mur (depuis sa page, être elle) ; sinon, elle n'existe pas ici.
 export async function surPublication(
 	{ locals, params, request }: Requete,
 	faire: (acteur: Acteur, id: number, f: FormData) => Promise<string | { succes: string; id: number }>,
@@ -42,6 +42,8 @@ export async function surPublication(
 	const id = entier(f, 'id');
 	if (id === null) return fail<Reponse>(400, { cible: 'publication', message: 'Cette publication n’existe plus.' });
 	const cible = `publication:${id}`;
+	// Depuis la page d'une publication : seulement celle de l'adresse.
+	if (params.id !== undefined && params.id !== String(id)) return fail<Reponse>(404, { cible, message: 'Cette publication n’existe plus.' });
 	const [ligne] = await locals.base.select({ mur: publication.mur }).from(publication).where(eq(publication.id, id));
 	if (!ligne || (params.mur !== undefined && ligne.mur !== params.mur)) return fail<Reponse>(404, { cible, message: 'Cette publication n’existe plus.' });
 	try {

@@ -2,15 +2,11 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
-	import { untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
-	import { texteSuivi } from '#lib/murs/modification.ts';
-	import { heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
+	import { deNom, heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
-	import Bouton from './Bouton.svelte';
-	import Compteur from './Compteur.svelte';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -35,7 +31,7 @@
 		// `confirmer` : elle peut dire qu'elle a pris connaissance, même là où elle ne fait que lire (profil extérieur).
 		confirmer?: boolean;
 		lectureSeule?: boolean;
-		// Sur la page de la publication : ses commentaires y sont en entier, la modération reste sur le mur.
+		// Sur la page de la publication : ses commentaires y sont en entier.
 		seule?: boolean;
 		// Gyro du bravo s'anime à l'arrivée : un seul par page.
 		animer?: boolean;
@@ -61,6 +57,8 @@
 	const lien = $derived(`/echanges/${p.cle}/${p.id}`);
 	// Le suivi (auteur, modérateurs, et qui suit les activités du planning) : la ligne de présence ou de confirmation y mène ; sur la page de la publication, il est plus bas.
 	const suivi = $derived(p.droits.suivre ? (seule ? '#suivi' : `${lien}#suivi`) : null);
+	// Qui peut gérer la publication y accède toujours depuis le mur, même quand rien d'autre n'y mène.
+	const gerer = $derived(!seule && (p.droits.epingler || p.droits.fermer || p.droits.modifier || p.droits.supprimer));
 	const prive = $derived(messagerie && p.auteur.ecrireA !== null ? `/echanges/messages/a/${p.auteur.ecrireA}?publication=${p.id}` : null);
 	const auteurDeLAnnonce = $derived(p.droits.modifier);
 	const bravo = $derived(p.type === 'bravo');
@@ -68,16 +66,6 @@
 	// « J'aime » devient « Applaudir » sur un bravo : même donnée.
 	const aimer = $derived(bravo ? 'Applaudir' : 'J’aime');
 	const aimes = $derived(bravo ? pluriel(p.jaime, 'applaudissement') : `${p.jaime} j’aime`);
-	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
-	// svelte-ignore state_referenced_locally
-	let texteModifie = $state(p.texte);
-	// svelte-ignore state_referenced_locally
-	let texteLu = p.texte;
-	$effect.pre(() => {
-		const nouveau = p.texte;
-		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
-		texteLu = nouveau;
-	});
 	const commentaires = $derived(`${pluriel(p.commentaires, 'commentaire')}${p.commentairesFermes ? ', commentaires fermés' : ''}`);
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
@@ -202,7 +190,8 @@
 	</div>
 
 	{#if p.photos.length > 0}
-		<ul class="photos" class:une={p.photos.length === 1}>
+		<!-- Une galerie : la visionneuse enchaîne ses photos. -->
+		<ul class="mosaique mosaique-{Math.min(p.photos.length, 4)}" data-galerie>
 			{#each p.photos as id, i (id)}
 				<li><a href="/echanges/photo/{id}" data-visionneuse><img src="/echanges/photo/{id}" alt="Photo {i + 1} sur {p.photos.length}, publiée par {auteur}" loading="lazy" /></a></li>
 			{/each}
@@ -225,6 +214,8 @@
 					<a class="pilule" href="{lien}#commenter">Commenter</a>
 				{/if}
 			{/if}
+			{#if gerer}<a class="lien-gerer" href="{lien}#gerer-publication" aria-label="Gérer la publication {deNom(auteur)}">Gérer</a>{/if}
+			{#if prive}<a class="lien-prive" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
 			{#if !agir || p.commentaires > 0 || p.commentairesFermes}<span class="doux">{agir ? commentaires : `${aimes}, ${commentaires}`}</span>{/if}
 		</div>
 
@@ -240,50 +231,6 @@
 		{#if retour?.succes}<p class="succes">{retour.succes}</p>{/if}
 		{#if retour?.message}<p class="echec">{retour.message}</p>{/if}
 
-		{#if prive || p.droits.fermer || (!seule && (p.droits.epingler || p.droits.modifier || p.droits.supprimer))}
-			<details class="plus">
-				<summary>Plus<span class="masque"> : gestes sur la publication</span></summary>
-			<div class="gestes">
-				{#if prive}<a class="pilule" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
-				{#if p.droits.fermer}
-					<form method="POST" action="?/fermerCommentaires" use:enhance={garderFocus}>
-						<input type="hidden" name="id" value={p.id} />
-						<input type="hidden" name="oui" value={p.commentairesFermes ? '0' : '1'} />
-						<Bouton type="submit" variante="secondaire">{p.commentairesFermes ? 'Rouvrir les commentaires' : 'Fermer les commentaires'}</Bouton>
-					</form>
-				{/if}
-				{#if !seule && p.droits.epingler}
-					<form method="POST" action="?/epingler">
-						<input type="hidden" name="id" value={p.id} />
-						<input type="hidden" name="oui" value={p.epinglee ? '0' : '1'} />
-						<Bouton type="submit" variante="secondaire">{p.epinglee ? 'Retirer l’épingle' : 'Épingler'}</Bouton>
-					</form>
-				{/if}
-				{#if !seule && p.droits.modifier}
-					<details class="repli">
-						<summary>Modifier</summary>
-						<form method="POST" action="?/modifier" class="formulaire">
-							<input type="hidden" name="id" value={p.id} />
-							<label for="modifier-{p.id}">Texte</label>
-							<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
-							<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
-							<Bouton type="submit">Enregistrer</Bouton>
-						</form>
-					</details>
-				{/if}
-				{#if !seule && p.droits.supprimer}
-					<details class="repli">
-						<summary>Supprimer</summary>
-						<form method="POST" action="?/supprimer" class="formulaire">
-							<input type="hidden" name="id" value={p.id} />
-							<p>La publication, ses photos et ses commentaires seront supprimés.</p>
-							<Bouton type="submit" variante="grave">Confirmer la suppression</Bouton>
-						</form>
-					</details>
-				{/if}
-			</div>
-			</details>
-		{/if}
 	</div>
 </article>
 
@@ -316,7 +263,7 @@
 	.pied {
 		padding-top: 0;
 	}
-	.photos + .pied {
+	.mosaique + .pied {
 		padding-top: var(--espace-12);
 	}
 	p,
@@ -540,75 +487,78 @@
 		outline-offset: 2px;
 	}
 
-	/* Photos en grand : une seule prend toute la largeur. */
-	.photos {
+	/* Les photos en mosaïque, comme dans les applis courantes : mêmes marges et mêmes coins, de 1 à 4.
+	   Une seule : entière. Deux : côte à côte. Trois : une grande à gauche, deux empilées. Quatre : deux par deux. */
+	.mosaique {
 		list-style: none;
-		padding: 0 var(--espace-16) 0;
+		margin: 0 var(--espace-16);
+		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--espace-4);
-	}
-	.photos.une {
-		padding: 0;
-		grid-template-columns: 1fr;
-	}
-	.photos a {
-		display: block;
+		gap: var(--espace-2);
 		border-radius: var(--rayon-bouton);
+		overflow: hidden;
 	}
-	.photos.une a {
-		border-radius: 0;
+	.mosaique-1 {
+		grid-template-columns: minmax(0, 1fr);
 	}
-	.photos img {
+	.mosaique-2 {
+		aspect-ratio: 2 / 1;
+	}
+	.mosaique-3 {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		aspect-ratio: 4 / 3;
+	}
+	.mosaique-3 li:first-child {
+		grid-row: span 2;
+	}
+	.mosaique-4 {
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		aspect-ratio: 4 / 3;
+	}
+	.mosaique li {
+		min-width: 0;
+		min-height: 0;
+	}
+	.mosaique a {
+		display: block;
+		height: 100%;
+	}
+	/* Dans la mosaïque, le contour de focus reste dedans (les coins arrondis le couperaient). */
+	.mosaique a:focus-visible {
+		outline-offset: -3px;
+	}
+	.mosaique img {
 		display: block;
 		width: 100%;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		border-radius: var(--rayon-bouton);
 		background: var(--fond);
 	}
-	.photos.une img {
-		border-radius: 0;
+	/* Une case carrée réservée avant le chargement (le fil ne saute pas) : la photo y tient entière, en hauteur comme en largeur. */
+	.mosaique-1 img {
+		aspect-ratio: 1 / 1;
+		height: auto;
+		object-fit: contain;
 		max-height: 28rem;
 	}
+	.mosaique:not(.mosaique-1) img {
+		height: 100%;
+		object-fit: cover;
+	}
 
-	.gestes {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: var(--espace-8);
-	}
-	details:not(.plus) > summary {
+	/* Répondre en privé, Gérer : des liens discrets à côté de « Commenter », la cible reste grande. */
+	.lien-prive,
+	.lien-gerer {
 		min-height: var(--cible);
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		padding: 0 var(--espace-16);
-		border: 1px solid var(--trait);
-		border-radius: var(--rayon-petit);
-		font-weight: 600;
-		cursor: pointer;
-	}
-	details[open] {
-		flex-basis: 100%;
-	}
-	.formulaire {
-		display: flex;
-		flex-direction: column;
-		gap: var(--espace-8);
-		padding-top: var(--espace-8);
-	}
-	.formulaire > :global(button) {
-		align-self: flex-start;
-	}
-	label {
-		font-weight: 600;
-	}
-	textarea {
-		padding: var(--espace-12) var(--espace-16);
-		background: var(--surface);
+		padding: 0 var(--espace-8);
 		color: var(--encre);
-		font: 400 var(--texte-16) var(--police);
+		font: 600 var(--texte-15) var(--police);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
+
 	.echec,
 	.succes {
 		padding: var(--espace-8) var(--espace-12);

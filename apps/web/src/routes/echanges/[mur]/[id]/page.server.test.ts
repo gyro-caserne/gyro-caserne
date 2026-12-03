@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { attribution, commenter, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
+import { eq } from 'drizzle-orm';
+import { attribution, commenter, journal, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { locaux, preparer, requeteFormulaire } from '../../de-test.ts';
 import { actions, load } from './+page.server';
@@ -57,7 +58,7 @@ describe('une publication seule', () => {
 		const request = await requeteFormulaire([['id', String(id)], ['texte', 'Merci']]);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		expect(await (actions.commenter as any)({ locals: locaux(base, alice), params: { mur: 'vie', id: String(id) }, request })).toMatchObject({ succes: 'Commentaire publié.' });
-		expect(Object.keys(actions).sort()).toEqual(['aimer', 'commenter', 'fermerCommentaires', 'prendreConnaissance', 'relancer', 'repondre', 'supprimerCommentaire', 'voter']);
+		expect(Object.keys(actions).sort()).toEqual(['aimer', 'commenter', 'epingler', 'fermerCommentaires', 'modifier', 'prendreConnaissance', 'relancer', 'repondre', 'supprimer', 'supprimerCommentaire', 'voter']);
 	});
 
 	it('relancer : depuis le suivi, une fois par jour ; refusé à qui ne suit pas', async () => {
@@ -84,3 +85,71 @@ describe('une publication seule', () => {
 		expect(data.suivi.relance).toEqual({ ouverte: true, aRelancer: 0, par: null });
 	});
 });
+
+// Depuis la page de la publication : le mur de l'adresse et la publication visée.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const agir = async (nom: string, locals: unknown, mur: string, corps: [string, string][]) => (actions as any)[nom]({ locals, params: { mur, id: corps[0]?.[1] ?? '' }, request: await requeteFormulaire(corps) });
+
+describe('gérer la publication', () => {
+	it('l’auteur modifie ; un autre agent ne supprime pas ; le chef épingle et supprime', async () => {
+		const { base, chef, alice, bruno } = await preparer();
+		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Avant' }, maintenantParis()));
+		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', 'Après']])).toMatchObject({ cible: 'gerer', succes: 'Publication modifiée.' });
+		expect(await agir('modifier', locaux(base, alice), 'vie', [['id', id], ['texte', '']])).toMatchObject({ status: 400, data: { cible: 'gerer', message: 'Écrivez le texte de la publication.' } });
+		expect(await agir('supprimer', locaux(base, bruno), 'vie', [['id', id], ['confirmation', 'oui']])).toMatchObject({ status: 403, data: { cible: `publication:${id}` } });
+		expect(await agir('epingler', locaux(base, alice), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ status: 403 });
+		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ succes: 'Publication épinglée.' });
+		expect((await base.select().from(publication))[0]).toMatchObject({ texte: 'Après', epinglee: 1 });
+		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '0']])).toMatchObject({ succes: 'Épingle retirée.' });
+		expect(await agir('supprimer', locaux(base, chef), 'vie', [['id', id]])).toMatchObject({ status: 400, data: { cible: 'supprimer', message: 'Cochez « Je confirme » pour supprimer la publication.' } });
+		expect(await base.select().from(publication)).toHaveLength(1);
+		// Supprimée, la page n'existe plus : retour au mur, qui le dit.
+		await expect(agir('supprimer', locaux(base, chef), 'vie', [['id', id], ['confirmation', 'oui']])).rejects.toMatchObject({ status: 303, location: '/echanges/vie?supprimee' });
+		expect(await base.select().from(publication)).toHaveLength(0);
+		expect(await base.select().from(journal).where(eq(journal.action, 'supprimer_publication'))).toHaveLength(1);
+	});
+
+	it('onzième épingle refusée, message sous la publication', async () => {
+		const { base, chef } = await preparer();
+		for (let i = 0; i < 10; i++) await publier(base, base.photos, chef, 'vie', { type: 'message', texte: `n°${i}` }, maintenantParis());
+		await base.update(publication).set({ epinglee: 1 });
+		const id = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Onzième' }, maintenantParis()));
+		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({
+			status: 400,
+			data: { cible: 'gerer', message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' }
+		});
+	});
+
+	it('une publication d’un autre mur que celui de l’adresse, ou inconnue : 404', async () => {
+		const { base, chef, alice, bruno, e2 } = await preparer();
+		const id = String(await publier(base, base.photos, bruno, `equipe:${e2.id}`, { type: 'message', texte: 'Équipe 2' }, maintenantParis()));
+		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', id], ['confirmation', 'oui']])).toMatchObject({ status: 404 });
+		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', '999'], ['confirmation', 'oui']])).toMatchObject({ status: 404 });
+		// Le chef peut supprimer partout, mais seulement depuis le mur de la publication.
+		const vie = String(await publier(base, base.photos, bruno, 'vie', { type: 'message', texte: 'Vie' }, maintenantParis()));
+		expect(await agir('supprimer', locaux(base, chef), 'centre', [['id', vie], ['confirmation', 'oui']])).toMatchObject({ status: 404, data: { message: 'Cette publication n’existe plus.' } });
+		expect(await agir('epingler', locaux(base, chef), `equipe:${e2.id}`, [['id', vie], ['oui', '1']])).toMatchObject({ status: 404 });
+		expect(await agir('supprimer', locaux(base, alice), 'vie', [['id', 'abc'], ['confirmation', 'oui']])).toMatchObject({ status: 400 });
+		expect(await base.select().from(publication)).toHaveLength(2);
+	});
+
+	it('les retours des gestes de gestion vont au bloc « Gérer la publication »', async () => {
+		const { base, chef } = await preparer();
+		const id = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Note' }, maintenantParis()));
+		expect(await agir('fermerCommentaires', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ cible: 'gerer', succes: 'Commentaires fermés.' });
+		expect(await agir('epingler', locaux(base, chef), 'vie', [['id', id], ['oui', '1']])).toMatchObject({ cible: 'gerer', succes: 'Publication épinglée.' });
+	});
+
+	it('une publication autre que celle de l’adresse : refusée (404)', async () => {
+		const { base, chef } = await preparer();
+		const une = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Une' }, maintenantParis()));
+		const autre = String(await publier(base, base.photos, chef, 'vie', { type: 'message', texte: 'Autre' }, maintenantParis()));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const viser = async (nom: string, champs: [string, string][]) => (actions as any)[nom]({ locals: locaux(base, chef), params: { mur: 'vie', id: une }, request: await requeteFormulaire([['id', autre], ...champs]) });
+		expect(await viser('epingler', [['oui', '1']])).toMatchObject({ status: 404 });
+		expect(await viser('commenter', [['texte', 'Salut']])).toMatchObject({ status: 404 });
+		expect(await viser('supprimer', [['confirmation', 'oui']])).toMatchObject({ status: 404 });
+		expect(await base.select().from(publication)).toHaveLength(2);
+	});
+});
+

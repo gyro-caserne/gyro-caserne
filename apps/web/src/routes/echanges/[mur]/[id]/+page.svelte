@@ -3,7 +3,9 @@
 	import Retour from '#lib/ui/Retour.svelte';
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { tick, untrack } from 'svelte';
+	import { texteSuivi } from '#lib/murs/modification.ts';
 	import type { Personne } from '@gyro-caserne/socle';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Compteur from '#lib/ui/Compteur.svelte';
@@ -22,6 +24,31 @@
 	const annonceEchec = $derived(form && !form.succes ? (form.message ?? '') : '');
 	const retour = $derived(form?.cible === `publication:${p.id}` ? form : undefined);
 	const prise = $derived(data.suivi?.priseDeConnaissance);
+	// « Gérer la publication » : un geste par droit.
+	const gerer = $derived(p.droits.epingler || p.droits.fermer || p.droits.modifier || p.droits.supprimer);
+	const refusSuppression = $derived(form?.cible === 'supprimer' ? form.message : undefined);
+	const retourGerer = $derived(form?.cible === 'gerer' ? form : undefined);
+	// Supprimée, la page n'existe plus : on la remplace par le mur dans l'historique (le retour ne mène pas à une page disparue).
+	// Refusée (« Je confirme » pas coché) : le message est à côté du bouton, le focus sur la case.
+	const surSuppressionPublication: SubmitFunction = () => async ({ result, update }) => {
+		if (result.type === 'redirect') return goto(result.location, { replaceState: true, invalidateAll: true });
+		await update({ reset: false });
+		await tick();
+		document.querySelector<HTMLInputElement>('#gerer-publication input[name="confirmation"]')?.focus();
+	};
+	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
+	let texteModifie = $state(untrack(() => p.texte));
+	let texteLu = untrack(() => p.texte);
+	$effect.pre(() => {
+		const nouveau = p.texte;
+		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
+		texteLu = nouveau;
+	});
+	// Après un geste, le focus revient à son bouton (SvelteKit le remettrait en haut de la page).
+	const garderFocus: SubmitFunction = ({ submitter }) => async ({ update }) => {
+		await update({ reset: false });
+		if (submitter?.isConnected) submitter.focus();
+	};
 	const relance = $derived(data.suivi?.relance);
 	// « 31 ont pris connaissance, 4 pas encore. »
 	const bilan = $derived(
@@ -164,7 +191,77 @@
 	</section>
 {/if}
 
+{#if gerer}
+	<!-- Les gestes rares, en bas de la page seulement : rien de tout cela sur le mur. -->
+	<section id="gerer-publication" aria-labelledby="titre-gerer" class="bloc">
+		<h2 id="titre-gerer">Gérer la publication</h2>
+		<!-- Annoncé par la zone unique de la page ; ici, visible près des boutons. -->
+		{#if retourGerer}<p class="gerer-retour {retourGerer.succes ? 'succes' : 'echec'}">{retourGerer.succes ?? retourGerer.message}</p>{/if}
+		<div class="gerer-gestes">
+			{#if p.droits.epingler}
+				<form method="POST" action="?/epingler" use:enhance={garderFocus}>
+					<input type="hidden" name="id" value={p.id} />
+					<input type="hidden" name="oui" value={p.epinglee ? '0' : '1'} />
+					<Bouton type="submit" variante="secondaire">{p.epinglee ? 'Retirer l’épingle' : 'Épingler'}</Bouton>
+				</form>
+			{/if}
+			{#if p.droits.fermer}
+				<form method="POST" action="?/fermerCommentaires" use:enhance={garderFocus}>
+					<input type="hidden" name="id" value={p.id} />
+					<input type="hidden" name="oui" value={p.commentairesFermes ? '0' : '1'} />
+					<Bouton type="submit" variante="secondaire">{p.commentairesFermes ? 'Rouvrir les commentaires' : 'Fermer les commentaires'}</Bouton>
+				</form>
+			{/if}
+		</div>
+		{#if p.droits.modifier}
+			<details class="repli">
+				<summary>Modifier le texte</summary>
+				<form method="POST" action="?/modifier" class="formulaire" use:enhance={garderFocus}>
+					<input type="hidden" name="id" value={p.id} />
+					<label for="modifier-{p.id}">Texte</label>
+					<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
+					<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
+					<Bouton type="submit">Enregistrer</Bouton>
+				</form>
+			</details>
+		{/if}
+		{#if p.droits.supprimer}
+			<details class="repli" open={refusSuppression !== undefined}>
+				<summary>Supprimer la publication</summary>
+				<form method="POST" action="?/supprimer" class="formulaire" use:enhance={surSuppressionPublication}>
+					<input type="hidden" name="id" value={p.id} />
+					<p>La publication, ses photos et ses commentaires seront supprimés.</p>
+					<label class="case"><input type="checkbox" name="confirmation" value="oui" /> Je confirme</label>
+					{#if refusSuppression}<p class="echec">{refusSuppression}</p>{/if}
+					<Bouton type="submit" variante="grave">Supprimer la publication</Bouton>
+				</form>
+			</details>
+		{/if}
+	</section>
+{/if}
+
 <style>
+	.gerer-gestes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--espace-8);
+	}
+	.case {
+		display: flex;
+		align-items: center;
+		gap: var(--espace-8);
+		min-height: var(--cible);
+	}
+	.echec,
+	.succes {
+		padding: var(--espace-8) var(--espace-12);
+		border-radius: var(--rayon-petit);
+		border: 2px solid var(--accent);
+		font-weight: 600;
+	}
+	.succes {
+		border-color: var(--ok);
+	}
 	.noms {
 		margin: 0;
 		padding: 0;

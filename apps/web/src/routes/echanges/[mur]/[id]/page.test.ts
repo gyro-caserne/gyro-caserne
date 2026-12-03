@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { PublicationVue } from '@gyro-caserne/socle';
@@ -42,8 +43,6 @@ describe('page d’une publication', () => {
 		expect(page).toMatch(/<form[^>]*action="\?\/commenter"[^>]*id="commenter"|<form[^>]*id="commenter"[^>]*action="\?\/commenter"/);
 		expect(page).toContain('name="texte"');
 		expect(page).not.toContain('Voir les 3 commentaires');
-		// Les gestes de modération restent sur le mur.
-		expect(page).not.toContain('?/epingler');
 		expect(page).toContain('href="/echanges/centre"');
 	});
 
@@ -123,5 +122,54 @@ describe('page d’une publication', () => {
 		expect(fermee).not.toContain('Tout le monde a répondu');
 		expect(fermee).not.toContain('Relancé aujourd’hui');
 	});
-});
 
+	it('« Gérer la publication » en bas de la page, pour qui en a le droit : épingler, fermer les commentaires, modifier, supprimer', () => {
+		const page = html();
+		const debut = page.indexOf('id="gerer-publication"');
+		expect(debut).toBeGreaterThan(page.indexOf('id="titre-commentaires"'));
+		const bloc = page.slice(debut);
+		expect(bloc).toMatch(/<h2 id="titre-gerer"[^>]*>Gérer la publication<\/h2>/);
+		expect(bloc).toMatch(/action="\?\/epingler"[\s\S]*?>Épingler</);
+		expect(bloc).toMatch(/action="\?\/fermerCommentaires"[\s\S]*?>Fermer les commentaires</);
+		expect(bloc).toMatch(/<summary[^>]*>Modifier le texte<\/summary>[\s\S]*?action="\?\/modifier"[\s\S]*?name="texte"/);
+		// Grave : replié, ce qui sera perdu, « Je confirme », un bouton en contour rouge qui nomme son objet.
+		expect(bloc).toMatch(/<details class="repli[^"]*"[^>]*><summary[^>]*>Supprimer la publication<\/summary>[\s\S]*?action="\?\/supprimer"/);
+		expect(bloc).toContain('La publication, ses photos et ses commentaires seront supprimés.');
+		expect(bloc).toMatch(/<input type="checkbox" name="confirmation" value="oui"[^>]*\/> Je confirme/);
+		expect(bloc).toMatch(/class="[^"]*grave[^"]*"[^>]*>(<!---->)?Supprimer la publication(<!---->)?<\/button>/);
+		// Un geste par droit.
+		const lecteur = html({ publication: { ...publication, droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false } } });
+		expect(lecteur).not.toContain('Gérer la publication');
+		const auteur = html({ publication: { ...publication, droits: { modifier: true, supprimer: true, epingler: false, fermer: true, suivre: true } } });
+		expect(auteur).not.toContain('?/epingler');
+		expect(auteur).toContain('?/modifier');
+		// Le libellé suit l'état.
+		expect(html({ publication: { ...publication, epinglee: true, commentairesFermes: true } })).toMatch(/Retirer l’épingle[\s\S]*Rouvrir les commentaires|Rouvrir les commentaires[\s\S]*Retirer l’épingle/);
+	});
+
+	it('suppression refusée faute de « Je confirme » : le message à côté du bouton, replié ouvert', () => {
+		const page = html({}, { cible: 'supprimer', message: 'Cochez « Je confirme » pour supprimer la publication.' });
+		expect(page).toMatch(/<details class="repli[^"]*" open[^>]*><summary[^>]*>Supprimer la publication<\/summary>[\s\S]*?Je confirme[\s\S]*?Cochez « Je confirme » pour supprimer la publication\.[\s\S]*?>(<!---->)?Supprimer la publication(<!---->)?<\/button>/);
+	});
+
+	it('les retours des gestes de gestion s’affichent dans « Gérer la publication », pas en haut de la carte', () => {
+		const page = html({}, { cible: 'gerer', succes: 'Publication épinglée.' });
+		const bloc = page.slice(page.indexOf('id="gerer-publication"'));
+		expect(bloc).toMatch(/<p class="gerer-retour[^"]*">Publication épinglée\.<\/p>/);
+		expect(page.slice(0, page.indexOf('id="gerer-publication"'))).not.toMatch(/<p class="succes/);
+		const refus = html({}, { cible: 'gerer', message: 'Dix publications sont déjà épinglées. Désépinglez-en une d’abord' });
+		expect(refus.slice(refus.indexOf('id="gerer-publication"'))).toMatch(/<p class="gerer-retour echec[^"]*">Dix publications/);
+	});
+
+	it('gestes de gestion et suppression sans rechargement ; supprimée, l’entrée d’historique est remplacée (le retour ne mène pas à une page disparue)', () => {
+		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(source).toMatch(/action="\?\/supprimer" class="formulaire" use:enhance=\{surSuppressionPublication\}/);
+		expect(source).toMatch(/goto\(result\.location, \{ replaceState: true, invalidateAll: true \}\)/);
+		for (const action of ['epingler', 'fermerCommentaires', 'modifier']) expect(source, action).toMatch(new RegExp(`action="\\?/${action}"[^>]*use:enhance=`));
+	});
+
+	it('« Répondre en privé » reste sur la page de la publication', () => {
+		const page = html({ messagerie: true, publication: { ...publication, auteur: { ...publication.auteur, ecrireA: 5 } } });
+		expect(page).toMatch(/<a[^>]*class="lien-prive[^"]*"[^>]*>Répondre en privé<\/a>/);
+	});
+});

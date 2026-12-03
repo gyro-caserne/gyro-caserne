@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import Retour from '#lib/ui/Retour.svelte';
 	import { phraseAudience, phraseDuMur } from '#lib/murs/phrases.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
@@ -10,6 +12,14 @@
 	import Vide from '#lib/ui/Vide.svelte';
 
 	let { data, form } = $props();
+
+	// De retour d'une suppression : le message s'affiche une fois, l'adresse perd ?supprimee (un rechargement ne le redit pas).
+	onMount(() => {
+		if (!data.supprimee) return;
+		const adresse = new URL(location.href);
+		adresse.searchParams.delete('supprimee');
+		replaceState(adresse, {});
+	});
 
 	// Une seule zone annoncée par page, pour toutes les réponses des formulaires.
 	const annonceSucces = $derived(form?.succes ?? '');
@@ -63,6 +73,8 @@
 	</div>
 {/if}
 
+{#if data.supprimee}<p class="mur-supprimee">Publication supprimée.</p>{/if}
+
 <div class="annonce" role="status">{annonceSucces}</div>
 <div class="annonce" role="alert">{annonceEchec}</div>
 
@@ -100,6 +112,14 @@
 {/if}
 
 <style>
+	/* De retour d'une publication supprimée depuis sa page. */
+	.mur-supprimee {
+		margin: 0 0 var(--espace-16);
+		padding: var(--espace-8) var(--espace-12);
+		border: 2px solid var(--ok);
+		border-radius: var(--rayon-petit);
+		font-weight: 600;
+	}
 	/* La bande du mur, à sa couleur. Au téléphone, elle va d'un bord à l'autre. */
 	.bande {
 		--retour-couleur: currentColor;

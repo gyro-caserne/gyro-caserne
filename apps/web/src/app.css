@@ -82,6 +82,7 @@
 	--duree-panneau: 240ms;
 	--duree-etat: 150ms;
 	/* Échelles : une valeur en dur dans un écran est refusée par formes.test.ts. */
+	--espace-2: 2px;
 	--espace-4: 4px;
 	--espace-6: 6px;
 	--espace-8: 8px;

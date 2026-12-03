@@ -1,7 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { PublicationVue } from '@gyro-caserne/socle';
+import { readFileSync } from 'node:fs';
 import Page from './+page.svelte';
+
+const source = readFileSync(new URL('../../../lib/ui/Publication.svelte', import.meta.url), 'utf8');
 
 const pub = (p: Partial<PublicationVue> = {}): PublicationVue => ({
 	id: 1,
@@ -96,6 +99,32 @@ describe('page d’un mur', () => {
 		expect(page).toContain('2 j’aime, 1 commentaire');
 	});
 
+	it('photos en mosaïque : une galerie par publication, de 1 à 4, mêmes marges et mêmes coins', () => {
+		for (const n of [1, 2, 3, 4]) {
+			const page = html({ publications: [pub({ photos: Array.from({ length: n }, (_, i) => i + 10) })] });
+			expect(page, String(n)).toMatch(new RegExp(`<ul class="mosaique mosaique-${n}[^"]*" data-galerie=""`));
+			expect(page.match(/data-visionneuse/g), String(n)).toHaveLength(n);
+		}
+		expect(html({ publications: [pub()] })).not.toContain('mosaique');
+		const style = source.slice(source.indexOf('<style'));
+		// Une seule : entière, sans recadrage, hauteur limitée.
+		expect(style).toMatch(/\.mosaique-1 img \{[^}]*object-fit: contain;[^}]*max-height: [^;]+;/);
+		// Plusieurs : une grille aux proportions fixes, les photos la remplissent.
+		expect(style).toMatch(/\.mosaique:not\(\.mosaique-1\) img \{[^}]*height: 100%;[^}]*object-fit: cover;/);
+		expect(style).toMatch(/\.mosaique-3 li:first-child \{\s*grid-row: span 2;/);
+		expect(style).toMatch(/\.mosaique-4 \{[^}]*grid-template-rows: repeat\(2, minmax\(0, 1fr\)\);/);
+		// Mêmes marges et mêmes coins pour toutes : aucun cas à part bord à bord.
+		expect(style).toMatch(/\.mosaique \{[^}]*margin: 0 var\(--espace-16\);[^}]*border-radius: var\(--rayon-bouton\);[^}]*overflow: hidden;/);
+		expect(style).not.toMatch(/\.mosaique-\d \{[^}]*(margin|padding|border-radius)/);
+		expect(style).not.toMatch(/\.photos\b/);
+		// Le joint entre les photos, en jeton.
+		expect(style).toMatch(/\.mosaique \{[^}]*gap: var\(--espace-2\);/);
+		// Deux photos : des cases carrées, pas des portraits qui recadrent les paysages.
+		expect(style).toMatch(/\.mosaique-2 \{\s*aspect-ratio: 2 \/ 1;/);
+		// Une seule : sa place est réservée avant le chargement (pas de saut du fil), dans une case carrée de hauteur limitée.
+		expect(style).toMatch(/\.mosaique-1 img \{[^}]*aspect-ratio: 1 \/ 1;/);
+	});
+
 	it('au nom d’un comité : son icône et son nom, « par » l’auteur dessous, sans initiales ni rôle', () => {
 		const auteur = { prenom: 'Alice', nom: 'Martin', couleur: '#c2185b', role: 'Chef de garde', ecrireA: 7 };
 		const page = html({ estPersonne: true, publications: [pub({ auteur, comite: { nom: 'Amicale', icone: 'coeur' }, texte: 'Repas de Sainte-Barbe' })] });
@@ -129,14 +158,25 @@ describe('page d’un mur', () => {
 		expect(html({ publications: [pub({ type: 'evenement', evenement: { ...evenement, fin: null } })] })).toContain('7 h 45, Caserne');
 	});
 
-	it('gestes selon les droits', () => {
-		const sans = html({ publications: [pub()] });
-		expect(sans).not.toContain('?/epingler');
-		expect(sans).not.toContain('?/supprimer');
-		const tout = html({ publications: [pub({ droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true } })] });
-		expect(tout).toContain('action="?/epingler"');
-		expect(tout).toContain('action="?/modifier"');
-		expect(tout).toContain('Confirmer la suppression');
+	it('aucun « Plus » sur le mur : épingler, fermer les commentaires, modifier, supprimer sont sur la page de la publication', () => {
+		const tout = html({ estPersonne: true, messagerie: true, publications: [pub({ auteur: { prenom: 'Alice', nom: 'Martin', couleur: null, role: null, ecrireA: 5 }, droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true } })] });
+		for (const geste of ['?/epingler', '?/modifier', '?/supprimer', '?/fermerCommentaires', 'class="plus', '>Plus<']) expect(tout, geste).not.toContain(geste);
+	});
+
+	it('de retour d’une publication supprimée, le mur le dit, puis retire ?supprimee de l’adresse', () => {
+		expect(html({ supprimee: true })).toMatch(/<p class="mur-supprimee[^"]*">Publication supprimée\.<\/p>/);
+		expect(html()).not.toContain('Publication supprimée.');
+		const mur = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(mur).toMatch(/searchParams\.delete\('supprimee'\)/);
+		expect(mur).toMatch(/replaceState\(/);
+	});
+
+	it('qui peut gérer une publication y accède toujours depuis le mur, même commentaires fermés ou mur en lecture seule', () => {
+		const droits = { modifier: false, supprimer: true, epingler: false, fermer: false, suivre: false };
+		const lien = /<a class="lien-gerer[^"]*" href="\/echanges\/vie\/1#gerer-publication" aria-label="Gérer la publication d’Alice Martin">Gérer<\/a>/;
+		expect(html({ publications: [pub({ droits, commentairesFermes: true })] })).toMatch(lien);
+		expect(html({ mur: { ...mur, lectureSeule: true, peutReagir: false }, publications: [pub({ droits })] })).toMatch(lien);
+		expect(html({ publications: [pub({ droits: { ...droits, supprimer: false, suivre: true } })] })).not.toContain('lien-gerer');
 	});
 
 	it('plus de formulaire en bas du mur : un lien « Publier dans <mur> », pour qui peut publier', () => {
@@ -306,12 +346,6 @@ describe('gestes sur une publication', () => {
 		expect(auteur).not.toContain('Voir le suivi');
 	});
 
-	it('fermer ou rouvrir les commentaires selon le droit', () => {
-		const droits = { modifier: false, supprimer: true, epingler: true, fermer: true, suivre: true };
-		expect(agir(pub({ droits }))).toMatch(/action="\?\/fermerCommentaires"[\s\S]*Fermer les commentaires/);
-		expect(agir(pub({ droits, commentairesFermes: true }))).toContain('Rouvrir les commentaires');
-		expect(agir(pub())).not.toContain('?/fermerCommentaires');
-	});
 });
 
 
@@ -400,6 +434,9 @@ describe('cartes par type', () => {
 		const lien = /<a[^>]*href="([^"]*)"[^>]*>Répondre en privé<\/a>/.exec(avec);
 		expect(lien).not.toBeNull();
 		expect(lien![0]).toContain('aria-label="Répondre en privé à Alice Martin"');
+		// Un lien discret, à côté de « Commenter », sans menu à ouvrir.
+		expect(lien![0]).toMatch(/class="lien-prive[^"]*"/);
+		expect(avec).toMatch(/<div class="reactions[^"]*">[\s\S]*?>Commenter<\/a>[\s\S]*?>Répondre en privé<\/a>[\s\S]*?<\/div>/);
 		const url = new URL(lien![1]!.replaceAll('&amp;', '&'), 'http://x');
 		expect(url.pathname).toBe('/echanges/messages/a/5');
 		expect(url.search).toBe(`?publication=${publication.id}`);

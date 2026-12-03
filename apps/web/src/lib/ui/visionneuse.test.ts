@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import { photoVisee } from './visionneuse.ts';
+import { glisserPermis, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 // La visionneuse lit l'état de la page : une photo ouverte y est notée.
 const etat = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -17,8 +17,13 @@ const html = (state: Record<string, unknown> = {}) => {
 const source = readFileSync(new URL('./Visionneuse.svelte', import.meta.url), 'utf8');
 const style = source.slice(source.indexOf('<style'));
 
-// Un lien de photo, comme dans la page : marqué, avec sa photo dedans.
-const lien = (alt = 'Photo de l’écart : Radio') => ({ getAttribute: (n: string) => (n === 'href' ? '/engins/photo/5' : null), querySelector: () => ({ alt }) });
+// Un lien de photo, comme dans la page : marqué, avec sa photo dedans, seul ou dans une galerie.
+type Faux = { getAttribute(n: string): string | null; querySelector(): { alt: string }; closest(s: string): unknown };
+const lien = (alt = 'Photo de l’écart : Radio', href = '/engins/photo/5', galerie: unknown = null): Faux => ({
+	getAttribute: (n: string) => (n === 'href' ? href : null),
+	querySelector: () => ({ alt }),
+	closest: (s: string) => (s === '[data-galerie]' ? galerie : null)
+});
 const appui = (autres: Record<string, unknown> = {}, cible: unknown = lien()) => ({
 	button: 0,
 	ctrlKey: false,
@@ -41,18 +46,58 @@ describe('Visionneuse', () => {
 	});
 
 	it('ouverte : la photo entière avec son texte, et « Fermer » écrit pour les lecteurs d’écran', () => {
-		const page = html({ photo: { src: '/engins/photo/5', alt: 'Photo de l’écart : Radio' } });
+		const page = html({ photo: { photos: [{ src: '/engins/photo/5', alt: 'Photo de l’écart : Radio' }], index: 0 } });
 		expect(page).toMatch(/<img[^>]*src="\/engins\/photo\/5"[^>]*alt="Photo de l’écart : Radio"/);
 		expect(page).toMatch(/<button type="button" class="fermer[^"]*"[^>]*>[\s\S]*?<span class="masque[^"]*">Fermer<\/span><\/button>/);
+		// Une seule photo : ni compteur ni flèches.
+		expect(page).not.toContain('galerie-position');
+		expect(page).not.toContain('Photo suivante');
+	});
+
+	it('une galerie : « 2 sur 3 » annoncé, flèches nommées, seule la photo regardée est lue', () => {
+		const photos = [1, 2, 3].map((i) => ({ src: `/echanges/photo/${i}`, alt: `Photo ${i} sur 3, publiée par Alice Martin` }));
+		const page = html({ photo: { photos, index: 1 } });
+		expect(page).toMatch(/<p class="galerie-position[^"]*" aria-live="polite"><span class="masque[^"]*">Photo <\/span>2 sur 3<\/p>/);
+		expect(page).toMatch(/<button type="button" class="galerie-fleche galerie-precedente[^"]*"[^>]*>[\s\S]*?<span class="masque[^"]*">Photo précédente<\/span>/);
+		expect(page).toMatch(/<button type="button" class="galerie-fleche galerie-suivante[^"]*"[^>]*>[\s\S]*?<span class="masque[^"]*">Photo suivante<\/span>/);
+		for (const p of photos) expect(page).toContain(`alt="${p.alt}"`);
+		const vues = page.match(/<li class="galerie-photo[^"]*"[^>]*>/g)!;
+		expect(vues).toHaveLength(3);
+		expect(vues[1]).not.toMatch(/aria-hidden="true"|inert/);
+		for (const i of [0, 2]) expect(vues[i]).toMatch(/aria-hidden="true"[^>]*inert|inert[^>]*aria-hidden="true"/);
+		// Au bout, la flèche reste à sa place (le focus ne se perd pas) mais ne mène nulle part.
+		expect(html({ photo: { photos, index: 0 } })).toMatch(/class="galerie-fleche galerie-precedente[^"]*"[^>]*aria-disabled="true"/);
+		expect(html({ photo: { photos, index: 2 } })).toMatch(/class="galerie-fleche galerie-suivante[^"]*"[^>]*aria-disabled="true"/);
+	});
+
+	it('glisser, flèches et touches : un geste écrit à la main, un seul pas d’historique, sans mouvement si c’est réduit', () => {
+		expect(source.match(/pushState\(/g)).toHaveLength(1);
+		expect(source).not.toMatch(/replaceState|goto\(/);
+		expect(source).toMatch(/onpointerdown=/);
+		expect(source).toMatch(/ArrowLeft/);
+		expect(source).toMatch(/ArrowRight/);
+		expect(source).toMatch(/sensDuGeste\(/);
+		expect(style).toMatch(/\.galerie-cadre \{[^}]*touch-action: pinch-zoom;/);
+		// Le glissement entre deux photos, seulement si le mouvement n'est pas réduit.
+		expect(style.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '')).not.toMatch(/transition|animation/);
+		expect(style).toMatch(/prefers-reduced-motion: no-preference\) \{\s*\.galerie-bande:not\(\.galerie-glisse\) \{\s*transition: transform var\(--duree-panneau\) var\(--courbe-tiroir\);/);
+		// Les flèches à l'écran sur ordinateur ; au doigt, seulement quand le clavier les atteint.
+		expect(style).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.galerie-fleche:not\(:focus-visible\) \{\s*clip-path: none;/);
+	});
+
+	it('le contour de focus seulement au clavier, à l’ouverture comme au retour sur la photo', () => {
+		expect(source).toMatch(/focusVisible: auClavier/);
+		expect(style).toMatch(/\.au-doigt :focus-visible \{\s*outline: none;/);
+		expect(style).not.toMatch(/:focus \{/);
 	});
 
 	it('la photo entière sur un fond sombre (jeton), « Fermer » en haut, de 44 px au moins', () => {
 		expect(readFileSync(new URL('../../app.css', import.meta.url), 'utf8')).toMatch(/:root \{[^}]*--fond-photo: #[0-9a-f]{6};/);
 		expect(style).toMatch(/\.visionneuse \{[^}]*background: var\(--fond-photo\);/);
 		expect(style).toMatch(/img \{[^}]*object-fit: contain;/);
-		expect(style).toMatch(/\.fermer \{[^}]*top:[^}]*width: var\(--cible\);[^}]*height: var\(--cible\);/);
-		// L'apparition est celle des fenêtres (app.css), coupée si le mouvement est réduit : aucune autre ici.
-		expect(style).not.toMatch(/transition|animation/);
+		expect(style).toMatch(/\.fermer,\s*\.galerie-fleche \{[^}]*width: var\(--cible\);[^}]*height: var\(--cible\);/);
+		expect(style).toMatch(/\.fermer \{\s*top:/);
+		// L'apparition est celle des fenêtres (app.css) ; le seul mouvement d'ici, le passage d'une photo à l'autre, est vérifié plus haut.
 		// Ni largeur ni hauteur d'écran : la barre de défilement de l'ordinateur rognerait « Fermer ».
 		expect(style).not.toMatch(/100vw|100dvh/);
 		// Les couleurs en jetons, jamais écrites.
@@ -74,14 +119,14 @@ describe('Visionneuse', () => {
 		expect(source).toMatch(/if \(ferme\) return;\s*ferme = true;\s*history\.back\(\)/);
 		expect(source).toMatch(/oncancel=/);
 		expect(source).toMatch(/showModal\(\)/);
-		// Le focus revient au lien d'origine.
-		expect(source).toMatch(/origine\?\.focus\(\)/);
+		// Le focus revient au lien de la photo regardée en dernier.
+		expect(source).toMatch(/liens\[courant\]/);
 	});
 });
 
 describe('photoVisee', () => {
 	it('un appui simple sur un lien de photo : son adresse et le texte de sa photo', () => {
-		expect(photoVisee(appui())).toMatchObject({ src: '/engins/photo/5', alt: 'Photo de l’écart : Radio' });
+		expect(photoVisee(appui())).toMatchObject({ photos: [{ src: '/engins/photo/5', alt: 'Photo de l’écart : Radio' }], index: 0 });
 	});
 
 	it('Ctrl, Cmd, Maj, Alt, un autre bouton ou un appui déjà pris : le navigateur garde la main', () => {
@@ -93,5 +138,56 @@ describe('photoVisee', () => {
 	it('un autre lien ou un appui ailleurs : rien', () => {
 		expect(photoVisee(appui({}, null))).toBeNull();
 		expect(photoVisee(appui({ target: null }))).toBeNull();
+	});
+});
+
+describe('galerie', () => {
+	it('les photos d’une même publication s’enchaînent, à partir de celle touchée', () => {
+		const liens: Faux[] = [];
+		const galerie = { querySelectorAll: () => liens };
+		for (let i = 1; i <= 3; i++) liens.push(lien(`Photo ${i} sur 3`, `/echanges/photo/${i}`, galerie));
+		const vue = photoVisee(appui({}, liens[1]));
+		expect(vue).toMatchObject({ index: 1, photos: [{ src: '/echanges/photo/1', alt: 'Photo 1 sur 3' }, { src: '/echanges/photo/2' }, { src: '/echanges/photo/3' }] });
+		expect(vue!.liens).toEqual(liens);
+	});
+
+	it('le geste : à gauche la suivante, à droite la précédente, vers le bas fermer ; un petit mouvement, rien', () => {
+		expect(sensDuGeste(-80, 10)).toBe('suivante');
+		expect(sensDuGeste(80, -10)).toBe('precedente');
+		expect(sensDuGeste(10, 120)).toBe('fermer');
+		expect(sensDuGeste(-30, 20)).toBeNull();
+		expect(sensDuGeste(0, -150)).toBeNull();
+		// L'axe dominant l'emporte : en diagonale vers le bas, on ferme seulement si l'on descend plus qu'on ne glisse.
+		expect(sensDuGeste(-100, 95)).toBe('suivante');
+		expect(sensDuGeste(-60, 140)).toBe('fermer');
+	});
+
+	it('au bout de la galerie, la photo résiste au doigt ; ailleurs, elle le suit', () => {
+		expect(retenue(-50, 0, 3)).toBe(-50);
+		expect(retenue(60, 0, 3)).toBe(20);
+		expect(retenue(-60, 2, 3)).toBe(-20);
+		expect(retenue(60, 0, 1)).toBe(20);
+		expect(retenue(60, 1, 3)).toBe(60);
+	});
+
+	it('photo zoomée (pincement) : le doigt déplace la photo agrandie, pas la galerie', () => {
+		expect(glisserPermis(undefined)).toBe(true);
+		expect(glisserPermis(1)).toBe(true);
+		expect(glisserPermis(1.6)).toBe(false);
+	});
+});
+
+describe('glisser dans la visionneuse', () => {
+	it('ignoré quand la photo est zoomée ; un second doigt (pincement) ou pointercancel annule le glisser en cours, sans changer de photo', () => {
+		expect(source.match(/glisserPermis\(visualViewport\?\.scale\)/g)!.length).toBeGreaterThanOrEqual(2);
+		expect(source).toMatch(/if \(!e\.isPrimary\) return annulerGlisser\(\);/);
+		expect(source).toMatch(/if \(e\.type === 'pointercancel'\) return annulerGlisser\(\);/);
+		expect(source).toMatch(/const annulerGlisser = \(\) => \{[^}]*depart = null;[^}]*dx = dy = 0;/);
+	});
+
+	it('toucher le compteur ne ferme pas ; un appui après un glisser n’est jamais avalé', () => {
+		expect(source).toMatch(/closest\('img, button, \.galerie-position'\)/);
+		// Tout appui, où qu'il tombe, efface la trace du glisser précédent.
+		expect(source).toMatch(/onpointerdown=\{\(\) => \{\s*auClavier = false;\s*vientDeGlisser = false;/);
 	});
 });
