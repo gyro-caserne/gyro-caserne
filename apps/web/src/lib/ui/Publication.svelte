@@ -202,7 +202,8 @@
 	</div>
 
 	{#if p.photos.length > 0}
-		<ul class="photos" class:une={p.photos.length === 1}>
+		<!-- Une galerie : la visionneuse enchaîne ses photos. -->
+		<ul class="mosaique mosaique-{Math.min(p.photos.length, 4)}" data-galerie>
 			{#each p.photos as id, i (id)}
 				<li><a href="/echanges/photo/{id}" data-visionneuse><img src="/echanges/photo/{id}" alt="Photo {i + 1} sur {p.photos.length}, publiée par {auteur}" loading="lazy" /></a></li>
 			{/each}
@@ -316,7 +317,7 @@
 	.pied {
 		padding-top: 0;
 	}
-	.photos + .pied {
+	.mosaique + .pied {
 		padding-top: var(--espace-12);
 	}
 	p,
@@ -540,36 +541,61 @@
 		outline-offset: 2px;
 	}
 
-	/* Photos en grand : une seule prend toute la largeur. */
-	.photos {
+	/* Les photos en mosaïque, comme dans les applis courantes : mêmes marges et mêmes coins, de 1 à 4.
+	   Une seule : entière. Deux : côte à côte. Trois : une grande à gauche, deux empilées. Quatre : deux par deux. */
+	.mosaique {
 		list-style: none;
-		padding: 0 var(--espace-16) 0;
+		margin: 0 var(--espace-16);
+		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--espace-4);
-	}
-	.photos.une {
-		padding: 0;
-		grid-template-columns: 1fr;
-	}
-	.photos a {
-		display: block;
+		gap: 2px;
 		border-radius: var(--rayon-bouton);
+		overflow: hidden;
 	}
-	.photos.une a {
-		border-radius: 0;
+	.mosaique-1 {
+		grid-template-columns: minmax(0, 1fr);
 	}
-	.photos img {
+	.mosaique-2 {
+		aspect-ratio: 3 / 2;
+	}
+	.mosaique-3 {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		aspect-ratio: 4 / 3;
+	}
+	.mosaique-3 li:first-child {
+		grid-row: span 2;
+	}
+	.mosaique-4 {
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		aspect-ratio: 4 / 3;
+	}
+	.mosaique li {
+		min-width: 0;
+		min-height: 0;
+	}
+	.mosaique a {
+		display: block;
+		height: 100%;
+	}
+	/* Dans la mosaïque, le contour de focus reste dedans (les coins arrondis le couperaient). */
+	.mosaique a:focus-visible {
+		outline-offset: -3px;
+	}
+	.mosaique img {
 		display: block;
 		width: 100%;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		border-radius: var(--rayon-bouton);
 		background: var(--fond);
 	}
-	.photos.une img {
-		border-radius: 0;
+	.mosaique-1 img {
+		height: auto;
+		object-fit: contain;
 		max-height: 28rem;
+	}
+	.mosaique:not(.mosaique-1) img {
+		height: 100%;
+		object-fit: cover;
 	}
 
 	.gestes {

@@ -1,7 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { PublicationVue } from '@gyro-caserne/socle';
+import { readFileSync } from 'node:fs';
 import Page from './+page.svelte';
+
+const source = readFileSync(new URL('../../../lib/ui/Publication.svelte', import.meta.url), 'utf8');
 
 const pub = (p: Partial<PublicationVue> = {}): PublicationVue => ({
 	id: 1,
@@ -94,6 +97,26 @@ describe('page d’un mur', () => {
 		// Chaque photo s'ouvre en grand dans la visionneuse ; sans JavaScript, le lien mène à la photo.
 		expect(page).toMatch(/<a href="\/echanges\/photo\/7" data-visionneuse=""[^>]*><img src="\/echanges\/photo\/7"/);
 		expect(page).toContain('2 j’aime, 1 commentaire');
+	});
+
+	it('photos en mosaïque : une galerie par publication, de 1 à 4, mêmes marges et mêmes coins', () => {
+		for (const n of [1, 2, 3, 4]) {
+			const page = html({ publications: [pub({ photos: Array.from({ length: n }, (_, i) => i + 10) })] });
+			expect(page, String(n)).toMatch(new RegExp(`<ul class="mosaique mosaique-${n}[^"]*" data-galerie=""`));
+			expect(page.match(/data-visionneuse/g), String(n)).toHaveLength(n);
+		}
+		expect(html({ publications: [pub()] })).not.toContain('mosaique');
+		const style = source.slice(source.indexOf('<style'));
+		// Une seule : entière, sans recadrage, hauteur limitée.
+		expect(style).toMatch(/\.mosaique-1 img \{[^}]*object-fit: contain;[^}]*max-height: [^;]+;/);
+		// Plusieurs : une grille aux proportions fixes, les photos la remplissent.
+		expect(style).toMatch(/\.mosaique:not\(\.mosaique-1\) img \{[^}]*height: 100%;[^}]*object-fit: cover;/);
+		expect(style).toMatch(/\.mosaique-3 li:first-child \{\s*grid-row: span 2;/);
+		expect(style).toMatch(/\.mosaique-4 \{[^}]*grid-template-rows: repeat\(2, minmax\(0, 1fr\)\);/);
+		// Mêmes marges et mêmes coins pour toutes : aucun cas à part bord à bord.
+		expect(style).toMatch(/\.mosaique \{[^}]*margin: 0 var\(--espace-16\);[^}]*border-radius: var\(--rayon-bouton\);[^}]*overflow: hidden;/);
+		expect(style).not.toMatch(/\.mosaique-\d \{[^}]*(margin|padding|border-radius)/);
+		expect(style).not.toMatch(/\.photos\b/);
 	});
 
 	it('au nom d’un comité : son icône et son nom, « par » l’auteur dessous, sans initiales ni rôle', () => {
