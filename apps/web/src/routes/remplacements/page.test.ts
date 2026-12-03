@@ -5,9 +5,11 @@ import type { VueDemande } from '@gyro-caserne/socle';
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 const { default: Page } = await import('./+page.svelte');
 
-const gestes = { accepter: false, refuser: false, ouvrir: false, annuler: false, desister: false, valider: false, refuserApresCoup: false };
+const gestes = { accepter: false, prendrePartie: false, refuser: false, ouvrir: false, annuler: false, desister: false, valider: false, refuserApresCoup: false };
 const demande = (v: Partial<VueDemande> = {}): VueDemande => ({
 	id: 7,
+	origineId: null,
+	partage: null,
 	genre: 'remplacement',
 	court: false,
 	creneau: false,
