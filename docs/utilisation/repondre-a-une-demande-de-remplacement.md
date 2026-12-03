@@ -6,7 +6,7 @@
 
 S'il vous manque une aptitude contrôlée du collègue (CA, conduite), l'appli vous le dit avant : votre chef de garde devra valider.
 
-## Prendre une partie seulement
+## Prendre une partie (« Une partie »)
 
 Sur une demande de gardes ou de créneau, vous pouvez ne prendre qu'une partie (par exemple de 23 h à 3 h d'une nuit de 19 h à 7 h).
 

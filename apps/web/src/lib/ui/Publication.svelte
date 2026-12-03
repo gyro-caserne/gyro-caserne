@@ -2,13 +2,13 @@
 	import { formatDeDate } from '@gyro-caserne/socle/dates';
 	import { pluriel } from '#lib/pluriel.ts';
 	import type { PublicationVue } from '@gyro-caserne/socle';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
 	import { deNom, heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
 	import { ICONES_ROLES } from './icones-roles.ts';
-	import { aReplier } from './repli.ts';
+	import { aReplier, surveillerRepli } from './repli.ts';
 	import Pastille from './Pastille.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
@@ -75,14 +75,21 @@
 	let mesure = $state(false);
 	let longue = $state(false);
 	let deplie = $state(false);
-	onMount(async () => {
-		if (seule) return;
+	// Déplié par l'agent, on n'y touche plus.
+	async function mesurer() {
+		if (seule || deplie || !texte) return;
 		mesure = true;
 		await tick();
 		if (!texte) return;
 		longue = aReplier(texte, parseFloat(getComputedStyle(texte).lineHeight) || 0);
 		mesure = longue;
+	}
+	// À l'arrivée et quand le texte change (modifié) ; puis polices chargées et largeur changée.
+	$effect(() => {
+		void p.texte;
+		untrack(() => void mesurer());
 	});
+	onMount(() => (seule || !texte ? undefined : surveillerRepli(texte, mesurer)));
 
 	// Après un geste, SvelteKit remet le focus en haut de la page : on le rend à son bouton ; si le bouton a disparu
 	// (vote, prise de connaissance), à la publication.

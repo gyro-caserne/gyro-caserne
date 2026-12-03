@@ -52,6 +52,8 @@
 			<p class="sdis"><strong>À faire :</strong> mettez à jour votre disponibilité dans l’appli du SDIS. C’est elle qui fait foi pour l’alerte.</p>
 		{/if}
 
+		<!-- D'une demande à l'autre (lien « Voir la partie de… »), la carte repart de zéro, choix d'une partie compris. -->
+		{#key v.id}
 		<CarteDemande {v} detail={false} niveau={2} partieOuverte={!v.gestes.accepter || data.partie}>
 			{#snippet partie()}
 				{#if v.partage}
@@ -59,6 +61,7 @@
 				{/if}
 			{/snippet}
 		</CarteDemande>
+		{/key}
 
 		{#if v.partage && (v.partage.parties.length > 0 || v.gestes.prendrePartie)}
 			<section class="carte partage" aria-labelledby="titre-partage">

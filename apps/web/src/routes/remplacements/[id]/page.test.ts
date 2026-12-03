@@ -83,6 +83,11 @@ describe('page d’une demande', () => {
 		expect(carte).toMatch(/<button type="button" class="bouton [^"]*"[^>]*aria-expanded=\{ouverte \? 'true' : 'false'\} aria-controls="partie" onclick=\{\(\) => \(ouverte = !ouverte\)\}>Une partie/);
 	});
 
+	it('d’une demande à l’autre, la carte repart de zéro : le choix d’une partie suit la demande affichée', () => {
+		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(source).toMatch(/\{#key v\.id\}\s*<CarteDemande [\s\S]*?<\/CarteDemande>\s*\{\/key\}/);
+	});
+
 	it('une partie prise : le lien vers toute la demande', () => {
 		const html = page({ demande: demande({ etat: 'conclue', remplacant: bruno, creneau: true, origineId: 3, partage: null, moi: 'remplacant', gestes: { ...gestes, annuler: false } }) });
 		expect(html).toContain('href="/remplacements/3"');

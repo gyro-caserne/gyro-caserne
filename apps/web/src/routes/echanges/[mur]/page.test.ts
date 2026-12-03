@@ -388,7 +388,10 @@ describe('cartes par type', () => {
 		expect(source).toMatch(/\{#if longue\}<button type="button" class="lire-suite" aria-expanded=\{deplie \? 'true' : 'false'\} aria-controls="texte-\{p\.id\}"/);
 		expect(source).toContain("{deplie ? 'Réduire le texte' : 'Lire la suite'}");
 		expect(source).toMatch(/class:replie=\{mesure && !deplie\}/);
-		expect(source).toMatch(/if \(seule\) return;/);
+		// La mesure est refaite quand le texte change, une fois les polices chargées et quand la largeur change.
+		expect(source).toMatch(/\$effect\(\(\) => \{\s*void p\.texte;\s*untrack\(\(\) => void mesurer\(\)\);/);
+		expect(source).toMatch(/onMount\(\(\) => \(seule \|\| !texte \? undefined : surveillerRepli\(texte, mesurer\)\)\)/);
+		expect(source).toMatch(/if \(seule \|\| deplie \|\| !texte\) return;/);
 		const style = source.slice(source.indexOf('<style'));
 		expect(style).toMatch(/\.publication-texte\.replie \{[^}]*-webkit-line-clamp: 6;[^}]*overflow: hidden;/);
 		// Les commentaires gardent leur texte entier.
