@@ -285,4 +285,14 @@ describe('onglet Planning', () => {
 		// Un jour du mois mène à sa semaine et fait défiler jusqu'à ce jour (pas en haut de page) : la navigation par défaut suit l'ancre.
 		expect(page({ vue: 'mois' })).toMatch(/href="\?annee=2026&amp;vue=semaine&amp;semaine=2026-11-06#jour-2026-11-11"(?![^>]*reset)[^>]*>/);
 	});
+
+	it('vues Année et Équipes : « Imprimer l’année » ouvre la page à imprimer, sous le titre ; pas ailleurs', () => {
+		for (const vue of ['annee', 'equipes']) {
+			const html = page({ vue });
+			expect(html, vue).toMatch(/<a class="lien-secondaire imprimer-annee[^"]*" href="\/planning\/imprimer\?annee=2026">[\s\S]*?Imprimer l’année<\/a>/);
+			const places = ['id="titre-annee"', 'Imprimer l’année', 'class="annee '].map((r) => html.indexOf(r));
+			expect(places.every((x) => x >= 0) && places[0]! < places[1]! && places[1]! < places[2]!, vue).toBe(true);
+		}
+		for (const vue of ['semaine', 'mois']) expect(page({ vue }), vue).not.toContain('Imprimer l’année');
+	});
 });

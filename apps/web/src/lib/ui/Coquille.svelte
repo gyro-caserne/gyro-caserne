@@ -347,4 +347,20 @@
 			padding-bottom: 1.5rem;
 		}
 	}
+	/* Sur le papier, la page seule : ni en-tête, ni barre de navigation. */
+	@media print {
+		.evitement,
+		header,
+		.marquage,
+		nav {
+			display: none;
+		}
+		.coquille {
+			display: block;
+			min-height: 0;
+		}
+		main {
+			padding: 0;
+		}
+	}
 </style>

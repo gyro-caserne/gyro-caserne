@@ -224,6 +224,20 @@
 	}
 }
 
+/* Le papier est toujours clair, quel que soit le thème de l'écran : fond blanc, encre noire. */
+@media print {
+	:root[data-theme] {
+		--fond: #ffffff;
+		--surface: #ffffff;
+		--encre: #000000;
+		--doux: #4a5562;
+		--trait: #9aa4ae;
+		--trait-doux: #c3cad3;
+
+		color-scheme: light;
+	}
+}
+
 *,
 *::before,
 *::after {
