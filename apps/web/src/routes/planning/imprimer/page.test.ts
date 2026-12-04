@@ -22,7 +22,10 @@ const publiee = {
 		{ nom: 'Sainte-Barbe', debut: '2026-12-05T18:00', fin: '2026-12-06T02:00', equipeId: 2 },
 		{ nom: 'Garde de Noël', debut: '2026-12-25T12:00', fin: null, equipeId: 3 }
 	],
-	manoeuvres: [{ debut: '2026-03-08T08:30', theme: 'Feux de forêt' }]
+	manoeuvres: [
+		{ debut: '2026-03-08T08:30', theme: 'Feux de forêt', convoques: [4, 1] },
+		{ debut: '2026-06-14T08:30', theme: 'Secours routier', convoques: 'tous' }
+	]
 };
 const page = (data: Record<string, unknown>) =>
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,7 +57,8 @@ describe('imprimer l’année', () => {
 		const html = page(publiee);
 		expect(html).toContain('Sainte-Barbe, samedi 5 décembre de 18 h à 2 h, équipe 2');
 		expect(html).toContain('Garde de Noël, vendredi 25 décembre, équipe 3');
-		expect(html).toMatch(/dimanche 8 mars, 8 h 30\s*<\/span>\s*Feux de forêt/);
+		expect(html).toMatch(/dimanche 8 mars, 8 h 30\s*<\/span>\s*Feux de forêt, équipes 1 et 4<\/li>/);
+		expect(html).toMatch(/dimanche 14 juin, 8 h 30\s*<\/span>\s*Secours routier, tout le centre<\/li>/);
 	});
 
 	it('un bouton ouvre la fenêtre d’impression du navigateur ; un retour au planning ; rien de cela sur le papier', () => {
@@ -76,7 +80,7 @@ describe('imprimer l’année', () => {
 	});
 
 	it('beaucoup de manœuvres : la page se réduit à l’impression pour tenir sur une feuille', () => {
-		const nombreuses = Array.from({ length: 60 }, (_, i) => ({ debut: `2026-${String((i % 12) + 1).padStart(2, '0')}-0${(i % 9) + 1}T08:30`, theme: `Manœuvre ${i}` }));
+		const nombreuses = Array.from({ length: 60 }, (_, i) => ({ debut: `2026-${String((i % 12) + 1).padStart(2, '0')}-0${(i % 9) + 1}T08:30`, theme: `Manœuvre ${i}`, convoques: 'tous' }));
 		expect(page(publiee)).toMatch(/class="page impression[^"]*" style="--reduction: 1;"/);
 		expect(page({ ...publiee, manoeuvres: nombreuses })).toMatch(/style="--reduction: 0\.\d+;"/);
 		expect(source).toMatch(/@media print \{[\s\S]*?\.impression \{[^}]*zoom: var\(--reduction\);/);
@@ -89,6 +93,20 @@ describe('imprimer l’année', () => {
 		expect(html).toMatch(/<span class="impression-numero[^"]*"[^>]*>–<\/span>\s*Équipe archivée/);
 		expect(html).toMatch(/<th scope="row"[^>]*>S1<\/th>[\s\S]*?<span class="impression-numero[^"]*"[^>]*>–<\/span>/);
 		expect(html).toContain('Garde de Noël, vendredi 25 décembre, équipe archivée');
+	});
+
+	it('appli installée sur iPhone, où l’impression ne répond pas : partager la page ou copier son lien, et ouvrir dans Safari', () => {
+		// Au chargement, la page s'affiche comme partout : la voie de l'iPhone se choisit dans le navigateur.
+		expect(page(publiee)).toContain('Imprimer ou enregistrer en PDF');
+		expect(source).toMatch(/const \{ ios, installee \} = appareil\(\);\s*voie = voieImpression\(\{ ios, installee, partage: 'share' in navigator \}\)/);
+		expect(source).toMatch(/navigator\.share\(\{[\s\S]*?url: location\.href \}\)/);
+		expect(source).toMatch(/navigator\.clipboard\.writeText\(location\.href\)/);
+		expect(source).toContain('Partager la page');
+		expect(source).toContain('Copier le lien');
+		expect(source).toContain('Ouvrez cette page dans Safari pour l’imprimer.');
+		// Le lien copié se dit aux lecteurs d'écran.
+		expect(source).toMatch(/<p class="impression-copie" role="status">\{copie === 'ok' \? 'Lien copié\. Collez-le dans Safari\.'/);
+		expect(source).toContain('Copie refusée. Recopiez ce lien dans Safari.');
 	});
 
 	it('sans JavaScript : une phrase dit d’utiliser la commande Imprimer du navigateur', () => {

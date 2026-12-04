@@ -4,7 +4,8 @@
 	import { encreSur } from '#lib/couleurs.ts';
 	import { heure } from '#lib/murs/quand.ts';
 	import { duAu, finDeSemaine, jourLong, semainesParMois } from '#lib/planning/dates.ts';
-	import { reductionImpression } from '#lib/planning/impression.ts';
+	import { appareil } from '#lib/installation.svelte.ts';
+	import { convoquesImprimes, reductionImpression, voieImpression } from '#lib/planning/impression.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Retour from '#lib/ui/Retour.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
@@ -18,7 +19,8 @@
 	const mois = $derived(data.publiee ? semainesParMois(data.annee, data.semaines) : []);
 	const fete = (f: { nom: string; debut: string; fin: string | null; equipeId: number }) =>
 		`${f.nom}, ${jourLong(f.debut)}${f.fin ? ` ${dePlage({ debut: f.debut, fin: f.fin })}` : ''}, équipe ${equipe(f.equipeId).numero ?? 'archivée'}`;
-	const manoeuvre = (m: { debut: string; theme: string }) => `${jourLong(m.debut)}, ${heure(m.debut)}`;
+	const manoeuvre = (m: { debut: string }) => `${jourLong(m.debut)}, ${heure(m.debut)}`;
+	const sujet = (m: { theme: string; convoques: 'tous' | number[] }) => `${m.theme}, ${convoquesImprimes(m.convoques, (id) => equipe(id).numero)}`;
 	// La légende : les équipes de l'année seulement, dans l'ordre du roulement, puis une équipe archivée s'il y en a.
 	const legende = $derived.by(() => {
 		if (!data.publiee) return [];
@@ -26,7 +28,31 @@
 		const archivee = [...ids].find((id) => equipe(id).numero === null);
 		return [...data.equipes.filter((e) => ids.has(e.id)).map((e) => e.id), ...(archivee === undefined ? [] : [archivee])];
 	});
-	const reduction = $derived(data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${m.theme}`), data.fetes.map(fete)) : 1);
+	const reduction = $derived(data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${sujet(m)}`), data.fetes.map(fete)) : 1);
+
+	// Au chargement, le bouton d'impression comme partout ; l'appli installée sur iPhone le remplace par le partage ou la copie du lien.
+	let voie = $state<'imprimer' | 'partager' | 'copier'>('imprimer');
+	$effect(() => {
+		const { ios, installee } = appareil();
+		voie = voieImpression({ ios, installee, partage: 'share' in navigator });
+	});
+	let copie = $state<'' | 'ok' | 'echec'>('');
+	async function partager() {
+		try {
+			await navigator.share({ title: `Planning ${data.annee}`, url: location.href });
+		} catch (e) {
+			// Partage fermé sans choix : rien à dire. Partage refusé : on passe à la copie du lien.
+			if ((e as Error).name !== 'AbortError') voie = 'copier';
+		}
+	}
+	async function copier() {
+		try {
+			await navigator.clipboard.writeText(location.href);
+			copie = 'ok';
+		} catch {
+			copie = 'echec';
+		}
+	}
 </script>
 
 {#snippet numero(id: number)}
@@ -42,7 +68,20 @@
 	<div class="impression-actions">
 		<Retour href={retour} libelle="Planning" />
 		{#if data.publiee}
-			<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
+			{#if voie === 'imprimer'}
+				<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
+			{:else}
+				<div class="impression-iphone">
+					{#if voie === 'partager'}
+						<Bouton onclick={partager}>Partager la page</Bouton>
+					{:else}
+						<Bouton onclick={copier}>Copier le lien</Bouton>
+					{/if}
+					<p class="impression-repli">Ouvrez cette page dans Safari pour l’imprimer.</p>
+					<p class="impression-copie" role="status">{copie === 'ok' ? 'Lien copié. Collez-le dans Safari.' : copie === 'echec' ? 'Copie refusée. Recopiez ce lien dans Safari.' : ''}</p>
+					{#if copie === 'echec'}<p class="impression-copie">{location.href}</p>{/if}
+				</div>
+			{/if}
 			<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
 		{/if}
 	</div>
@@ -96,7 +135,7 @@
 				<section class="impression-bloc impression-manoeuvres" aria-labelledby="titre-manoeuvres">
 					<h2 id="titre-manoeuvres">Manœuvres</h2>
 					<ul role="list">
-						{#each data.manoeuvres as m (m.debut)}<li><span class="impression-quand">{manoeuvre(m)}</span> {m.theme}</li>{/each}
+						{#each data.manoeuvres as m (m.debut)}<li><span class="impression-quand">{manoeuvre(m)}</span> {sujet(m)}</li>{/each}
 					</ul>
 				</section>
 			{/if}
@@ -143,6 +182,17 @@
 		margin: 0;
 		color: var(--doux);
 		font-size: var(--texte-14);
+	}
+	.impression-iphone {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--espace-4);
+	}
+	.impression-copie {
+		margin: 0;
+		font-size: var(--texte-14);
+		overflow-wrap: anywhere;
 	}
 	.impression-centre {
 		margin: 0;

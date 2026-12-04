@@ -43,7 +43,7 @@ describe('/planning/imprimer', () => {
 		expect(data.semaines[0]).toEqual({ debut: premiere, numero: 1, equipeId: ids[2], changee: true });
 		expect(data.semaines[1].changee).toBe(false);
 		// Toutes les manœuvres de l'année, pas seulement celles où l'on est convoqué ; jamais les annulées.
-		expect(data.manoeuvres).toEqual([{ debut: `${annee}-03-08T08:30`, theme: 'Feux de forêt' }]);
+		expect(data.manoeuvres).toEqual([{ debut: `${annee}-03-08T08:30`, theme: 'Feux de forêt', convoques: [ids[3]] }]);
 		expect(data.fetes).toEqual([
 			{ nom: 'Sainte-Barbe', debut: `${annee}-03-07T18:00`, fin: `${annee}-03-08T02:00`, equipeId: autre },
 			{ nom: 'Garde de Noël', debut: `${annee}-12-25T12:00`, fin: null, equipeId: expect.any(Number) },

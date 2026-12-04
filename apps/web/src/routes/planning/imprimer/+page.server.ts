@@ -31,6 +31,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		equipes: p.equipes.map((e, i) => ({ id: e.id, numero: i + 1, nom: e.nom, couleur: e.couleur })),
 		semaines: p.semaines.map((s) => ({ debut: s.debut, numero: s.numero, equipeId: s.equipeId, changee: s.changee })),
 		fetes,
-		manoeuvres: p.manoeuvres.map((m) => ({ debut: m.debut, theme: m.theme }))
+		manoeuvres: p.manoeuvres.map((m) => ({ debut: m.debut, theme: m.theme, convoques: m.convoques }))
 	};
 };
