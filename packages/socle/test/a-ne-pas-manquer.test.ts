@@ -203,7 +203,10 @@ describe('à ne pas manquer', () => {
 		await lireMur(base, superAdmin, 'centre', {}, '2026-10-27T12:00');
 		// La cause : la visite se range sous la fiche de la personne, et il n'en a pas.
 		expect(await base.select().from(visiteMur)).toEqual([]);
+		base.jouees.length = 0;
 		expect((await aNePasManquer(base, superAdmin, aujourdhui, maintenant)).nouveautes).toEqual([]);
+		// La requête des nouveautés n'est même pas lancée pour lui.
+		expect(base.jouees.filter((r) => r.sql.includes('visite_mur'))).toEqual([]);
 	});
 
 	it('mur d’équipe inactive (lecture seule) : rien à traiter', async () => {

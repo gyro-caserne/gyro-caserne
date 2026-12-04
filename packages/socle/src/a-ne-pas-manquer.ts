@@ -57,7 +57,15 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 	const aTraiter = murs.filter((m) => !m.lectureSeule && estMembre(appartenances, m.cle)).map((m) => m.cle);
 	const surSesMurs = inArray(publication.mur, aTraiter);
 
-	const [annonces, evenements, sondages, epinglees, nouveautes, remplacements, besoins] = await base.batch([
+	// Sans visite, les 14 derniers jours. Ses propres publications ne comptent pas.
+	const requeteNouveautes = base
+		.select({ mur: publication.mur, nombre: count() })
+		.from(publication)
+		.leftJoin(visiteMur, and(eq(visiteMur.personneId, moi), eq(visiteMur.mur, publication.mur)))
+		.where(and(pasDeMoi, sql`${publication.creeLe} > coalesce(${visiteMur.vueLe}, ${ajouterJours(aujourdhui, -SANS_VISITE)})`))
+		.groupBy(publication.mur);
+
+	const [annonces, evenements, sondages, epinglees, remplacements, besoins, nouveautes = []] = await base.batch([
 		base
 			.select(champs)
 			.from(publication)
@@ -81,16 +89,11 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 			.from(publication)
 			.where(and(eq(publication.epinglee, 1), recent))
 			.orderBy(desc(publication.creeLe), desc(publication.id)),
-		// Sans visite, les 14 derniers jours. Ses propres publications ne comptent pas.
-		base
-			.select({ mur: publication.mur, nombre: count() })
-			.from(publication)
-			.leftJoin(visiteMur, and(eq(visiteMur.personneId, moi), eq(visiteMur.mur, publication.mur)))
-			.where(and(pasDeMoi, sql`${publication.creeLe} > coalesce(${visiteMur.vueLe}, ${ajouterJours(aujourdhui, -SANS_VISITE)})`))
-			.groupBy(publication.mur),
 		requetePourMoi(base, moi, maintenant),
 		// L'état stocké des gardes : lu, jamais recalculé.
-		requeteBesoins(base, moi, maintenant)
+		requeteBesoins(base, moi, maintenant),
+		// Le super administrateur n'a pas de fiche où retenir ses visites : un compteur ne s'effacerait jamais, il n'en a pas.
+		...(acteur.type === 'personne' ? [requeteNouveautes] : [])
 	]);
 
 	const parCle = new Map<string, Mur>(murs.map((m) => [m.cle, m]));
@@ -117,8 +120,7 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 			debut: r.debut
 		})),
 		besoins: acteur.type === 'personne' ? besoinsDe(besoins, moi) : [],
-		// Le super administrateur n'a pas de fiche où retenir ses visites : un compteur ne s'effacerait jamais.
-		nouveautes: acteur.type !== 'personne' ? [] : murs.flatMap((m) => {
+		nouveautes: murs.flatMap((m) => {
 			const nombre = nouveautes.find((n) => n.mur === m.cle)?.nombre ?? 0;
 			return nombre > 0 ? [{ cle: m.cle, nom: m.nom, nombre }] : [];
 		})
