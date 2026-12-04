@@ -231,6 +231,20 @@ test.describe('agent : mon année et mon agenda', () => {
 		await page.getByRole('switch', { name: 'Seulement mes semaines' }).check();
 		await sansViolation(page);
 
+		// Imprimer l'année : une page A4 en paysage, sans l'en-tête ni la barre de l'appli.
+		await page.getByRole('link', { name: 'Imprimer l’année' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: /^Planning \d{4}$/ })).toBeVisible();
+		await expect(page.getByRole('table')).toHaveCount(12);
+		await expect(page.getByRole('button', { name: 'Imprimer ou enregistrer en PDF' })).toBeVisible();
+		await sansViolation(page);
+		await page.emulateMedia({ media: 'print' });
+		await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Imprimer ou enregistrer en PDF' })).toBeHidden();
+		const pdf = await page.pdf({ preferCSSPageSize: true });
+		expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+		await page.emulateMedia({ media: 'screen' });
+		await page.goBack();
+
 		await page.getByRole('navigation', { name: 'Vue du planning' }).getByRole('link', { name: 'Équipes' }).click();
 		await expect(page.getByRole('navigation', { name: 'Vue du planning' }).getByRole('link', { name: 'Équipes' })).toHaveAttribute('aria-current', 'page');
 		await expect(page.getByText('Mon astreinte', { exact: true })).toHaveCount(0);

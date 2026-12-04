@@ -165,9 +165,11 @@
 		print-color-adjust: exact;
 		-webkit-print-color-adjust: exact;
 	}
+	/* Chaque mois garde sa hauteur : les lignes ne s'étirent pas pour suivre le mois voisin. */
 	.impression-annee {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
 		gap: var(--espace-12);
 	}
 	.impression-mois {
@@ -259,7 +261,9 @@
 			grid-template-columns: repeat(4, minmax(0, 1fr));
 			gap: var(--espace-6) var(--espace-12);
 		}
-		.impression-mois,
+		.impression-mois {
+			font-size: var(--texte-14);
+		}
 		.impression-bas,
 		.impression-legende {
 			font-size: var(--texte-12);
@@ -268,21 +272,28 @@
 			break-inside: avoid;
 		}
 		caption {
-			padding: 0 var(--espace-6);
-			font-size: var(--texte-15);
+			padding: 0 var(--espace-4);
+			font-size: var(--texte-18);
 		}
 		.impression-semaine th,
 		.impression-semaine td {
 			padding: 0 var(--espace-4);
 			border-top-color: var(--trait);
 		}
+		.impression-mois,
 		.impression-bas {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+			line-height: 1.35;
+		}
+		.impression-bas {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
 			gap: var(--espace-12);
 		}
 		.impression-manoeuvres ul {
-			columns: 2;
+			columns: 3;
 			column-gap: var(--espace-16);
+		}
+		.impression-bloc li + li {
+			margin-top: 0;
 		}
 		h2 {
 			font-size: var(--texte-15);
