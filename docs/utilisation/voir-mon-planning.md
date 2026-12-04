@@ -12,5 +12,6 @@ Ouvert à tout agent, dès que le chef de centre a publié l'année.
 4. **À venir**, sous le calendrier au téléphone et à côté sur ordinateur : votre prochaine manœuvre (répondez Présent, Absent ou Incertain sur place), la garde de fête de votre équipe, vos remplacements en cours.
 5. L'appli retient la dernière vue choisie sur votre téléphone.
 6. Pour une autre année, « ‹ 2025 » ou « 2027 › » sous le calendrier.
+7. Pour afficher l'année au centre, choisissez la vue **Année** (ou **Équipes**), puis appuyez sur « Imprimer l’année ». La page montre les douze mois semaine par semaine, avec le numéro et la couleur de l'équipe d'astreinte, les semaines changées, les fêtes et les manœuvres. Appuyez sur « Imprimer ou enregistrer en PDF », puis choisissez l'imprimante ou « Enregistrer au format PDF ». Elle tient sur une feuille A4 en paysage ; pour l'agrandir en A3, choisissez A3 dans la fenêtre d'impression. En noir et blanc, le numéro de l'équipe reste lisible.
 
 « Le planning 2027 n'est pas encore publié » : le chef de centre le prépare ; il apparaîtra dès sa publication.
