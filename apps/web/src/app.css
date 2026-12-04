@@ -224,6 +224,62 @@
 	}
 }
 
+/* Le papier est toujours clair, quel que soit le thème de l'écran : les couleurs du thème clair, fond blanc, encre noire. */
+@media print {
+	:root[data-theme] {
+		--fond: #ffffff;
+		--surface: #ffffff;
+		--encre: #000000;
+		--doux: #4a5562;
+		--gyro-socle: #1d2733;
+		--trait: #d5dbe1;
+		--trait-doux: #d9dee3;
+		--accent: #b3121f;
+		--rouge: #b3121f;
+		--sur-rouge: #ffffff;
+		--rouge-survol: #9e101b;
+		--ok: #2e7a1f;
+		--focus: #1257c4;
+		--statut-ok-fond: #e6f2e2;
+		--statut-ok-texte: #1f5a14;
+		--statut-ok-trait: #a9cf9c;
+		--statut-info-fond: #e7f0fa;
+		--statut-info-texte: #0f4c8a;
+		--statut-info-trait: #a9c6e6;
+		--statut-alerte-fond: #fdf1dc;
+		--statut-alerte-texte: #7a4a00;
+		--statut-alerte-trait: #e8c88a;
+		--statut-neutre-fond: #e6eaee;
+		--statut-neutre-texte: #4a5562;
+		--statut-neutre-trait: #c3ccd5;
+		--statut-danger-fond: #fbe7e8;
+		--statut-danger-texte: #8a0f19;
+		--statut-danger-trait: #e3a7ac;
+		--bulle-moi: #fbe1e4;
+		--entete-fond: #1d2733;
+		--entete-texte: #ffffff;
+		--entete-doux: #c3ccd5;
+		--entete-bouton: #2b3642;
+		--entete-focus: #7ab8ff;
+		--insigne-fond: #000000;
+		--insigne-trait: #000000;
+		--insigne-rouge: #ef4b59;
+		--insigne-or: #e8b923;
+		--insigne-argent: #d9dee3;
+		--medaille-bronze: #9c5a2c;
+		--medaille-argent: #78828d;
+		--medaille-vermeil: #b5452a;
+		--medaille-or: #9a7400;
+		--medaille-grand-or: #7d5c00;
+		--menu-fond: #ffffff;
+		--menu-actif: #e1e5ea;
+		--segment-fond: #e1e5ea;
+		--ombre-carte: 0 0 0 transparent;
+
+		color-scheme: light;
+	}
+}
+
 *,
 *::before,
 *::after {

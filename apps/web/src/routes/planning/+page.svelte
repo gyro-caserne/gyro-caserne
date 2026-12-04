@@ -132,7 +132,10 @@
 					<VueMois mois={data.mois} semaines={p.semaines} equipes={p.equipes} {donnees} {mode} precedent={moisPrecedent} suivant={moisSuivant} lienJour={(s, j) => `${lien({ vue: 'semaine', semaine: s })}#jour-${j}`} maintenant={m} />
 				{:else}
 					<section aria-labelledby="titre-annee">
-						<h2 id="titre-annee" class="titre-vue">{data.vue === 'equipes' ? `Les équipes en ${p.annee}` : `Mon année ${p.annee}`}</h2>
+						<div class="tete-annee">
+							<h2 id="titre-annee" class="titre-vue">{data.vue === 'equipes' ? `Les équipes en ${p.annee}` : `Mon année ${p.annee}`}</h2>
+							<a class="lien-secondaire imprimer-annee" href="/planning/imprimer?annee={p.annee}">Imprimer l’année</a>
+						</div>
 						<VueAnnee mode={data.vue === 'equipes' ? 'equipes' : mode} semaines={p.semaines} equipes={p.equipes} {donnees} moisOuvert={data.moisCourant} maintenant={m} />
 					</section>
 				{/if}
@@ -263,8 +266,20 @@
 		}
 	}
 	.titre-vue {
-		margin: 0 0 var(--espace-12);
+		margin: 0;
 		font: 700 var(--texte-20) var(--police-titre);
+	}
+	/* Le titre de l'année et « Imprimer l'année » sur une ligne ; à l'étroit, le bouton passe dessous. */
+	.tete-annee {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--espace-8) var(--espace-12);
+		margin-bottom: var(--espace-12);
+	}
+	.imprimer-annee {
+		min-height: var(--cible);
 	}
 	.annees {
 		display: flex;

@@ -37,6 +37,7 @@ import { actions as actionsMiennes, load as miennes } from './reservations/mienn
 import { actions as actionsAValider, load as pageAValider } from './reservations/a-valider/+page.server';
 import { load as pageMateriel } from './reservations/materiel/+page.server';
 import { load as planning } from './planning/+page.server';
+import { load as imprimerAnnee } from './planning/imprimer/+page.server';
 import { actions as actionsPreparer, load as preparer } from './planning/preparer/+page.server';
 import { load as pageManoeuvre } from './planning/preparer/manoeuvre/+page.server';
 import { actions as actionsRemplacements, load as remplacements } from './remplacements/+page.server';
@@ -296,6 +297,12 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 				expect((await (planning as any)({ locals: l, url: new URL('http://localhost/planning'), cookies: { get: () => undefined } })).planning.publiee).toBe(true);
 			});
 			expect(n).toBeLessThanOrEqual(BUDGET);
+			// La page à imprimer : la même lecture que la vue Année.
+			const imprimer = await compter(async () => {
+				await (racine as any)({ depends: () => {}, locals: l });
+				expect((await (imprimerAnnee as any)({ locals: l, url: new URL(`http://localhost/planning/imprimer?annee=${annee}`) })).semaines.length).toBeGreaterThan(50);
+			});
+			expect(imprimer, 'imprimer').toBeLessThanOrEqual(BUDGET);
 		}
 		// L'accueil avec la carte astreinte : l'agent et le chef de centre.
 		for (const l of [locals, deLAgent]) {

@@ -173,10 +173,10 @@ describe('page d’un mur', () => {
 
 	it('qui peut gérer une publication y accède toujours depuis le mur, même commentaires fermés ou mur en lecture seule', () => {
 		const droits = { modifier: false, supprimer: true, epingler: false, fermer: false, suivre: false };
-		const lien = /<a class="lien-gerer[^"]*" href="\/echanges\/vie\/1#gerer-publication" aria-label="Gérer la publication d’Alice Martin">Gérer<\/a>/;
+		const lien = /<a class="pilule publication-gerer[^"]*" href="\/echanges\/vie\/1#gerer-publication" aria-label="Gérer la publication d’Alice Martin">Gérer<\/a>/;
 		expect(html({ publications: [pub({ droits, commentairesFermes: true })] })).toMatch(lien);
 		expect(html({ mur: { ...mur, lectureSeule: true, peutReagir: false }, publications: [pub({ droits })] })).toMatch(lien);
-		expect(html({ publications: [pub({ droits: { ...droits, supprimer: false, suivre: true } })] })).not.toContain('lien-gerer');
+		expect(html({ publications: [pub({ droits: { ...droits, supprimer: false, suivre: true } })] })).not.toContain('publication-gerer');
 	});
 
 	it('plus de formulaire en bas du mur : un lien « Publier dans <mur> », pour qui peut publier', () => {
@@ -466,8 +466,8 @@ describe('cartes par type', () => {
 		const lien = /<a[^>]*href="([^"]*)"[^>]*>Répondre en privé<\/a>/.exec(avec);
 		expect(lien).not.toBeNull();
 		expect(lien![0]).toContain('aria-label="Répondre en privé à Alice Martin"');
-		// Un lien discret, à côté de « Commenter », sans menu à ouvrir.
-		expect(lien![0]).toMatch(/class="lien-prive[^"]*"/);
+		// Un petit bouton du style de « Commenter », sur la même ligne, sans menu à ouvrir.
+		expect(lien![0]).toMatch(/class="pilule publication-prive[^"]*"/);
 		expect(avec).toMatch(/<div class="reactions[^"]*">[\s\S]*?>Commenter<\/a>[\s\S]*?>Répondre en privé<\/a>[\s\S]*?<\/div>/);
 		const url = new URL(lien![1]!.replaceAll('&amp;', '&'), 'http://x');
 		expect(url.pathname).toBe('/echanges/messages/a/5');

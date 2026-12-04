@@ -82,6 +82,16 @@ describe('liste des murs', () => {
 		expect(data.aujourdhui).toEqual({ anniversaires: [{ id: alice.id, prenom: 'Alice', nom: 'Test', geste: null }], paliers: [], evenement: null });
 	});
 
+	it('super administrateur : aucune pastille de nouveautés, même après des publications ; l’agent garde les siennes', async () => {
+		const { base, chef, alice } = await preparer();
+		for (const mur of ['centre', 'vie']) await publier(base, base.photos, chef, mur, { type: 'message', texte: `Du neuf sur ${mur}` }, maintenantParis());
+		const duSuper = await charger(locaux(base, { type: 'super', email: 'admin@exemple.fr' }));
+		const tuiles: { nouveautes: number }[] = [duSuper.sections.centre, ...duSuper.sections.groupes, ...duSuper.sections.autres, ...duSuper.sections.supervision];
+		expect(tuiles.length).toBeGreaterThan(3);
+		expect(tuiles.map((t) => t.nouveautes)).toEqual(tuiles.map(() => 0));
+		expect((await charger(locaux(base, alice))).sections.centre.nouveautes).toBe(1);
+	});
+
 	it('Le centre : le nombre d’annonces à confirmer, sans celles des autres murs', async () => {
 		const { base, chef, alice } = await preparer();
 		await publier(base, base.photos, chef, 'centre', { type: 'annonce', texte: 'Consigne', priseDeConnaissance: true }, maintenantParis());

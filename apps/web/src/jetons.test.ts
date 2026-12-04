@@ -33,6 +33,12 @@ function contraste(a: string, b: string): number {
 }
 
 describe('jetons', () => {
+	it('sur le papier, toutes les couleurs du thème sombre reviennent en clair ; fond blanc et encre noire', () => {
+		const papier = variables(corps('@media print {\n\t:root[data-theme] {'));
+		const propres = { fond: '#ffffff', surface: '#ffffff', encre: '#000000' };
+		for (const nom of Object.keys(themes.sombre)) expect(papier[nom], nom).toBe(propres[nom as keyof typeof propres] ?? themes.clair[nom]);
+	});
+
 	it('le thème auto sombre reprend exactement le thème sombre', () => {
 		expect(Object.keys(themes.sombre).length).toBeGreaterThan(0);
 		expect(themes.auto).toEqual(themes.sombre);

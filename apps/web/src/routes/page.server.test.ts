@@ -114,6 +114,16 @@ describe('load de /', () => {
 		expect(await appeler({ acteur: { type: 'super', email: 'admin@exemple.fr' }, base })).toMatchObject({ prenom: null, choisie: 'centre', contenu: { type: 'centre' } });
 	});
 
+	it('super administrateur : aucune nouveauté des murs dans « À ne pas manquer » ; l’agent garde les siennes', async () => {
+		const { base, alice } = await jeu();
+		const [chef] = await base.insert(personne).values({ email: 'chef@exemple.fr', prenom: 'Chef', nom: 'C' }).returning();
+		const [r] = await base.select().from(responsabilite).where(eq(responsabilite.systeme, 'chef_centre'));
+		await base.insert(attribution).values({ personneId: chef!.id, responsabiliteId: r!.id, perimetreType: 'centre', perimetreId: null, debut: '2020-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2020-01-01' });
+		await publier(base, base.photos, { type: 'personne', id: chef!.id }, 'centre', { type: 'message', texte: 'Du neuf' }, maintenantParis());
+		expect((await appeler({ acteur: { type: 'super', email: 'admin@exemple.fr' }, base })).aNePasManquer.nouveautes).toEqual([]);
+		expect((await appeler({ acteur: alice, base })).aNePasManquer.nouveautes).toEqual([expect.objectContaining({ cle: 'centre', nombre: 1 })]);
+	});
+
 	it('par défaut : la première casquette où quelque chose attend', async () => {
 		const { base, alice, nommer } = await jeu();
 		await nommer('Chef de centre', { type: 'centre' });
