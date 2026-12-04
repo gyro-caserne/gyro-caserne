@@ -6,7 +6,7 @@ import { aNePasManquer, anniversairesDuJour, monAnniversaire } from '../src/a-ne
 import { prendreConnaissance, repondreEvenement, voter } from '../src/actions/interactions.ts';
 import { epingler, etatSondage, lireMur, publier } from '../src/actions/publications.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { affectationEquipe, attribution, equipe, personne, profil, publication, responsabilite } from '../src/schema.ts';
+import { affectationEquipe, attribution, equipe, personne, profil, publication, responsabilite, visiteMur } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const maintenant = '2026-10-28T14:30';
@@ -193,6 +193,17 @@ describe('à ne pas manquer', () => {
 		expect(await aNePasManquer(base, acteur(exterieur), aujourdhui, maintenant)).toEqual(vide);
 		const duSuper = await aNePasManquer(base, superAdmin, aujourdhui, maintenant);
 		expect([duSuper.annonces, duSuper.evenements, duSuper.sondages]).toEqual([[], [], []]);
+	});
+
+	it('super administrateur : sans fiche, sa visite n’est pas retenue ; pas de compteur de nouveautés, qui ne s’effacerait jamais', async () => {
+		const { base, chef } = await jeu();
+		await publier(base, base.photos, acteur(chef), 'centre', { type: 'message', texte: 'Au centre' }, '2026-10-27T10:00');
+		await publier(base, base.photos, acteur(chef), 'vie', { type: 'message', texte: 'Dans la vie' }, '2026-10-27T10:00');
+		await lireMur(base, superAdmin, 'vie', {}, '2026-10-27T12:00');
+		await lireMur(base, superAdmin, 'centre', {}, '2026-10-27T12:00');
+		// La cause : la visite se range sous la fiche de la personne, et il n'en a pas.
+		expect(await base.select().from(visiteMur)).toEqual([]);
+		expect((await aNePasManquer(base, superAdmin, aujourdhui, maintenant)).nouveautes).toEqual([]);
 	});
 
 	it('mur d’équipe inactive (lecture seule) : rien à traiter', async () => {

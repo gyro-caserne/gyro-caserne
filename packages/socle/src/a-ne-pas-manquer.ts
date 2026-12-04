@@ -117,7 +117,8 @@ export async function aNePasManquer(base: Base, acteur: Acteur, aujourdhui: stri
 			debut: r.debut
 		})),
 		besoins: acteur.type === 'personne' ? besoinsDe(besoins, moi) : [],
-		nouveautes: murs.flatMap((m) => {
+		// Le super administrateur n'a pas de fiche où retenir ses visites : un compteur ne s'effacerait jamais.
+		nouveautes: acteur.type !== 'personne' ? [] : murs.flatMap((m) => {
 			const nombre = nouveautes.find((n) => n.mur === m.cle)?.nombre ?? 0;
 			return nombre > 0 ? [{ cle: m.cle, nom: m.nom, nombre }] : [];
 		})
