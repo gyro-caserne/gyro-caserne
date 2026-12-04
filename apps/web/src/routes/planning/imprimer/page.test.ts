@@ -74,4 +74,25 @@ describe('imprimer l’année', () => {
 		expect(html).not.toContain('Imprimer ou enregistrer en PDF');
 		expect(html).toContain('href="/planning?annee=2027&amp;vue=annee"');
 	});
+
+	it('beaucoup de manœuvres : la page se réduit à l’impression pour tenir sur une feuille', () => {
+		const nombreuses = Array.from({ length: 60 }, (_, i) => ({ debut: `2026-${String((i % 12) + 1).padStart(2, '0')}-0${(i % 9) + 1}T08:30`, theme: `Manœuvre ${i}` }));
+		expect(page(publiee)).toMatch(/class="page impression[^"]*" style="--reduction: 1;"/);
+		expect(page({ ...publiee, manoeuvres: nombreuses })).toMatch(/style="--reduction: 0\.\d+;"/);
+		expect(source).toMatch(/@media print \{[\s\S]*?\.impression \{[^}]*zoom: var\(--reduction\);/);
+	});
+
+	it('une équipe archivée : ni « 0 » ni numéro inventé, un tiret et « Équipe archivée » dans la légende ; la légende ne garde que les équipes de l’année', () => {
+		const html = page({ ...publiee, equipes: [...equipes, { id: 5, numero: 5, nom: 'Équipe 5', couleur: '#000000' }], semaines: semaines.map((s, i) => (i === 0 ? { ...s, equipeId: 99 } : s)), fetes: [{ nom: 'Garde de Noël', debut: '2026-12-25T12:00', fin: null, equipeId: 99 }] });
+		expect(html).not.toMatch(/>0<\/span>/);
+		expect(html).not.toContain('Équipe 5');
+		expect(html).toMatch(/<span class="impression-numero[^"]*"[^>]*>–<\/span>\s*Équipe archivée/);
+		expect(html).toMatch(/<th scope="row"[^>]*>S1<\/th>[\s\S]*?<span class="impression-numero[^"]*"[^>]*>–<\/span>/);
+		expect(html).toContain('Garde de Noël, vendredi 25 décembre, équipe archivée');
+	});
+
+	it('sans JavaScript : une phrase dit d’utiliser la commande Imprimer du navigateur', () => {
+		expect(page(publiee)).toMatch(/<noscript><p class="impression-repli[^"]*">Utilisez la commande Imprimer de votre navigateur\.<\/p><\/noscript>/);
+		expect(page({ publiee: false, annee: 2027, aujourdhui: '2026-12-04' })).not.toContain('<noscript>');
+	});
 });

@@ -4,6 +4,7 @@
 	import { encreSur } from '#lib/couleurs.ts';
 	import { heure } from '#lib/murs/quand.ts';
 	import { duAu, finDeSemaine, jourLong, semainesParMois } from '#lib/planning/dates.ts';
+	import { reductionImpression } from '#lib/planning/impression.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Retour from '#lib/ui/Retour.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
@@ -12,25 +13,38 @@
 	let { data } = $props();
 
 	const retour = $derived(`/planning?annee=${data.annee}&vue=annee`);
-	const equipe = (id: number) => (data.publiee ? data.equipes.find((e) => e.id === id) : undefined) ?? { id, numero: 0, nom: 'Équipe archivée', couleur: '#8a949e' };
+	// Une équipe archivée depuis n'a plus de numéro : un tiret, et son nom dans la légende.
+	const equipe = (id: number): { id: number; numero: number | null; nom: string; couleur: string } => (data.publiee ? data.equipes.find((e) => e.id === id) : undefined) ?? { id, numero: null, nom: 'Équipe archivée', couleur: '#8a949e' };
 	const mois = $derived(data.publiee ? semainesParMois(data.annee, data.semaines) : []);
 	const fete = (f: { nom: string; debut: string; fin: string | null; equipeId: number }) =>
-		`${f.nom}, ${jourLong(f.debut)}${f.fin ? ` ${dePlage({ debut: f.debut, fin: f.fin })}` : ''}, équipe ${equipe(f.equipeId).numero}`;
+		`${f.nom}, ${jourLong(f.debut)}${f.fin ? ` ${dePlage({ debut: f.debut, fin: f.fin })}` : ''}, équipe ${equipe(f.equipeId).numero ?? 'archivée'}`;
+	const manoeuvre = (m: { debut: string; theme: string }) => `${jourLong(m.debut)}, ${heure(m.debut)}`;
+	// La légende : les équipes de l'année seulement, dans l'ordre du roulement, puis une équipe archivée s'il y en a.
+	const legende = $derived.by(() => {
+		if (!data.publiee) return [];
+		const ids = new Set([...data.semaines.map((s) => s.equipeId), ...data.fetes.map((f) => f.equipeId)]);
+		const archivee = [...ids].find((id) => equipe(id).numero === null);
+		return [...data.equipes.filter((e) => ids.has(e.id)).map((e) => e.id), ...(archivee === undefined ? [] : [archivee])];
+	});
+	const reduction = $derived(data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${m.theme}`), data.fetes.map(fete)) : 1);
 </script>
 
 {#snippet numero(id: number)}
 	{@const e = equipe(id)}
-	<span class="impression-numero" style:--equipe={e.couleur} style:--sur-equipe={encreSur(e.couleur)}>{e.numero}</span>
+	<span class="impression-numero" style:--equipe={e.couleur} style:--sur-equipe={encreSur(e.couleur)}>{e.numero ?? '–'}</span>
 {/snippet}
 
 <svelte:head>
 	<title>Planning {data.annee} à imprimer</title>
 </svelte:head>
 
-<div class="page impression">
+<div class="page impression" style:--reduction={reduction}>
 	<div class="impression-actions">
 		<Retour href={retour} libelle="Planning" />
-		{#if data.publiee}<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>{/if}
+		{#if data.publiee}
+			<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
+			<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
+		{/if}
 	</div>
 
 	{#if !data.publiee}
@@ -43,8 +57,8 @@
 				<p class="impression-date">Imprimé le {jourLong(data.aujourdhui)} {data.aujourdhui.slice(0, 4)}</p>
 			</div>
 			<ul class="impression-legende" role="list" aria-label="Équipes">
-				{#each data.equipes as e (e.id)}
-					<li>{@render numero(e.id)} {e.nom}</li>
+				{#each legende as id (id)}
+					<li>{@render numero(id)} {equipe(id).nom}</li>
 				{/each}
 			</ul>
 		</header>
@@ -82,7 +96,7 @@
 				<section class="impression-bloc impression-manoeuvres" aria-labelledby="titre-manoeuvres">
 					<h2 id="titre-manoeuvres">Manœuvres</h2>
 					<ul role="list">
-						{#each data.manoeuvres as m (m.debut)}<li><span class="impression-quand">{jourLong(m.debut)}, {heure(m.debut)}</span> {m.theme}</li>{/each}
+						{#each data.manoeuvres as m (m.debut)}<li><span class="impression-quand">{manoeuvre(m)}</span> {m.theme}</li>{/each}
 					</ul>
 				</section>
 			{/if}
@@ -124,6 +138,11 @@
 	h2 {
 		margin: 0 0 var(--espace-4);
 		font: 700 var(--texte-18) var(--police-titre);
+	}
+	.impression-repli {
+		margin: 0;
+		color: var(--doux);
+		font-size: var(--texte-14);
 	}
 	.impression-centre {
 		margin: 0;
@@ -246,7 +265,9 @@
 		margin: 8mm;
 	}
 	@media print {
+		/* Beaucoup de manœuvres ou de fêtes : la page entière se réduit pour tenir sur la feuille. */
 		.impression {
+			zoom: var(--reduction);
 			max-width: none;
 			gap: var(--espace-8);
 			font-size: var(--texte-12);
