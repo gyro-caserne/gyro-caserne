@@ -13,6 +13,6 @@ Ouvert à tout agent, dès que le chef de centre a publié l'année.
 5. L'appli retient la dernière vue choisie sur votre téléphone.
 6. Pour une autre année, « ‹ 2025 » ou « 2027 › » sous le calendrier.
 7. Pour afficher l'année au centre, choisissez la vue **Année** (ou **Équipes**), puis appuyez sur « Imprimer l’année ». La page montre les douze mois semaine par semaine, avec le numéro et la couleur de l'équipe d'astreinte, les semaines changées, les fêtes et les manœuvres avec les équipes convoquées. Appuyez sur « Imprimer ou enregistrer en PDF », puis choisissez l'imprimante ou « Enregistrer au format PDF ». Elle tient sur une feuille A4 en paysage ; pour l'agrandir en A3, choisissez A3 dans la fenêtre d'impression. En noir et blanc, le numéro de l'équipe reste lisible.
-8. Depuis l'appli installée sur iPhone, l'impression ne répond pas. Appuyez sur « Partager la page » (ou « Copier le lien »), ouvrez la page dans Safari, puis imprimez-la depuis Safari (bouton Partager, puis Imprimer).
+8. Depuis l'appli installée sur iPhone, l'impression ne répond pas. Appuyez sur « Partager la page » (ou « Copier le lien »), ouvrez la page dans Safari, connectez-vous si Safari le demande, puis imprimez-la depuis Safari (bouton Partager, puis Imprimer).
 
 « Le planning 2027 n'est pas encore publié » : le chef de centre le prépare ; il apparaîtra dès sa publication.

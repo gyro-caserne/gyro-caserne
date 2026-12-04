@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import centre from '$centre';
 	import { dePlage } from '@gyro-caserne/socle';
 	import { encreSur } from '#lib/couleurs.ts';
 	import { heure } from '#lib/murs/quand.ts';
 	import { duAu, finDeSemaine, jourLong, semainesParMois } from '#lib/planning/dates.ts';
 	import { appareil } from '#lib/installation.svelte.ts';
-	import { convoquesImprimes, reductionImpression, voieImpression } from '#lib/planning/impression.ts';
+	import { convoquesImprimes, copierLien, partagerPage, reductionImpression, voieImpression } from '#lib/planning/impression.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Retour from '#lib/ui/Retour.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
@@ -20,7 +21,10 @@
 	const fete = (f: { nom: string; debut: string; fin: string | null; equipeId: number }) =>
 		`${f.nom}, ${jourLong(f.debut)}${f.fin ? ` ${dePlage({ debut: f.debut, fin: f.fin })}` : ''}, équipe ${equipe(f.equipeId).numero ?? 'archivée'}`;
 	const manoeuvre = (m: { debut: string }) => `${jourLong(m.debut)}, ${heure(m.debut)}`;
-	const sujet = (m: { theme: string; convoques: 'tous' | number[] }) => `${m.theme}, ${convoquesImprimes(m.convoques, (id) => equipe(id).numero)}`;
+	const sujet = (m: { theme: string; convoques: 'tous' | number[] }) => {
+		const qui = convoquesImprimes(m.convoques, (id) => equipe(id).numero);
+		return qui === null ? m.theme : `${m.theme}, ${qui}`;
+	};
 	// La légende : les équipes de l'année seulement, dans l'ordre du roulement, puis une équipe archivée s'il y en a.
 	const legende = $derived.by(() => {
 		if (!data.publiee) return [];
@@ -30,28 +34,27 @@
 	});
 	const reduction = $derived(data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${sujet(m)}`), data.fetes.map(fete)) : 1);
 
-	// Au chargement, le bouton d'impression comme partout ; l'appli installée sur iPhone le remplace par le partage ou la copie du lien.
+	// Au chargement, le bouton d'impression comme partout. L'appli installée sur iPhone le remplace par le partage ou la copie du lien.
 	let voie = $state<'imprimer' | 'partager' | 'copier'>('imprimer');
-	$effect(() => {
+	onMount(() => {
 		const { ios, installee } = appareil();
 		voie = voieImpression({ ios, installee, partage: 'share' in navigator });
 	});
-	let copie = $state<'' | 'ok' | 'echec'>('');
+	// La réponse se dit aux lecteurs d'écran. Vidée d'abord, une même réponse est redite.
+	let annonce = $state('');
+	async function annoncer(texte: string) {
+		annonce = '';
+		await tick();
+		annonce = texte;
+	}
 	async function partager() {
-		try {
-			await navigator.share({ title: `Planning ${data.annee}`, url: location.href });
-		} catch (e) {
-			// Partage fermé sans choix : rien à dire. Partage refusé : on passe à la copie du lien.
-			if ((e as Error).name !== 'AbortError') voie = 'copier';
-		}
+		if ((await partagerPage(navigator, `Planning ${data.annee}`, location.href)) === 'fait') return;
+		voie = 'copier';
+		await annoncer('Partage indisponible. Copiez le lien.');
 	}
 	async function copier() {
-		try {
-			await navigator.clipboard.writeText(location.href);
-			copie = 'ok';
-		} catch {
-			copie = 'echec';
-		}
+		const ok = (await copierLien(navigator, location.href)) === 'ok';
+		await annoncer(ok ? 'Lien copié. Collez-le dans Safari.' : `Copie refusée. Recopiez ce lien dans Safari, ${location.href}`);
 	}
 </script>
 
@@ -72,14 +75,9 @@
 				<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
 			{:else}
 				<div class="impression-iphone">
-					{#if voie === 'partager'}
-						<Bouton onclick={partager}>Partager la page</Bouton>
-					{:else}
-						<Bouton onclick={copier}>Copier le lien</Bouton>
-					{/if}
-					<p class="impression-repli">Ouvrez cette page dans Safari pour l’imprimer.</p>
-					<p class="impression-copie" role="status">{copie === 'ok' ? 'Lien copié. Collez-le dans Safari.' : copie === 'echec' ? 'Copie refusée. Recopiez ce lien dans Safari.' : ''}</p>
-					{#if copie === 'echec'}<p class="impression-copie">{location.href}</p>{/if}
+					<Bouton onclick={voie === 'partager' ? partager : copier} decrit="impression-safari">{voie === 'partager' ? 'Partager la page' : 'Copier le lien'}</Bouton>
+					<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>
+					<p class="impression-copie" role="status">{annonce}</p>
 				</div>
 			{/if}
 			<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
@@ -187,12 +185,18 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: var(--espace-4);
 	}
+	.impression-iphone .impression-repli {
+		margin-top: var(--espace-4);
+	}
+	/* Vide, la zone d'annonce ne prend aucune place. */
 	.impression-copie {
 		margin: 0;
 		font-size: var(--texte-14);
 		overflow-wrap: anywhere;
+	}
+	.impression-copie:not(:empty) {
+		margin-top: var(--espace-4);
 	}
 	.impression-centre {
 		margin: 0;

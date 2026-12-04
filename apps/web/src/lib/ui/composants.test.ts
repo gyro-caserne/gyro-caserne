@@ -210,6 +210,10 @@ describe('Bouton', () => {
 	it('accepte le type submit', () => {
 		expect(html(Bouton, { type: 'submit', children: contenu })).toContain('type="submit"');
 	});
+	it('peut être décrit par une phrase voisine (aria-describedby)', () => {
+		expect(html(Bouton, { decrit: 'aide', children: contenu })).toMatch(/<button[^>]*aria-describedby="aide"/);
+		expect(html(Bouton, { children: contenu })).not.toContain('aria-describedby');
+	});
 });
 
 describe('Choix', () => {

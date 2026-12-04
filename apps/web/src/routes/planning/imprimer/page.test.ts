@@ -95,18 +95,25 @@ describe('imprimer l’année', () => {
 		expect(html).toContain('Garde de Noël, vendredi 25 décembre, équipe archivée');
 	});
 
-	it('appli installée sur iPhone, où l’impression ne répond pas : partager la page ou copier son lien, et ouvrir dans Safari', () => {
-		// Au chargement, la page s'affiche comme partout : la voie de l'iPhone se choisit dans le navigateur.
+	it('l’appli installée sur iPhone, où l’impression ne répond pas, partage la page ou copie son lien, puis invite à ouvrir Safari', () => {
+		// Au chargement, la page s'affiche comme partout. La voie de l'iPhone se choisit une fois, dans le navigateur.
 		expect(page(publiee)).toContain('Imprimer ou enregistrer en PDF');
-		expect(source).toMatch(/const \{ ios, installee \} = appareil\(\);\s*voie = voieImpression\(\{ ios, installee, partage: 'share' in navigator \}\)/);
-		expect(source).toMatch(/navigator\.share\(\{[\s\S]*?url: location\.href \}\)/);
-		expect(source).toMatch(/navigator\.clipboard\.writeText\(location\.href\)/);
-		expect(source).toContain('Partager la page');
-		expect(source).toContain('Copier le lien');
-		expect(source).toContain('Ouvrez cette page dans Safari pour l’imprimer.');
-		// Le lien copié se dit aux lecteurs d'écran.
-		expect(source).toMatch(/<p class="impression-copie" role="status">\{copie === 'ok' \? 'Lien copié\. Collez-le dans Safari\.'/);
-		expect(source).toContain('Copie refusée. Recopiez ce lien dans Safari.');
+		expect(source).toMatch(/onMount\(\(\) => \{\s*const \{ ios, installee \} = appareil\(\);\s*voie = voieImpression\(\{ ios, installee, partage: 'share' in navigator \}\)/);
+		expect(source).toMatch(/partagerPage\(navigator, `Planning \$\{data\.annee\}`, location\.href\)/);
+		expect(source).toMatch(/copierLien\(navigator, location\.href\)/);
+		// Un seul bouton, qui change de libellé : le focus reste dessus quand le partage refusé passe à la copie.
+		expect(source).toMatch(/<Bouton onclick=\{voie === 'partager' \? partager : copier\} decrit="impression-safari">\{voie === 'partager' \? 'Partager la page' : 'Copier le lien'\}<\/Bouton>/);
+		expect(source).toContain('<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>');
+		// Chaque réponse se dit aux lecteurs d'écran, même répétée ; le lien à recopier y figure.
+		expect(source).toMatch(/<p class="impression-copie" role="status">\{annonce\}<\/p>/);
+		expect(source).toContain('Partage indisponible. Copiez le lien.');
+		expect(source).toContain('Lien copié. Collez-le dans Safari.');
+		expect(source).toContain('Copie refusée. Recopiez ce lien dans Safari, ${location.href}');
+		expect(source).toMatch(/annonce = '';\s*await tick\(\);/);
+	});
+
+	it('une manœuvre sans équipe enregistrée garde son thème seul', () => {
+		expect(page({ ...publiee, manoeuvres: [{ debut: '2026-03-08T08:30', theme: 'Feux de forêt', convoques: [] }] })).toMatch(/Feux de forêt<\/li>/);
 	});
 
 	it('sans JavaScript : une phrase dit d’utiliser la commande Imprimer du navigateur', () => {
