@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { etatPush, oublierCetAppareil } from './push.ts';
+import { activerPush, etatPush, oublierCetAppareil } from './push.ts';
 
 // Un navigateur abonné (ou non), avec la clé du serveur `cle` : de quoi suivre ce que l'appli lui demande.
 function navigateur(abonne: boolean, cle = 'AQID') {
@@ -10,13 +10,18 @@ function navigateur(abonne: boolean, cle = 'AQID') {
 	const pushManager = { getSubscription: vi.fn(async () => abonnement), subscribe: vi.fn(async () => nouveau) };
 	vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ pushManager }) }, userAgent: 'Test', maxTouchPoints: 0 });
 	vi.stubGlobal('window', { PushManager: class {}, Notification: class {}, matchMedia: () => ({ matches: false }) });
-	vi.stubGlobal('Notification', { permission: 'granted' });
-	const envois: { methode: string; corps: unknown }[] = [];
-	vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (envois.push({ methode: init.method!, corps: JSON.parse(init.body as string) }), new Response('{}'))));
-	return { abonnement, pushManager, envois };
+	const autorisation = { permission: 'granted', requestPermission: vi.fn(async (): Promise<NotificationPermission> => 'granted') };
+	vi.stubGlobal('Notification', autorisation);
+	const envois: { url: string; methode: string; corps: unknown }[] = [];
+	const fetch = vi.fn(async (url: string, init: RequestInit) => (envois.push({ url, methode: init.method!, corps: JSON.parse(init.body as string) }), new Response('{}')));
+	vi.stubGlobal('fetch', fetch);
+	return { abonnement, pushManager, envois, autorisation, fetch };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
 
 describe('push (navigateur)', () => {
 	it('abonné : l’abonnement est renvoyé au serveur, qui le rattache à l’agent connecté', async () => {
@@ -57,5 +62,94 @@ describe('push (navigateur)', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		await expect(oubli).resolves.toBeUndefined();
 		vi.useRealTimers();
+	});
+});
+
+// Ce qui ne répond jamais : une demande d'autorisation oubliée, un service de notifications injoignable, un serveur muet.
+const jamais = () => new Promise<never>(() => {});
+const signalements = (envois: { url: string; corps: unknown }[]) => envois.filter((e) => e.url === '/moi/notifications/echec').map((e) => e.corps);
+
+describe('activerPush : chaque étape a un délai maximal et un résultat précis', () => {
+	it('tout répond : actif, le téléphone est déclaré, rien n’est signalé', async () => {
+		const { envois } = navigateur(false);
+		expect(await activerPush('AQID')).toBe('actif');
+		expect(envois).toMatchObject([{ url: '/moi/notifications/abonnement', methode: 'POST', corps: { endpoint: 'https://fcm.googleapis.com/fcm/send/neuf' } }]);
+	});
+
+	it('la demande d’autorisation ne répond pas : « sans-reponse » après 60 s, pas avant, et signalé au serveur', async () => {
+		const { autorisation, envois } = navigateur(false);
+		autorisation.requestPermission.mockImplementation(jamais);
+		vi.useFakeTimers();
+		let fini = false;
+		const resultat = activerPush('AQID').then((r) => ((fini = true), r));
+		await vi.advanceTimersByTimeAsync(59000);
+		expect(fini).toBe(false);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(await resultat).toBe('sans-reponse');
+		expect(signalements(envois)).toEqual([{ etape: 'autorisation' }]);
+	});
+
+	it('la demande fermée sans choix : « sans-reponse » aussi', async () => {
+		const { autorisation } = navigateur(false);
+		autorisation.requestPermission.mockResolvedValue('default');
+		expect(await activerPush('AQID')).toBe('sans-reponse');
+	});
+
+	it('refusée : « refuse », sans signalement (c’est le choix de l’agent)', async () => {
+		const { autorisation, envois } = navigateur(false);
+		autorisation.requestPermission.mockResolvedValue('denied');
+		expect(await activerPush('AQID')).toBe('refuse');
+		expect(envois).toEqual([]);
+	});
+
+	it('le service de notifications du téléphone ne répond pas : « service » après 15 s', async () => {
+		const { pushManager, envois } = navigateur(false);
+		pushManager.subscribe.mockImplementation(jamais);
+		vi.useFakeTimers();
+		const resultat = activerPush('AQID');
+		await vi.advanceTimersByTimeAsync(16000);
+		expect(await resultat).toBe('service');
+		expect(signalements(envois)).toEqual([{ etape: 'service' }]);
+	});
+
+	it('le service de notifications refuse l’inscription : « service »', async () => {
+		const { pushManager } = navigateur(false);
+		pushManager.subscribe.mockRejectedValue(new DOMException('Registration failed - push service error', 'AbortError'));
+		expect(await activerPush('AQID')).toBe('service');
+	});
+
+	it('le serveur ne répond pas : « serveur » après 10 s', async () => {
+		const { fetch, envois } = navigateur(false);
+		fetch.mockImplementationOnce(jamais);
+		vi.useFakeTimers();
+		const resultat = activerPush('AQID');
+		await vi.advanceTimersByTimeAsync(11000);
+		expect(await resultat).toBe('serveur');
+		expect(signalements(envois)).toEqual([{ etape: 'serveur' }]);
+	});
+
+	it('le serveur refuse ou la connexion tombe : « serveur »', async () => {
+		const { fetch } = navigateur(false);
+		fetch.mockResolvedValueOnce(new Response('', { status: 500 }));
+		expect(await activerPush('AQID')).toBe('serveur');
+		fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		expect(await activerPush('AQID')).toBe('serveur');
+	});
+
+	it('le service worker ne répond pas : « service » (réessayable), signalé avec son étape', async () => {
+		const { envois } = navigateur(false);
+		vi.stubGlobal('navigator', { serviceWorker: { ready: jamais() }, userAgent: 'Test', maxTouchPoints: 0 });
+		vi.useFakeTimers();
+		const resultat = activerPush('AQID');
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await resultat).toBe('service');
+		expect(signalements(envois)).toEqual([{ etape: 'service-worker' }]);
+	});
+
+	it('le signalement qui échoue ne change rien', async () => {
+		const { autorisation, fetch } = navigateur(false);
+		autorisation.requestPermission.mockResolvedValue('default');
+		fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+		expect(await activerPush('AQID')).toBe('sans-reponse');
 	});
 });

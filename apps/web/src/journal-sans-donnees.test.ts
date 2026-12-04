@@ -17,6 +17,7 @@ const EXCEPTIONS: Record<string, string> = {
 	'lignePage(event, deBetterAuth)': 'le modèle de la page, la méthode et l’action, sans valeur de la requête (page-au-journal.test.ts)',
 	"url.split('?')[0]": "l'adresse de l'API météo, sans ses paramètres",
 	niveau: 'le niveau du message de Better Auth',
+	'`Activation des notifications échouée, étape ${etapeConnue}`': 'l’étape, prise dans une liste fermée (moi/notifications/echec)',
 	'...details.map((d) => (d instanceof Error ? resumeErreur(d) : typeof d))': 'les détails de Better Auth, résumés',
 	// Écrit seulement quand l'appli tourne en local (courriel.ts, testé) : jamais en ligne.
 	'`Courriel pour ${m.a} : ${m.sujet}\\n${m.texte}`': 'le courriel, en local seulement'

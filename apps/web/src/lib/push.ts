@@ -3,9 +3,15 @@
 import { estInstallee, estIOS } from './installation.ts';
 
 export type EtatPush = 'indisponible' | 'ios-a-installer' | 'refuse' | 'inactif' | 'actif';
+// Une activation qui n'aboutit pas : l'autorisation sans réponse, le service de notifications du téléphone, ou notre serveur.
+export type EchecActivation = 'sans-reponse' | 'service' | 'serveur';
 
 const ADRESSE = '/moi/notifications/abonnement';
 const ATTENTE_MAX = 4000;
+// Le temps de répondre à la demande d'autorisation, puis celui du service de notifications et de notre serveur.
+const DELAI_AUTORISATION = 60000;
+const DELAI_SERVICE = 15000;
+const DELAI_SERVEUR = 10000;
 
 function octets(base64url: string): Uint8Array<ArrayBuffer> {
 	const brut = atob((base64url + '='.repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
@@ -17,16 +23,19 @@ const enBase64url = (tampon: ArrayBuffer | null | undefined) =>
 	tampon ? btoa(String.fromCharCode(...new Uint8Array(tampon))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
 
 
-// Le service worker de l'appli ; nul s'il ne répond pas (navigation privée, enregistrement refusé).
-async function inscription(): Promise<ServiceWorkerRegistration | null> {
+// La réponse, ou `undefined` si elle n'arrive pas à temps.
+async function auPlus<T>(promesse: Promise<T>, ms: number): Promise<T | undefined> {
 	let minuteur: ReturnType<typeof setTimeout> | undefined;
-	const delai = new Promise<null>((r) => (minuteur = setTimeout(() => r(null), ATTENTE_MAX)));
+	const delai = new Promise<undefined>((r) => (minuteur = setTimeout(() => r(undefined), ms)));
 	try {
-		return await Promise.race([navigator.serviceWorker.ready, delai]);
+		return await Promise.race([promesse, delai]);
 	} finally {
 		clearTimeout(minuteur);
 	}
 }
+
+// Le service worker de l'appli ; nul s'il ne répond pas (navigation privée, enregistrement refusé).
+const inscription = async () => (await auPlus(navigator.serviceWorker.ready, ATTENTE_MAX)) ?? null;
 
 const envoyer = (methode: 'POST' | 'DELETE', corps: object) => fetch(ADRESSE, { method: methode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) });
 const declarer = (abonnement: PushSubscription) => envoyer('POST', { ...abonnement.toJSON(), appareil: navigator.userAgent.slice(0, 80) });
@@ -47,12 +56,26 @@ export async function etatPush(clePublique: string): Promise<EtatPush> {
 	return (await declarer(abonnement)).ok ? 'actif' : 'inactif';
 }
 
-export async function activerPush(clePublique: string): Promise<EtatPush> {
-	if ((await Notification.requestPermission()) !== 'granted') return 'refuse';
+// Une ligne au journal du serveur, avec l'étape seulement, pour voir venir un téléphone qui n'y arrive pas.
+function signaler<T>(etape: 'autorisation' | 'service-worker' | 'service' | 'serveur', resultat: T): T {
+	fetch('/moi/notifications/echec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ etape }) }).catch(() => {});
+	return resultat;
+}
+
+// Chaque étape a son délai maximal : l'activation finit toujours, avec ce qui a manqué.
+export async function activerPush(clePublique: string): Promise<EtatPush | EchecActivation> {
+	const autorisation = await auPlus(Notification.requestPermission(), DELAI_AUTORISATION);
+	if (autorisation === 'denied') return 'refuse';
+	// Sans réponse, ou demande fermée sans choix.
+	if (autorisation !== 'granted') return signaler('autorisation', 'sans-reponse');
 	const sw = await inscription();
-	if (!sw) return 'indisponible';
-	const abonnement = (await sw.pushManager.getSubscription()) ?? (await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(clePublique) }));
-	return (await declarer(abonnement)).ok ? 'actif' : 'inactif';
+	// Le service worker de l'appli, lent au démarrage d'un téléphone : on peut réessayer.
+	if (!sw) return signaler('service-worker', 'service');
+	const inscrire = async () => (await sw.pushManager.getSubscription()) ?? (await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(clePublique) }));
+	const abonnement = await auPlus(inscrire().catch(() => undefined), DELAI_SERVICE);
+	if (!abonnement) return signaler('service', 'service');
+	const enregistre = await auPlus(declarer(abonnement).then((r) => r.ok, () => false), DELAI_SERVEUR);
+	return enregistre ? 'actif' : signaler('serveur', 'serveur');
 }
 
 export async function desactiverPush(): Promise<EtatPush> {

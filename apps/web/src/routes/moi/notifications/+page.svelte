@@ -2,34 +2,28 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { activerPush, desactiverPush, etatPush } from '#lib/push.ts';
+	import { activerPush, desactiverPush, etatPush, type EchecActivation, type EtatPush } from '#lib/push.ts';
 	import Carte from '#lib/ui/Carte.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Interrupteur from '#lib/ui/Interrupteur.svelte';
-	import CeTelephone, { type EtatTelephone } from './CeTelephone.svelte';
+	import CeTelephone, { issue, type EchecTelephone, type EtatTelephone } from './CeTelephone.svelte';
 	import { NOMS_SUJETS } from '#lib/notifications/sujets.ts';
 	import { SUJETS } from '@gyro-caserne/socle';
 
 	let { data, form } = $props();
 
 	let etat = $state<EtatTelephone>('verification');
-	let echec = $state(false);
+	let echec = $state<EchecTelephone | null>(null);
 	onMount(() => {
 		if (!data.clePublique) etat = 'sans-cles';
 		else etatPush(data.clePublique).then((e) => (etat = e)).catch(() => (etat = 'indisponible'));
 	});
 
-	async function changer(faire: () => Promise<EtatTelephone>) {
+	async function changer(faire: () => Promise<EtatPush | EchecActivation>) {
 		const avant = etat;
-		etat = 'en-cours';
-		echec = false;
-		try {
-			etat = await faire();
-			echec = etat === 'inactif';
-		} catch {
-			etat = avant;
-			echec = true;
-		}
+		etat = avant === 'actif' ? 'desactivation-en-cours' : 'en-cours';
+		echec = null;
+		({ etat, echec } = issue(await faire().catch(() => null), avant));
 		await invalidateAll();
 	}
 	const activer = () => changer(() => activerPush(data.clePublique!));
