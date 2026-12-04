@@ -17,7 +17,9 @@ Rapporteur d'un comité : dans « Vie du centre », choisissez dans « Publier e
 
 Chef de centre, adjoint, chef de garde ou rapporteur : pour une annonce, cochez « Demander une prise de connaissance (annonce) ». Chacun verra le bouton « Pris connaissance » sur son accueil (« J’ai pris connaissance » sur le mur), et tous verront où on en est (« 12 sur 38 ont confirmé »). L’auteur et les modérateurs appuient sur cette ligne (ou, pour un événement, sur « 4 présents, 1 absent, 0 incertain ») pour voir le suivi : qui l’a fait et qui pas encore. Pour un événement, le suivi permet aussi de [relancer ceux qui n’ont pas répondu](relancer-ceux-qui-n-ont-pas-repondu.md).
 
-Pour épingler votre publication, fermer ses commentaires, la modifier ou la supprimer, appuyez sur « Gérer » sous votre publication. Vous arrivez en bas de sa page, dans « Gérer la publication ». Seuls les gestes que vous avez le droit de faire y sont. Pour supprimer, dépliez « Supprimer la publication », cochez « Je confirme », puis appuyez sur « Supprimer la publication ». Vous revenez alors sur le mur.
+Pour épingler votre publication, fermer ses commentaires, la modifier ou la supprimer, appuyez sur le bouton « Gérer », à côté de « Commenter », sous votre publication. Vous arrivez en bas de sa page, dans « Gérer la publication ». Seuls les gestes que vous avez le droit de faire y sont. Pour supprimer, dépliez « Supprimer la publication », cochez « Je confirme », puis appuyez sur « Supprimer la publication ». Vous revenez alors sur le mur.
+
+Pour écrire à l'auteur d'une publication sans que le mur le voie, appuyez sur le bouton « Répondre en privé », sur la même ligne.
 
 Sur le mur, un événement montre l'heure, le lieu et les convoqués à côté de sa date, puis le texte dessous. Un texte de plus de six lignes environ se replie : appuyez sur « Lire la suite » pour le lire en entier sur place, et sur « Réduire le texte » pour le replier. La page de la publication le montre toujours en entier.
 

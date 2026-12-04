@@ -170,6 +170,6 @@ describe('page d’une publication', () => {
 
 	it('« Répondre en privé » reste sur la page de la publication', () => {
 		const page = html({ messagerie: true, publication: { ...publication, auteur: { ...publication.auteur, ecrireA: 5 } } });
-		expect(page).toMatch(/<a[^>]*class="lien-prive[^"]*"[^>]*>Répondre en privé<\/a>/);
+		expect(page).toMatch(/<a[^>]*class="pilule publication-prive[^"]*"[^>]*>Répondre en privé<\/a>/);
 	});
 });

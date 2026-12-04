@@ -245,8 +245,8 @@
 					<a class="pilule" href="{lien}#commenter">Commenter</a>
 				{/if}
 			{/if}
-			{#if gerer}<a class="lien-gerer" href="{lien}#gerer-publication" aria-label="Gérer la publication {deNom(auteur)}">Gérer</a>{/if}
-			{#if prive}<a class="lien-prive" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
+			{#if gerer}<a class="pilule publication-gerer" href="{lien}#gerer-publication" aria-label="Gérer la publication {deNom(auteur)}">Gérer</a>{/if}
+			{#if prive}<a class="pilule publication-prive" href={prive} aria-label="Répondre en privé à {nom(p.auteur)}">Répondre en privé</a>{/if}
 			{#if !agir || p.commentaires > 0 || p.commentairesFermes}<span class="doux">{agir ? commentaires : `${aimes}, ${commentaires}`}</span>{/if}
 		</div>
 
@@ -600,17 +600,11 @@
 		object-fit: cover;
 	}
 
-	/* Répondre en privé, Gérer : des liens discrets à côté de « Commenter », la cible reste grande. */
-	.lien-prive,
-	.lien-gerer {
-		min-height: var(--cible);
-		display: inline-flex;
-		align-items: center;
-		padding: 0 var(--espace-8);
-		color: var(--encre);
-		font: 600 var(--texte-15) var(--police);
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	/* Gérer, Répondre en privé : de petits boutons du style de « Commenter », sur la même ligne ; la cible reste grande. */
+	.publication-gerer,
+	.publication-prive {
+		padding: 0 var(--espace-12);
+		font-size: var(--texte-14);
 	}
 
 	.echec,
