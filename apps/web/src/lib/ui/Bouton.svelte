@@ -11,6 +11,7 @@
 		formaction,
 		etendu,
 		controle,
+		decrit,
 		children
 	}: {
 		type?: 'button' | 'submit';
@@ -22,12 +23,13 @@
 		formaction?: string;
 		etendu?: boolean;
 		controle?: string;
+		decrit?: string;
 		children: Snippet;
 	} = $props();
 </script>
 
 <!-- `name` et `value` : le bouton d'envoi appuyé dit son geste au serveur, sans JavaScript ; `formaction` : il l'envoie à une autre action.
-     `etendu` et `controle` : un bouton qui déplie une zone de la page (aria-expanded, aria-controls). -->
+     `etendu` et `controle` : un bouton qui déplie une zone de la page (aria-expanded, aria-controls). `decrit` : l'id d'une phrase qui l'explique. -->
 <button
 	{type}
 	class={variante}
@@ -38,7 +40,8 @@
 	{formaction}
 	formnovalidate={formaction ? true : undefined}
 	aria-expanded={etendu === undefined ? undefined : etendu ? 'true' : 'false'}
-	aria-controls={controle}>{@render children()}</button>
+	aria-controls={controle}
+	aria-describedby={decrit}>{@render children()}</button>
 
 <style>
 	button {
