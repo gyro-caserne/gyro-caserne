@@ -93,6 +93,8 @@ describe('page Mes notifications', () => {
 		}
 		expect(telephone('inactif')).toMatch(/role="alert"[^>]*><\/p>/);
 		expect(telephone('en-cours')).toMatch(/<button[^>]*disabled[^>]*>(<!---->)?Activation en cours/);
+		expect(telephone('desactivation-en-cours')).toMatch(/<button[^>]*disabled[^>]*>(<!---->)?Désactivation en cours/);
+		expect(telephone('desactivation-en-cours')).not.toContain('Activation en cours');
 	});
 
 	it('après l’appui : l’état et l’échec à montrer, le bouton jamais laissé « en cours »', () => {

@@ -21,7 +21,7 @@
 
 	async function changer(faire: () => Promise<EtatPush | EchecActivation>) {
 		const avant = etat;
-		etat = 'en-cours';
+		etat = avant === 'actif' ? 'desactivation-en-cours' : 'en-cours';
 		echec = null;
 		({ etat, echec } = issue(await faire().catch(() => null), avant));
 		await invalidateAll();

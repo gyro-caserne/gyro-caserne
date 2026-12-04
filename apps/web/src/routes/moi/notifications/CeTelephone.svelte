@@ -1,7 +1,7 @@
 <script module lang="ts">
 	import type { EchecActivation, EtatPush } from '#lib/push.ts';
 	// `verification` : avant que la page sache (sans JavaScript, elle le dit) ; `sans-cles` : le centre n'a pas encore ses clés.
-	export type EtatTelephone = EtatPush | 'verification' | 'sans-cles' | 'en-cours';
+	export type EtatTelephone = EtatPush | 'verification' | 'sans-cles' | 'en-cours' | 'desactivation-en-cours';
 	// Ce que dit le message d'échec ; `autre` : une erreur imprévue à l'activation.
 	export type EchecTelephone = EchecActivation | 'refuse' | 'autre' | 'desactivation';
 
@@ -63,10 +63,10 @@
 	{:else if etat === 'refuse'}
 		<p>Les notifications sont bloquées pour l’appli sur ce téléphone. Autorisez-les dans les réglages du téléphone ou du navigateur (Notifications, Gyro Caserne), puis revenez ici.</p>
 		<div bind:this={zone}><Bouton variante="secondaire" onclick={activer}>Réessayer</Bouton></div>
-	{:else if etat === 'actif'}
+	{:else if etat === 'actif' || etat === 'desactivation-en-cours'}
 		<p class="etat"><Pastille ton="ok">Activées sur ce téléphone</Pastille></p>
 		<p class="doux">Vous recevez les publications de vos murs, les commentaires sous les vôtres et vos messages.</p>
-		<div bind:this={zone}><Bouton variante="secondaire" onclick={desactiver}>Désactiver sur ce téléphone</Bouton></div>
+		<div bind:this={zone}><Bouton variante="secondaire" onclick={desactiver} desactive={etat === 'desactivation-en-cours'}>{etat === 'desactivation-en-cours' ? 'Désactivation en cours' : 'Désactiver sur ce téléphone'}</Bouton></div>
 	{:else}
 		<p>Recevez une notification pour chaque publication de vos murs, chaque commentaire sous les vôtres et chaque message.</p>
 		<div bind:this={zone}><Bouton onclick={activer} desactive={etat === 'en-cours'}>{etat === 'en-cours' ? 'Activation en cours' : echec ? 'Réessayer' : 'Activer sur ce téléphone'}</Bouton></div>
