@@ -2,11 +2,11 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import Page from './+page.svelte';
-import CeTelephone from './CeTelephone.svelte';
+import CeTelephone, { issue } from './CeTelephone.svelte';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const html = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { clePublique: 'BPub', tout: false, coupes: [], appareils: 0, urgences: null, courriel: null, sujets: { remplacements: true, engins: true, demandes: true, planning: true, vie: false }, ...data }, form } }).body;
-const telephone = (etat: string, appareils = 0) => render(CeTelephone as any, { props: { etat, appareils, activer: () => {}, desactiver: () => {} } }).body;
+const telephone = (etat: string, appareils = 0, echec: string | null = null) => render(CeTelephone as any, { props: { etat, appareils, echec, activer: () => {}, desactiver: () => {} } }).body;
 
 describe('page Mes notifications', () => {
 	it('« Tout couper » : un interrupteur qui dit son état, dans un formulaire qui marche sans JavaScript', () => {
@@ -74,6 +74,41 @@ describe('page Mes notifications', () => {
 		expect(iphone).toMatch(/<ol[\s\S]*Partager[\s\S]*Sur l’écran d’accueil[\s\S]*depuis son icône[\s\S]*<\/ol>/);
 		expect(telephone('refuse')).toContain('bloquées');
 		expect(telephone('indisponible')).toContain('ne reçoit pas les notifications');
+	});
+
+	it('ce téléphone, après un échec : un message par cas qui dit quoi faire, annoncé, et « Réessayer »', () => {
+		const messages: [string, string][] = [
+			['sans-reponse', 'Le téléphone n’a pas affiché la demande, ou elle attend encore votre réponse. Regardez la petite cloche dans la barre d’adresse, ou autorisez les notifications du navigateur dans les réglages du téléphone, puis réessayez.'],
+			['service', 'Le service de notifications du téléphone ne répond pas. Vérifiez la connexion, l’économie de données et les restrictions de batterie du navigateur, puis réessayez.'],
+			['serveur', 'L’appli n’a pas pu enregistrer ce téléphone. Réessayez dans un instant.'],
+			['autre', 'L’activation n’a pas abouti. Réessayez dans un instant.']
+		];
+		expect(telephone('refuse', 0, 'refuse')).toMatch(/role="alert"[^>]*>Les notifications sont refusées sur ce téléphone\.</);
+		expect(telephone('actif', 0, 'desactivation')).toMatch(/Désactiver sur ce téléphone[\s\S]*role="alert"[^>]*>La désactivation n’a pas abouti\. Réessayez dans un instant\.</);
+		for (const [echec, message] of messages) {
+			const ecran = telephone('inactif', 0, echec);
+			expect(ecran, echec).toMatch(new RegExp(`role="alert"[^>]*>${message.replace(/[.()]/g, '\\$&')}<`));
+			expect(ecran, echec).toMatch(/<button[^>]*>(<!---->)?Réessayer(<!---->)?<\/button>/);
+			expect(ecran, echec).not.toContain('Activer sur ce téléphone');
+		}
+		expect(telephone('inactif')).toMatch(/role="alert"[^>]*><\/p>/);
+		expect(telephone('en-cours')).toMatch(/<button[^>]*disabled[^>]*>(<!---->)?Activation en cours/);
+	});
+
+	it('après l’appui : l’état et l’échec à montrer, le bouton jamais laissé « en cours »', () => {
+		expect(issue('actif', 'inactif')).toEqual({ etat: 'actif', echec: null });
+		expect(issue('inactif', 'actif')).toEqual({ etat: 'inactif', echec: null });
+		for (const e of ['sans-reponse', 'service', 'serveur'] as const) expect(issue(e, 'inactif')).toEqual({ etat: 'inactif', echec: e });
+		expect(issue('serveur', 'refuse')).toEqual({ etat: 'inactif', echec: 'serveur' });
+		expect(issue('refuse', 'refuse')).toEqual({ etat: 'refuse', echec: 'refuse' });
+		expect(issue('indisponible', 'inactif')).toEqual({ etat: 'indisponible', echec: null });
+		// Une erreur imprévue : retour à l'état d'avant, avec le bon message.
+		expect(issue(null, 'inactif')).toEqual({ etat: 'inactif', echec: 'autre' });
+		expect(issue(null, 'actif')).toEqual({ etat: 'actif', echec: 'desactivation' });
+	});
+
+	it('ce téléphone, refusé : le message existant et « Réessayer », une fois les réglages changés', () => {
+		expect(telephone('refuse')).toMatch(/bloquées[\s\S]*<button[^>]*>(<!---->)?Réessayer(<!---->)?<\/button>/);
 	});
 });
 
