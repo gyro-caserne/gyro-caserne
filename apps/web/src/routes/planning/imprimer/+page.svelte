@@ -181,13 +181,13 @@
 		color: var(--doux);
 		font-size: var(--texte-14);
 	}
+	/* Sur iPhone, le bouton reste sur la ligne de « Planning », à droite, comme « Imprimer » ; la phrase et l'annonce passent dessous. */
 	.impression-iphone {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
+		display: contents;
 	}
-	.impression-iphone .impression-repli {
-		margin-top: var(--espace-4);
+	.impression-iphone .impression-repli,
+	.impression-iphone .impression-copie {
+		flex-basis: 100%;
 	}
 	/* Vide, la zone d'annonce ne prend aucune place. */
 	.impression-copie {
@@ -197,6 +197,13 @@
 	}
 	.impression-copie:not(:empty) {
 		margin-top: var(--espace-4);
+	}
+	/* Vide, l'annonce n'ajoute pas l'écart d'une ligne ; la phrase se rapproche du bouton. */
+	.impression-iphone .impression-copie:empty {
+		margin-top: calc(-1 * var(--espace-12));
+	}
+	.impression-iphone .impression-repli {
+		margin-top: calc(-1 * var(--espace-4));
 	}
 	.impression-centre {
 		margin: 0;
