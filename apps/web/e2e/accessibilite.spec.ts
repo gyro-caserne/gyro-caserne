@@ -920,6 +920,9 @@ test.describe('échanges au clavier', () => {
 		await champ.focus();
 		const commentaire = `Je viens ${nouvelleMarque()}`;
 		await page.keyboard.type(commentaire);
+		// Entre le texte et le bouton, le champ des photos du commentaire.
+		await page.keyboard.press('Tab');
+		await expect(page.getByLabel('Photos', { exact: true })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Commenter' })).toBeFocused();
 		await page.keyboard.press('Enter');
