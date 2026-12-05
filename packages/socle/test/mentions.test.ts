@@ -35,5 +35,14 @@ describe('mentions dans un texte', () => {
 		// Une mention retirée du texte ne compte plus ; un nom suivi d'une lettre n'est pas une mention.
 		expect(encoderMentions('@Julie Martinez', [{ id: 4, nom: 'Julie Martin' }])).toBe('@Julie Martinez');
 		expect(encoderMentions('Rien', [{ id: 4, nom: 'Julie Martin' }])).toBe('Rien');
+		// Un nom composé n'est pas le nom court.
+		expect(encoderMentions('@Julie Martin-Durand et @Julie Martin', [{ id: 4, nom: 'Julie Martin' }])).toBe('@Julie Martin-Durand et @[Julie Martin](4)');
+		// Homonymes : chaque « @Julie Martin », dans l'ordre du texte, reçoit l'identifiant choisi, dans l'ordre des choix.
+		const homonymes = [
+			{ id: 7, nom: 'Julie Martin' },
+			{ id: 3, nom: 'Julie Martin' }
+		];
+		expect(encoderMentions('@Julie Martin puis @Julie Martin', homonymes)).toBe('@[Julie Martin](7) puis @[Julie Martin](3)');
+		expect(encoderMentions('@Julie Martin', [{ id: 3, nom: 'Julie Martin' }])).toBe('@[Julie Martin](3)');
 	});
 });

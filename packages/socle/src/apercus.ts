@@ -5,6 +5,7 @@ import type { Acteur } from './droits.ts';
 import { iconeDuComite, type NomIcone } from './icones.ts';
 import { estMembre, mursEtAppartenances, type CleMur } from './murs.ts';
 import { comite, equipe, personne, publication } from './schema.ts';
+import { texteSimple } from './mentions.ts';
 
 export type Apercu = {
 	cle: CleMur;
@@ -63,7 +64,7 @@ export async function apercusDesMurs(base: Base, acteur: Acteur, aujourdhui: str
 			const a = auteurVu(p.auteur, lesAuteurs.find((x) => `personne:${x.id}` === p.auteur));
 			// Au nom d'un comité : son nom, lu avec les murs.
 			const auNomDe = comites.find((c) => c.id === p.comiteId);
-			r.derniere = { auteur: auNomDe ? auNomDe.nom : p.auteur.startsWith('super:') ? 'Super administrateur' : p.auteur === 'planning' ? 'Planning' : a.prenom || a.nom, texte: surUneLigne(p.texte), creeLe: p.creeLe };
+			r.derniere = { auteur: auNomDe ? auNomDe.nom : p.auteur.startsWith('super:') ? 'Super administrateur' : p.auteur === 'planning' ? 'Planning' : a.prenom || a.nom, texte: surUneLigne(texteSimple(p.texte)), creeLe: p.creeLe };
 		}
 		return r;
 	});

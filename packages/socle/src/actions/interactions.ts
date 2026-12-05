@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Base, BasePhotos } from '../base.ts';
-import { avecPhotos, effacerPhotos, exigerPhotos, texte, type Photo } from '../commun.ts';
+import { avecPhotos, effacerPhotos, exigerPhotos, type Photo } from '../commun.ts';
 import { exigerDate, exigerDateHeure } from '../dates.ts';
 import type { Acteur } from '../droits.ts';
 import { DonneeInvalide } from '../erreurs.ts';
@@ -10,7 +10,7 @@ import { agentsDuJour, estConvoque, type Convocation, exigerMur, lecturesAgents,
 import { commentaire, jaime, personne, photoPublication, priseConnaissance, publication, relanceEvenement, reponseEvenement, voteSondage } from '../schema.ts';
 import { ecrireRelance } from '../notifications.ts';
 import { nomActeur } from './personnes.ts';
-import { exigerMentions } from '../mentions-murs.ts';
+import { exigerTexteMentions } from '../mentions-murs.ts';
 import { cible, commentaireVu, etatSondage } from './publications.ts';
 
 export type Personne = { id: number; prenom: string; nom: string };
@@ -43,7 +43,7 @@ export async function commenter(base: Base, acteur: Acteur, idPublication: numbe
 	const { ligne, mur, cle, appartenances } = await cible(base, acteur, idPublication, aujourdhui);
 	if (!mur.peutReagir) throw refusMur(cle, 'publier');
 	if (ligne.commentairesFermes === 1) throw new DonneeInvalide('Commentaires fermés');
-	const corps = await exigerMentions(base, texte(contenu, 'Commentaire', 2000), cle, appartenances, aujourdhui);
+	const corps = await exigerTexteMentions(base, contenu, 'Commentaire', 2000, cle, appartenances, aujourdhui);
 	const photos = exigerPhotos(options.photos, PHOTOS_COMMENTAIRE_MAX);
 	const ecrire = base.insert(commentaire).values({ publicationId: idPublication, auteur: nomActeur(acteur), texte: corps, creeLe: maintenant }).returning({ id: commentaire.id });
 	if (photos.length === 0 || !options.basePhotos) {

@@ -53,6 +53,8 @@ type LigneMur = {
 	cle: CleMur;
 	nomMur: string;
 	publicationId: number;
+	// Une mention dans un commentaire : la ligne mène à ce commentaire.
+	commentaireId?: number;
 	// `appli` : publiée par l'appli (le planning), montrée avec son icône.
 	auteur: { prenom: string; nom: string; couleur: string | null; appli?: true };
 	// Une publication faite au nom d'un comité : montrée avec son nom et son icône.
@@ -509,7 +511,7 @@ function deMurs(
 				id: l.id,
 				type: l.relance === 1 ? 'relance' : l.mention > 0 ? 'mention' : l.commentaireId === null ? 'publication' : 'commentaire',
 				...(l.relance === 1 && { phrase: phraseRelance(`${auteur.prenom} ${auteur.nom}`.trim(), l.publicationAuteur, l.debut ?? l.creeLe) }),
-				...(l.mention > 0 && { phrase: `${`${auteur.prenom} ${auteur.nom}`.trim()} ${l.mention === 1 ? 'vous a mentionné' : 'prévient tout le mur'}` }),
+				...(l.mention > 0 && { phrase: `${`${auteur.prenom} ${auteur.nom}`.trim()} ${l.mention === 1 ? 'vous a mentionné' : 'prévient tout le mur'} (${nomDuMur(l.mur, equipes, comites)})`, ...(l.commentaireId !== null && { commentaireId: l.commentaireId }) }),
 				cle: l.mur as CleMur,
 				nomMur: nomDuMur(l.mur, equipes, comites),
 				publicationId: l.publicationId,

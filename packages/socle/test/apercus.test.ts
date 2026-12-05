@@ -48,6 +48,14 @@ describe('apercusDesMurs', () => {
 		expect(a.find((x) => x.cle === 'vie')!.derniere).toEqual({ auteur: 'Personne inconnue', texte: 'Parti', creeLe: '2026-10-04T08:00:00Z' });
 	});
 
+	it('les mentions s’écrivent « @Julie Martin » dans l’aperçu', async () => {
+		const { base, chef, nouvelle, publier } = await jeu();
+		const lea = await nouvelle('Léa');
+		await publier('centre', `personne:${lea}`, 'Merci @[Julie Martin](3) et @[tous](tous)', '2026-10-02T08:00:00Z');
+		const a = await apercusDesMurs(base, { type: 'personne', id: chef }, aujourdhui);
+		expect(a.find((x) => x.cle === 'centre')!.derniere!.texte).toBe('Merci @Julie Martin et @tous');
+	});
+
 	it('une publication au nom d’un comité s’affiche sous le nom du comité, même dissous, sans requête de plus', async () => {
 		const { base, chef, nouvelle, amicale } = await jeu();
 		const lea = await nouvelle('Léa');

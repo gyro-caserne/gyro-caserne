@@ -203,7 +203,7 @@
 							{#if !l.lue}<span class="point" aria-hidden="true"></span>{/if}
 						</a>
 					{:else}
-						<a class="ligne" class:non-lue={!l.lue} href={lien(l, `/echanges/${l.cle}/${l.publicationId}`)}>
+						<a class="ligne" class:non-lue={!l.lue} href={lien(l, `/echanges/${l.cle}/${l.publicationId}${l.type === 'mention' && l.commentaireId ? `#commentaire-${l.commentaireId}` : ''}`)}>
 							{#if l.auteur.appli || l.comite}
 								<span class="pictogramme" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d={ICONES_ROLES[l.comite?.icone ?? 'calendrier']} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 							{:else}

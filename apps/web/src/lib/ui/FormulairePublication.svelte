@@ -24,7 +24,8 @@
 		auNomDe = [],
 		equipes,
 		defauts,
-		form
+		form,
+		mentions = true
 	}: {
 		murs: MurPropose[];
 		choisi: string | null;
@@ -33,6 +34,8 @@
 		equipes: { id: number; nom: string; active: number }[];
 		defauts: { texte: string; ouverture: string; cloture: string };
 		form?: { cible?: string; message?: string; erreurs?: Record<string, string>; valeurs?: Valeurs } | null;
+		// Faux pour une personne d'un profil extérieur : @ ne propose personne.
+		mentions?: boolean;
 	} = $props();
 
 	const GENRES = [
@@ -161,7 +164,7 @@
 
 	<div class="champ">
 		<label for="publier-texte">Votre message</label>
-		<ChampMentions id="publier-texte" {mur} lignes={4} maxlength={4000} requis invalide={Boolean(erreurs.texte)} decrit={erreurs.texte ? 'publier-texte-compteur publier-texte-erreur' : 'publier-texte-compteur'} bind:valeur={texte} />
+		<ChampMentions id="publier-texte" mur={mentions ? mur : null} lignes={4} maxlength={4000} requis invalide={Boolean(erreurs.texte)} decrit={erreurs.texte ? 'publier-texte-compteur publier-texte-erreur' : 'publier-texte-compteur'} bind:valeur={texte} />
 		<Compteur id="publier-texte-compteur" valeur={texte} max={4000} />
 		{#if erreurs.texte}<p id="publier-texte-erreur" class="erreur">{erreurs.texte}</p>{/if}
 	</div>

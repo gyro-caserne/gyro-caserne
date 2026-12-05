@@ -56,6 +56,11 @@ describe('page d’une publication', () => {
 		expect(page).toContain('2 au plus. Elles sont réduites avant l’envoi.');
 	});
 
+	it('une personne d’un profil extérieur commente sans suggestions de mentions', () => {
+		expect(html()).toContain('aria-autocomplete="list"');
+		expect(html({ exterieur: true })).not.toContain('aria-autocomplete="list"');
+	});
+
 	it('cibles du focus après « Commenter » : chaque commentaire, puis le titre de la liste', () => {
 		const page = html();
 		for (const c of commentaires) expect(page).toMatch(new RegExp(`<li[^>]*id="commentaire-${c.id}"[^>]*tabindex="-1"`));

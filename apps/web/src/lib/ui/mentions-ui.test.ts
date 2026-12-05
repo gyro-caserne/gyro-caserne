@@ -25,6 +25,11 @@ describe('mentions à l’écran', () => {
 		expect(html).toMatch(/<ul id="texte-commentaire-suggestions"[^>]*role="listbox"[^>]*aria-label="Personnes à mentionner"[^>]*hidden/);
 		expect(html).toContain('Tapez @ pour mentionner un collègue.');
 		// Seule la mention encore écrite part.
+		// Sans mur (une personne d'un profil extérieur) : une zone de texte simple, sans liste.
+		const simple = rendu(ChampMentions, { id: 'texte-commentaire', mur: null, maxlength: 2000 });
+		expect(simple).not.toContain('role="listbox"');
+		expect(simple).not.toContain('aria-autocomplete');
+		expect(simple).not.toContain('Tapez @');
 		expect(html).toContain(`<input type="hidden" name="mentions" value="${JSON.stringify([{ id: 12, nom: 'Julie Martin' }]).replaceAll('"', '&quot;')}"`);
 	});
 });

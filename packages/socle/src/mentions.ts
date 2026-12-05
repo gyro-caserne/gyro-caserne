@@ -48,14 +48,20 @@ export const libelleMention = (nom: string) => nom.replace(/[\]\n\r]/g, ' ').tri
 const echapper = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Le texte saisi, où les mentions choisies dans les suggestions s'écrivent « @Prénom Nom », en texte à enregistrer.
-// Le nom le plus long d'abord (« @Julie Martin » avant « @Julie Mar ») ; suivi d'une lettre ou d'un chiffre, ce n'est pas lui.
+// Le nom le plus long d'abord (« @Julie Martin » avant « @Julie Mar ») ; suivi d'une lettre, d'un chiffre, d'un trait d'union ou
+// d'une apostrophe, ce n'est pas lui (« @Julie Martin-Durand »). Homonymes : chaque « @Julie Martin », dans l'ordre du texte,
+// prend l'identifiant suivant parmi les choix de ce nom, dans l'ordre où ils ont été faits ; le dernier sert ensuite.
 export function encoderMentions(texte: string, choisies: { id: IdMention; nom: string }[]): string {
-	let resultat = texte;
-	for (const c of [...choisies].sort((a, b) => b.nom.length - a.nom.length)) {
+	const parNom = new Map<string, IdMention[]>();
+	for (const c of choisies) {
 		const nom = libelleMention(c.nom);
-		if (!nom) continue;
-		const motif = new RegExp(`(^|[^\\p{L}\\p{N}_\\[])@${echapper(nom)}(?![\\p{L}\\p{N}_\\]])`, 'gu');
-		resultat = resultat.replace(motif, (_, avant: string) => `${avant}@[${nom}](${c.id})`);
+		if (nom) parNom.set(nom, [...(parNom.get(nom) ?? []), c.id]);
+	}
+	let resultat = texte;
+	for (const [nom, ids] of [...parNom].sort((a, b) => b[0].length - a[0].length)) {
+		const motif = new RegExp(`(^|[^\\p{L}\\p{N}_\\[])@${echapper(nom)}(?![\\p{L}\\p{N}_\\]'’-])`, 'gu');
+		let rang = 0;
+		resultat = resultat.replace(motif, (_, avant: string) => `${avant}@[${nom}](${ids[Math.min(rang++, ids.length - 1)]})`);
 	}
 	return resultat;
 }

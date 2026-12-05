@@ -68,6 +68,12 @@ describe('qui l’on peut mentionner', () => {
 		expect((await personnesDuMur(base, acteur(rita), `comite:${amicale.id}`, aujourdhui)).tous).toBe(true);
 		expect((await personnesDuMur(base, acteur(rita), 'vie', aujourdhui)).tous).toBe(false);
 		expect((await personnesDuMur(base, acteur(alice), `comite:${amicale.id}`, aujourdhui)).tous).toBe(false);
+		// Une personne d'un profil extérieur n'obtient pas la liste nominative des agents ; elle peut être mentionnée.
+		const [exterieur] = await base.select().from(profil).where(eq(profil.typePersonne, 'exterieur'));
+		const [eve] = await base.insert(personne).values({ email: 'eve@exemple.fr', prenom: 'Ève', nom: 'Réserve', profilId: exterieur!.id }).returning();
+		await base.update(profil).set({ mursOuverts: JSON.stringify({ vie: 'ecriture' }) }).where(eq(profil.id, exterieur!.id));
+		await expect(personnesDuMur(base, acteur(eve!.id), 'vie', aujourdhui)).rejects.toThrow(RefusDroit);
+		expect((await personnesDuMur(base, acteur(bruno), 'vie', aujourdhui)).personnes.map((p) => p.id)).toContain(eve!.id);
 		await expect(personnesDuMur(base, acteur(alice), `equipe:${e2.id}`, aujourdhui)).rejects.toThrow(RefusDroit);
 		// Une lecture des murs (déjà faite par l'en-tête de la page), une des agents.
 		const avant = base.requetes;
@@ -88,11 +94,43 @@ describe('qui l’on peut mentionner', () => {
 		await commenter(base, acteur(chef), id, 'Vu @[tous](tous)', maintenant);
 		await expect(modifierPublication(base, acteur(bruno), id, { texte: `Pour @[Alice Martin](${alice})` }, maintenant)).rejects.toThrow(DonneeInvalide);
 		const trop = Array.from({ length: 21 }, () => `@[Chloé Durand](${chloe})`).join(' ');
-		await expect(publier(base, base.photos, acteur(bruno), `equipe:${e2.id}`, { type: 'message', texte: trop.replace(/\((\d+)\)/g, (_, n, i) => `(${i === 0 ? n : 1000 + i})`) }, maintenant)).rejects.toThrow(DonneeInvalide);
+		await expect(publier(base, base.photos, acteur(bruno), `equipe:${e2.id}`, { type: 'message', texte: trop.replace(/\((\d+)\)/g, (_, n, i) => `(${i === 0 ? n : 1000 + i})`) }, maintenant)).rejects.toThrow('20 mentions au plus');
 		// Sans mention : aucune lecture de plus.
 		const avant = base.requetes;
 		await publier(base, base.photos, acteur(bruno), 'vie', { type: 'message', texte: 'Bonjour @Chloé' }, maintenant);
 		expect(base.requetes - avant).toBeLessThanOrEqual(2);
+	});
+});
+
+describe('à la modification et pour la longueur', () => {
+	it('modifier ne contrôle que les mentions nouvelles : celles déjà là restent telles quelles, @tous compris d’un auteur qui a perdu son rôle', async () => {
+		const { base, e2, adjoint, bruno, chloe } = await jeu();
+		const id = await publier(base, base.photos, acteur(adjoint), `equipe:${e2.id}`, { type: 'message', texte: `Réunion @[tous](tous) avec @[Chloé Durand](${chloe})` }, maintenant);
+		// Chloé quitte l'équipe, l'adjoint perd son rôle mais reste dans l'équipe 2 : ses anciennes mentions restent.
+		await base.update(affectationEquipe).set({ fin: '2026-12-01' }).where(eq(affectationEquipe.personneId, chloe));
+		await base.delete(attribution).where(eq(attribution.personneId, adjoint));
+		await base.insert(affectationEquipe).values({ personneId: adjoint, equipeId: e2.id, debut: '2026-01-01' });
+		await modifierPublication(base, acteur(adjoint), id, { texte: `Réunion @[tous](tous) avec @[Chloé Durand](${chloe}), demain` }, maintenant);
+		expect((await lirePublication(base, acteur(bruno), id, maintenant)).publication.texte).toBe(`Réunion @[tous](tous) avec @[Chloé Durand](${chloe}), demain`);
+		// Une mention nouvelle se contrôle : @tous ajouté de nouveau ailleurs, ou une personne qui ne voit pas le mur.
+		const autre = await publier(base, base.photos, acteur(adjoint), `equipe:${e2.id}`, { type: 'message', texte: 'Sans' }, maintenant);
+		await expect(modifierPublication(base, acteur(adjoint), autre, { texte: 'Sans @[tous](tous)' }, maintenant)).rejects.toThrow(RefusDroit);
+		await expect(modifierPublication(base, acteur(adjoint), autre, { texte: `Sans @[Chloé Durand](${chloe})` }, maintenant)).rejects.toThrow('Mention invalide');
+	});
+
+	it('la longueur se compte sur ce que l’agent voit (« @Chloé Durand ») ; une limite technique garde le texte enregistré', async () => {
+		const { base, e2, bruno, chloe } = await jeu();
+		const mention = `@[Chloé Durand](${chloe})`;
+		// 4 000 caractères vus, plus long une fois enregistré : accepté.
+		const vu = `@Chloé Durand ${'x'.repeat(4000 - 14)}`;
+		expect(vu.length).toBe(4000);
+		await publier(base, base.photos, acteur(bruno), `equipe:${e2.id}`, { type: 'message', texte: `${mention} ${'x'.repeat(4000 - 14)}` }, maintenant);
+		await expect(publier(base, base.photos, acteur(bruno), `equipe:${e2.id}`, { type: 'message', texte: `${mention} ${'x'.repeat(4000 - 13)}` }, maintenant)).rejects.toThrow('Texte trop long');
+		const id = await publier(base, base.photos, acteur(bruno), `equipe:${e2.id}`, { type: 'message', texte: 'Bonjour' }, maintenant);
+		await commenter(base, acteur(bruno), id, `${mention} ${'x'.repeat(2000 - 14)}`, maintenant);
+		await expect(commenter(base, acteur(bruno), id, `${mention} ${'x'.repeat(2000 - 13)}`, maintenant)).rejects.toThrow('Commentaire trop long');
+		// Beaucoup de fois la même mention : la limite technique refuse.
+		await expect(commenter(base, acteur(bruno), id, Array.from({ length: 200 }, () => mention).join(''), maintenant)).rejects.toThrow('Commentaire trop long');
 	});
 });
 
@@ -114,7 +152,8 @@ describe('notifier les mentions', () => {
 		expect(envois.map((e) => e.a)).not.toContain('Bruno');
 		// La cloche le dit.
 		const { lignes } = await filDeNotifications(base, acteur(chloe), maintenant);
-		expect(lignes[0]).toMatchObject({ type: 'mention', phrase: 'Bruno Petit vous a mentionné', extrait: 'Merci @Chloé Durand et @Bruno Petit', publicationId: id });
+		expect(lignes[0]).toMatchObject({ type: 'mention', phrase: 'Bruno Petit vous a mentionné (Équipe 2)', extrait: 'Merci @Chloé Durand et @Bruno Petit', publicationId: id, nomMur: 'Équipe 2' });
+		expect(lignes[0]).not.toHaveProperty('commentaireId');
 		// Ouverte depuis la cloche, elle est lue.
 		await marquerLue(base, acteur(chloe), 'mention', lignes[0]!.id, maintenant);
 		expect((await filDeNotifications(base, acteur(chloe), maintenant)).lignes[0]).toMatchObject({ type: 'mention', lue: true });
@@ -169,7 +208,7 @@ describe('notifier les mentions', () => {
 		);
 		expect((await file()).find((e) => e.a === 'Bruno')).toMatchObject({ titre: 'Chef Centre prévient tout le mur (Équipe 2)', texte: 'Réunion @tous' });
 		const { lignes } = await filDeNotifications(base, acteur(bruno), maintenant);
-		expect(lignes[0]).toMatchObject({ type: 'mention', phrase: 'Chef Centre prévient tout le mur' });
+		expect(lignes[0]).toMatchObject({ type: 'mention', phrase: 'Chef Centre prévient tout le mur (Équipe 2)' });
 		await vider();
 
 		const c = await commenter(base, acteur(bruno), id, `@[Chef Centre](${chef}) et @[Chloé Durand](${chloe}) d’accord`, maintenant);
@@ -180,6 +219,8 @@ describe('notifier les mentions', () => {
 				{ p: chloe, mention: 1, commentaireId: c }
 			].sort((a, b) => a.p - b.p)
 		);
+		// La ligne de la cloche mène au commentaire.
+		expect((await filDeNotifications(base, acteur(chloe), maintenant)).lignes[0]).toMatchObject({ type: 'mention', commentaireId: c });
 		expect((await file()).map((e) => [e.a, e.titre, e.url])).toEqual([
 			['Chef', 'Bruno Petit vous a mentionné (Équipe 2)', `/echanges/equipe:${e2.id}/${id}#commentaire-${c}`],
 			['Chloé', 'Bruno Petit vous a mentionné (Équipe 2)', `/echanges/equipe:${e2.id}/${id}#commentaire-${c}`]

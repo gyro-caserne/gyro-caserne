@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { personne, profil } from '@gyro-caserne/socle';
 import { locaux, preparer } from '../../de-test.ts';
 import { GET } from './+server';
 
@@ -16,5 +18,10 @@ describe('les personnes à mentionner sur un mur', () => {
 		await expect(lire(locaux(base, bruno), `equipe:${e1.id}`)).rejects.toMatchObject({ status: 403 });
 		await expect(lire(locaux(base, bruno), 'inconnu')).rejects.toMatchObject({ status: 404 });
 		await expect(lire({ base, acteur: null }, 'vie')).rejects.toMatchObject({ status: 401 });
+		// Une personne d'un profil extérieur, même avec le mur ouvert : pas de liste nominative des agents.
+		const [exterieur] = await base.select().from(profil).where(eq(profil.typePersonne, 'exterieur'));
+		await base.update(profil).set({ mursOuverts: JSON.stringify({ vie: 'ecriture' }) }).where(eq(profil.id, exterieur!.id));
+		const [eve] = await base.insert(personne).values({ email: 'eve@exemple.fr', prenom: 'Ève', nom: 'Réserve', profilId: exterieur!.id }).returning();
+		await expect(lire(locaux(base, { type: 'personne', id: eve!.id }), 'vie')).rejects.toMatchObject({ status: 403 });
 	});
 });

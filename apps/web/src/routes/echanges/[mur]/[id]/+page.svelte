@@ -21,6 +21,8 @@
 	let { data, form } = $props();
 
 	const p = $derived(data.publication);
+	// @ propose les collègues aux agents, pas à une personne d'un profil extérieur.
+	const suggestions = $derived(data.exterieur ? null : data.mur.cle);
 	const nom = (a: { prenom: string; nom: string }) => `${a.prenom} ${a.nom}`.trim();
 	const quand = (iso: string) => `${formatDeDate({ day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 16)}:00Z`))}, ${heure(iso)}`;
 	// Un profil extérieur qui n'a ce mur qu'en lecture ne réagit pas, mais confirme une annonce.
@@ -171,7 +173,7 @@
 		<form method="POST" action="?/commenter" id="commenter" class="formulaire" enctype="multipart/form-data" use:enhance={surCommentaire}>
 			<input type="hidden" name="id" value={p.id} />
 			<label for="texte-commentaire">Votre commentaire</label>
-			<ChampMentions id="texte-commentaire" mur={data.mur.cle} maxlength={2000} requis decrit="texte-commentaire-compteur" bind:champ bind:valeur={commentaire} bind:choisies={mentionsCommentaire} />
+			<ChampMentions id="texte-commentaire" mur={suggestions} maxlength={2000} requis decrit="texte-commentaire-compteur" bind:champ bind:valeur={commentaire} bind:choisies={mentionsCommentaire} />
 			<Compteur id="texte-commentaire-compteur" valeur={commentaire} max={2000} />
 			{#key tour}
 				<ChampPhoto bind:champ={champPhotos} id="commenter-photos" name="photos" libelle="Photos" aide="{PHOTOS_COMMENTAIRE_MAX} au plus. Elles sont réduites avant l’envoi." appel="Ajouter des photos" accept="image/jpeg,image/webp,image/*" multiple erreur={erreurPhotos || undefined} />
@@ -261,7 +263,7 @@
 				<form method="POST" action="?/modifier" class="formulaire" use:enhance={garderFocus}>
 					<input type="hidden" name="id" value={p.id} />
 					<label for="modifier-{p.id}">Texte</label>
-					<ChampMentions id="modifier-{p.id}" mur={data.mur.cle} lignes={4} maxlength={4000} requis decrit="modifier-{p.id}-compteur" bind:valeur={texteModifie} bind:choisies={mentionsModifiees} />
+					<ChampMentions id="modifier-{p.id}" mur={suggestions} lignes={4} maxlength={4000} requis decrit="modifier-{p.id}-compteur" bind:valeur={texteModifie} bind:choisies={mentionsModifiees} />
 					<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
 					<Bouton type="submit">Enregistrer</Bouton>
 				</form>

@@ -14,7 +14,7 @@ import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
 import { marquerLueLaPublication, marquerLuesDuMur } from '../notifications.ts';
-import { exigerMentions } from '../mentions-murs.ts';
+import { exigerTexteMentions } from '../mentions-murs.ts';
 import { texteSimple } from '../mentions.ts';
 
 // D1 lie 100 paramètres au plus par requête : épinglées et page restent sous ce seuil.
@@ -136,7 +136,7 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 	const { mur, appartenances, comites } = await accesMur(base, acteur, cle, aujourdhui, 'publier');
 	const auNomDe = exigerComite(donnees.comiteId, cle, appartenances, comites);
 	if (!(TYPES_PUBLICATION as readonly string[]).includes(donnees.type)) throw new DonneeInvalide('Type inconnu');
-	const corps = await exigerMentions(base, texte(donnees.texte, 'Texte', 4000), cle, appartenances, aujourdhui);
+	const corps = await exigerTexteMentions(base, donnees.texte, 'Texte', 4000, cle, appartenances, aujourdhui);
 	if (donnees.priseDeConnaissance) {
 		if (donnees.type !== 'annonce') throw new DonneeInvalide('Prise de connaissance réservée aux annonces');
 		if (!mur.peutModerer) throw refusMur(cle, 'moderer');
@@ -199,9 +199,9 @@ const journalPublication = (base: Base, acteur: Acteur, action: string, id: numb
 // Une mention ajoutée prévient seulement qui ne l'a pas encore été (notifierModification).
 export async function modifierPublication(base: Base, acteur: Acteur, id: number, champs: { texte: string }, maintenant: string): Promise<void> {
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
-	const { cle, droits, appartenances } = await cible(base, acteur, id, aujourdhui);
+	const { ligne, cle, droits, appartenances } = await cible(base, acteur, id, aujourdhui);
 	if (!droits.modifier) throw refusMur(cle, 'publier');
-	const corps = await exigerMentions(base, texte(champs.texte, 'Texte', 4000), cle, appartenances, aujourdhui);
+	const corps = await exigerTexteMentions(base, champs.texte, 'Texte', 4000, cle, appartenances, aujourdhui, ligne.texte);
 	await base.batch([base.update(publication).set({ texte: corps, modifieeLe: maintenant }).where(eq(publication.id, id)), journalPublication(base, acteur, 'modifier_publication', id, maintenant)]);
 }
 

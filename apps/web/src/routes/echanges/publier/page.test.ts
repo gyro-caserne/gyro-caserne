@@ -19,6 +19,11 @@ const html = (data: Record<string, unknown> = {}, form: unknown = null) =>
 const radio = (page: string, name: string, value: string) => page.match(new RegExp(`<input[^>]*name="${name}"[^>]*value="${value}"[^>]*>`))?.[0] ?? '';
 
 describe('page Publier', () => {
+	it('@ propose des collègues à un agent, pas à une personne d’un profil extérieur', () => {
+		expect(html({ choisi: 'vie' })).toContain('aria-autocomplete="list"');
+		expect(html({ choisi: 'vie', exterieur: true })).not.toContain('aria-autocomplete="list"');
+	});
+
 	it('un choix par mur proposé, la phrase « Visible par » sous chacun (sans JavaScript)', () => {
 		const page = html();
 		expect(page).toMatch(/<h1 id="titre-publier" tabindex="-1"[^>]*>Nouvelle publication<\/h1>/);
