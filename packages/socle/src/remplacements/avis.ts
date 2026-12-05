@@ -2,14 +2,13 @@ import { and, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import type { AvisRemplacement } from '../listes.ts';
 import { TITRES_AVIS } from './titres.ts';
+import { estLaNuit } from '../dates.ts';
 import { mettreEnFile } from '../notifications.ts';
 import { avisRemplacement, demandeRemplacement, personne } from '../schema.ts';
 import type { Periode } from '../planning/calendrier.ts';
 
 // Ce qu'une personne apprend d'une demande : une ligne dans sa cloche et un envoi au téléphone (sujet « remplacements »).
 
-// L'heure de Paris (« AAAA-MM-JJTHH:MM ») tombe entre 22 h et 7 h.
-const nuit = (maintenant: string) => maintenant.slice(11, 16) >= '22:00' || maintenant.slice(11, 16) < '07:00';
 
 const parmi = (ids: number[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
@@ -37,7 +36,7 @@ export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: A
 				.where(qui)
 		),
 		// De 22 h à 7 h, la cloche suffit : rien au téléphone, sauf une urgence ou un avis pressant.
-		...(lieu !== 'urgences' && !pressant && nuit(maintenant)
+		...(lieu !== 'urgences' && !pressant && estLaNuit(maintenant)
 			? []
 			: [
 					mettreEnFile(

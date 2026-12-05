@@ -14,6 +14,8 @@ import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
 import { marquerLueLaPublication, marquerLuesDuMur } from '../notifications.ts';
+import { exigerMentions } from '../mentions-murs.ts';
+import { texteSimple } from '../mentions.ts';
 
 // D1 lie 100 paramètres au plus par requête : épinglées et page restent sous ce seuil.
 const EPINGLEES_MAX = 10;
@@ -134,7 +136,7 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 	const { mur, appartenances, comites } = await accesMur(base, acteur, cle, aujourdhui, 'publier');
 	const auNomDe = exigerComite(donnees.comiteId, cle, appartenances, comites);
 	if (!(TYPES_PUBLICATION as readonly string[]).includes(donnees.type)) throw new DonneeInvalide('Type inconnu');
-	const corps = texte(donnees.texte, 'Texte', 4000);
+	const corps = await exigerMentions(base, texte(donnees.texte, 'Texte', 4000), cle, appartenances, aujourdhui);
 	if (donnees.priseDeConnaissance) {
 		if (donnees.type !== 'annonce') throw new DonneeInvalide('Prise de connaissance réservée aux annonces');
 		if (!mur.peutModerer) throw refusMur(cle, 'moderer');
@@ -185,19 +187,21 @@ export async function cible(base: Base, acteur: Acteur, id: number, aujourdhui: 
 	return { ligne, mur, appartenances, comites, cle: ligne.mur, droits: droitsSur(acteur, mur, ligne, await droitsPourLePlanning(base, acteur, [ligne], aujourdhui)) };
 }
 
-// Le texte d'une publication, si l'acteur peut lire son mur (« Répondre en privé »). Deux requêtes.
+// Le texte d'une publication, si l'acteur peut lire son mur (« Répondre en privé »), ses mentions écrites « @Julie Martin ». Deux requêtes.
 export async function textePublication(base: Base, acteur: Acteur, id: number, aujourdhui: string): Promise<string> {
 	exigerDate(aujourdhui);
-	return (await cible(base, acteur, id, aujourdhui)).ligne.texte;
+	return texteSimple((await cible(base, acteur, id, aujourdhui)).ligne.texte);
 }
 
 const journalPublication = (base: Base, acteur: Acteur, action: string, id: number, maintenant: string, details?: object) =>
 	ligneJournal(base, { acteur: nomActeur(acteur), action, cibleType: 'publication', cibleId: id, details }, maintenant);
 
+// Une mention ajoutée prévient seulement qui ne l'a pas encore été (notifierModification).
 export async function modifierPublication(base: Base, acteur: Acteur, id: number, champs: { texte: string }, maintenant: string): Promise<void> {
-	const { cle, droits } = await cible(base, acteur, id, exigerDateHeure(maintenant, 'Date'));
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const { cle, droits, appartenances } = await cible(base, acteur, id, aujourdhui);
 	if (!droits.modifier) throw refusMur(cle, 'publier');
-	const corps = texte(champs.texte, 'Texte', 4000);
+	const corps = await exigerMentions(base, texte(champs.texte, 'Texte', 4000), cle, appartenances, aujourdhui);
 	await base.batch([base.update(publication).set({ texte: corps, modifieeLe: maintenant }).where(eq(publication.id, id)), journalPublication(base, acteur, 'modifier_publication', id, maintenant)]);
 }
 

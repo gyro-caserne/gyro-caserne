@@ -93,3 +93,6 @@ export function momentEvenement(debut: string, maintenant: string, fin: string |
 
 // Le plus ancien début d'un événement encore en cours ou à venir : `debut > debutMinimum`.
 export const debutMinimumEvenement = (maintenant: string) => new Date(new Date(`${maintenant.slice(0, 16)}:00Z`).getTime() - DUREE_EVENEMENT_HEURES * 3_600_000).toISOString().slice(0, 16);
+
+// L'heure de Paris (« AAAA-MM-JJTHH:MM ») tombe entre 22 h et 7 h : la cloche suffit, le téléphone ne sonne pas.
+export const estLaNuit = (maintenant: string) => maintenant.slice(11, 16) >= '22:00' || maintenant.slice(11, 16) < '07:00';

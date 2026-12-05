@@ -9,6 +9,7 @@ import { estConvoque, estMembre, mursEtAppartenances, type CleMur, type Mur } fr
 import { requetePourMoi } from './remplacements/lectures.ts';
 import { besoinsDe, requeteBesoins, type Besoin } from './gardes/lectures.ts';
 import { texteDemande } from './remplacements/tranches.ts';
+import { texteSimple } from './mentions.ts';
 import { PALIERS_PAR_DEFAUT } from './anciennete-calcul.ts';
 import { avisAnciennete, personne, priseConnaissance, profil, publication, reglageAnciennete, reponseEvenement, souhaitAnniversaire, visiteMur, voteSondage } from './schema.ts';
 
@@ -32,7 +33,7 @@ const SANS_VISITE = 14;
 
 // Le début du texte, sur une ligne, 80 caractères au plus.
 function titre(texte: string): string {
-	const ligne = texte.replace(/\s+/g, ' ').trim();
+	const ligne = texteSimple(texte).replace(/\s+/g, ' ').trim();
 	return ligne.length <= 80 ? ligne : `${ligne.slice(0, 79)}…`;
 }
 

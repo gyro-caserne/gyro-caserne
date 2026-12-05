@@ -10,6 +10,7 @@ import { agentsDuJour, estConvoque, type Convocation, exigerMur, lecturesAgents,
 import { commentaire, jaime, personne, photoPublication, priseConnaissance, publication, relanceEvenement, reponseEvenement, voteSondage } from '../schema.ts';
 import { ecrireRelance } from '../notifications.ts';
 import { nomActeur } from './personnes.ts';
+import { exigerMentions } from '../mentions-murs.ts';
 import { cible, commentaireVu, etatSondage } from './publications.ts';
 
 export type Personne = { id: number; prenom: string; nom: string };
@@ -38,10 +39,11 @@ async function pourAgir(base: Base, acteur: Acteur, id: number, aujourdhui: stri
 // Tout lecteur qui peut réagir, sauf sur un mur en lecture seule ou si les commentaires sont fermés.
 // Avec des photos : leurs octets d'abord, dans la base des photos ; puis le commentaire et leurs références, d'un seul envoi.
 export async function commenter(base: Base, acteur: Acteur, idPublication: number, contenu: string, maintenant: string, options: { basePhotos?: BasePhotos; photos?: Photo[] } = {}): Promise<number> {
-	const { ligne, mur, cle } = await cible(base, acteur, idPublication, exigerDateHeure(maintenant, 'Date'));
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const { ligne, mur, cle, appartenances } = await cible(base, acteur, idPublication, aujourdhui);
 	if (!mur.peutReagir) throw refusMur(cle, 'publier');
 	if (ligne.commentairesFermes === 1) throw new DonneeInvalide('Commentaires fermés');
-	const corps = texte(contenu, 'Commentaire', 2000);
+	const corps = await exigerMentions(base, texte(contenu, 'Commentaire', 2000), cle, appartenances, aujourdhui);
 	const photos = exigerPhotos(options.photos, PHOTOS_COMMENTAIRE_MAX);
 	const ecrire = base.insert(commentaire).values({ publicationId: idPublication, auteur: nomActeur(acteur), texte: corps, creeLe: maintenant }).returning({ id: commentaire.id });
 	if (photos.length === 0 || !options.basePhotos) {
