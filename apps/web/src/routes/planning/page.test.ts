@@ -124,7 +124,7 @@ describe('onglet Planning', () => {
 		it.each(Object.keys(CALENDRIER))('vue %s : « Me faire remplacer » et « Remplacements » côte à côte, en vrais boutons, avec les flèches d’échange', (vue) => {
 			const html = page({ vue, compteRemplacements: { aRepondre: 2, aValider: 0 } });
 			const ligne = html.match(/<div class="boutons-remplacements[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
-			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements\/demander">[\s\S]*?Me faire remplacer<\/a>/);
+			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements\/demander">[\s\S]*?Me faire remplacer<\/span><\/a>/);
 			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements">[\s\S]*?Remplacements[\s\S]*?2 à traiter/);
 			// Les deux flèches, jamais la bulle des messages.
 			expect(ligne.match(/d="M7 7h11l-3-3 M17 17H6l3 3"/g)).toHaveLength(2);

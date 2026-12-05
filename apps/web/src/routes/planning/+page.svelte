@@ -124,9 +124,9 @@
 			{#if carte}<CarteAstreinte a={carte} maintenant={m} remplacants={carte.mienne && p.publiee ? remplacantsCourts(carte, p.remplacements, m) : []} />{/if}
 			<div class="boutons-remplacements">
 				{#if mode === 'moi'}
-					<a class="lien-secondaire remplacements" href="/remplacements/demander">{@render fleches()}Me faire remplacer</a>
+					<a class="lien-secondaire remplacements" href="/remplacements/demander"><span class="remplacements-libelle">{@render fleches()}Me faire remplacer</span></a>
 				{/if}
-				<a class="lien-secondaire remplacements" href="/remplacements">{@render fleches()}Remplacements{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a>
+				<a class="lien-secondaire remplacements" href="/remplacements"><span class="remplacements-libelle">{@render fleches()}Remplacements</span>{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a>
 			</div>
 		</div>
 
@@ -228,10 +228,10 @@
 		display: grid;
 		gap: var(--espace-8);
 	}
-	/* Deux boutons à parts égales sur une ligne, dès 360 px ; le compteur passe dessous s'il manque la place. */
+	/* Deux boutons à parts égales sur une ligne ; le compteur passe sous le libellé s'il manque la place, l'icône reste devant. */
 	.boutons-remplacements {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--espace-8);
 	}
 	.remplacements {
@@ -239,9 +239,14 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: var(--espace-4) var(--espace-8);
-		padding: var(--espace-6) var(--espace-12);
+		padding: var(--espace-6) var(--espace-8);
 		font-size: var(--texte-15);
-		text-align: center;
+	}
+	.remplacements-libelle {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--espace-6);
+		white-space: nowrap;
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.remplacements:hover {
