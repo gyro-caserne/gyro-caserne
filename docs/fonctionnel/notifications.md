@@ -10,6 +10,7 @@ Tout ce qui concerne l'agent, et seulement cela, jamais à l'auteur lui-même :
 
 - **une publication** sur un mur qu'il lit. Le périmètre du mur fait foi : une publication du mur de l'équipe 2 ne va qu'à l'équipe 2. Le chef de centre et son adjoint, qui lisent tous les murs, reçoivent tout. Une manœuvre du planning annoncée sur « Le centre » ne va qu'à ses convoqués ;
 - **un commentaire** sous une de ses publications ;
+- **une mention** (@) dans une publication ou un commentaire d'un mur qu'il voit, « Marc Petit vous a mentionné (Le centre) », ou **@tous** (chef de centre, adjoint, rapporteur sur le mur de son comité), « Marc Petit prévient tout le mur (Le centre) ». La personne mentionnée l'apprend par sa mention, pas une deuxième fois par la publication ou le commentaire. Une mention ajoutée en modifiant une publication ne prévient que qui ne l'a pas encore été (voir [décision 0056](../decisions/0056-mentions.md)) ;
 - **un message** dans une de ses conversations (au téléphone seulement : les messages ont déjà leur pastille sur Échanges) ;
 - **une réservation** : une demande à trancher chez qui gère la ressource, l'accord, le refus ou l'annulation chez le demandeur (voir [Réservations](reservations.md)) ;
 - **un avis** de remplacement, de l'été ou d'anomalie (voir [Remplacements](remplacements-et-echanges.md), [Planning d'été](planning-d-ete.md), [Anomalies](anomalies.md)) ;
@@ -91,7 +92,7 @@ L'adjoint est un chef de centre : il reçoit exactement les mêmes notifications
 
 ## Couper
 
-- **Par sujet** : Moi, puis Notifications, puis « Par sujet », un interrupteur par sujet. **Remplacements** ; **Engins** (anomalies et prises de garde) ; **Demandes aux référents** ; **Planning** (l'été, les semaines changées, les manœuvres) ; **Anniversaires et nominations** (anniversaires, félicitations, nominations). Coupé, le sujet ne sonne plus au téléphone et reste dans la cloche (cloche seule, sans téléphone). Les urgences du centre ne se coupent pas avec ces sujets : elles ont leur interrupteur.
+- **Par sujet** : Moi, puis Notifications, puis « Par sujet », un interrupteur par sujet. **Remplacements** ; **Mentions** (quand on le mentionne avec @) ; **Engins** (anomalies et prises de garde) ; **Demandes aux référents** ; **Planning** (l'été, les semaines changées, les manœuvres) ; **Anniversaires et nominations** (anniversaires, félicitations, nominations). Coupé, le sujet ne sonne plus au téléphone et reste dans la cloche (cloche seule, sans téléphone). Les urgences du centre ne se coupent pas avec ces sujets : elles ont leur interrupteur.
 - **Un mur ou une conversation** : le haut-parleur dans son en-tête (barré quand c'est coupé). Une seule cloche à l'écran : celle de l'appli. Une coupure vaut pour tout ce qui vient de ce lieu, commentaires sous ses propres publications compris.
 - **Tout** : l'interrupteur « Tout couper au téléphone » de Moi → Notifications, qui liste aussi ce qui est coupé, avec « Réactiver ». Il coupe aussi les urgences du centre.
 - **Les urgences du centre** (chef, adjoint) et **les e-mails des demandes** (qui tient un rôle) : leurs interrupteurs dans Moi → Notifications.
@@ -99,7 +100,7 @@ L'adjoint est un chef de centre : il reçoit exactement les mêmes notifications
 
 ## La cloche
 
-- Un fil : une ligne par publication, commentaire, réponse à une réservation, avis de remplacement, de l'été, d'anomalie ou de nomination, du plus récent au plus ancien, « Aujourd'hui » puis « Plus tôt » (50 lignes au plus).
+- Un fil : une ligne par publication, commentaire, mention, réponse à une réservation, avis de remplacement, de l'été, d'anomalie ou de nomination, du plus récent au plus ancien, « Aujourd'hui » puis « Plus tôt » (50 lignes au plus).
 - Le chiffre compte les **non lues**. Toucher une ligne de la cloche la marque lue, quelle qu'elle soit, puis ouvre sa page. Ouvrir un mur marque lues ses publications ; ouvrir une publication la marque lue avec ses commentaires. Ouvrir une demande de remplacement marque lus ses avis ; ouvrir l'été (chef) marque lus les avis qui y mènent (« vacances changées »), pas le rappel de donner ses vacances, qui mène à « Mes vacances ». Le chiffre baisse dès la page ouverte. Une ligne non lue se reconnaît à son titre en gras et à son point ; les lecteurs d'écran disent « Non lu ». « Tout marquer comme lu » en haut du fil.
 - En tête, pour le chef et l'adjoint, la ligne du **suivi du centre** quand il y a du nouveau.
 - Puis **« À trancher »** : les remplacements à valider (une aptitude contrôlée manque au remplaçant) pour qui valide, et les demandes de réservation pour qui gère la ressource. Ils comptent tant que personne n'a tranché (une demande de réservation sonne une fois au téléphone).
@@ -110,7 +111,7 @@ L'adjoint est un chef de centre : il reçoit exactement les mêmes notifications
 
 - Les notifications de plus de 30 jours sont effacées chaque nuit.
 - Au départ d'un agent, ses appareils, ses notifications et ses coupures sont effacés. Se déconnecter désabonne l'appareil : un téléphone partagé ne reçoit plus les notifications du compte qui l'a quitté.
-- Pas d'heures calmes réglables : de 22 h à 7 h, les avis de remplacement ne sonnent pas au téléphone (la ligne de la cloche reste, rien ne part au matin), sauf une demande courte, une demande expirée et les urgences ; pour le reste, le mode « Ne pas déranger » du téléphone s'en charge. Pas d'alerte opérationnelle : c'est le rôle du CTA-CODIS.
+- Pas d'heures calmes réglables : de 22 h à 7 h, les avis de remplacement et les mentions (@tous compris) ne sonnent pas au téléphone (la ligne de la cloche reste, rien ne part au matin), sauf une demande courte, une demande expirée et les urgences ; pour le reste, le mode « Ne pas déranger » du téléphone s'en charge. Pas d'alerte opérationnelle : c'est le rôle du CTA-CODIS.
 
 ## Ce que la fonction ne fait pas (encore)
 

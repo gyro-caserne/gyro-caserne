@@ -1,6 +1,6 @@
 # Comment accepter ou refuser un remplacement ?
 
-1. Touchez la notification, ou ouvrez l'Accueil (« À ne pas manquer ») ou « Mes remplacements » (Planning ou Moi), onglet « Pour moi ».
+1. Touchez la notification, ou ouvrez l'Accueil (« À ne pas manquer ») ou « Remplacements » (Planning ou Moi), onglet « Pour moi ».
 2. Lisez la demande : qui, quelle période, son mot.
 3. Appuyez sur « Accepter » pour tout prendre, ou sur « Refuser ».
 
@@ -18,4 +18,4 @@ La partie est à vous (ou à valider par le chef si une aptitude manque). Le res
 
 Si vous n'êtes libre que sur une partie, la notification vous dit laquelle, et seul « Une partie » vous est proposé, et le choix est déjà ouvert.
 
-Une fois conclu, mettez à jour votre disponibilité dans l'appli du SDIS. Empêché ensuite ? Dans « Mes remplacements », onglet « Mes demandes », appuyez sur « Me désister » : le collègue redevient responsable et il est prévenu. Pour une partie, ses heures redeviennent à prendre pour les autres.
+Une fois conclu, mettez à jour votre disponibilité dans l'appli du SDIS. Empêché ensuite ? Dans « Remplacements », onglet « Mes demandes », appuyez sur « Me désister » : le collègue redevient responsable et il est prévenu. Pour une partie, ses heures redeviennent à prendre pour les autres.
