@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import type { Acteur } from '../src/droits.ts';
 import { aimer, commenter, lireCommentaires, prendreConnaissance, repondreEvenement, suiviPublication, supprimerCommentaire, voter } from '../src/actions/interactions.ts';
-import { fermerCommentaires, lireMur, publier } from '../src/actions/publications.ts';
+import { fermerCommentaires, lireMur, lirePublication, photo, publier, supprimerPublication } from '../src/actions/publications.ts';
+import { photo as photoOctets } from '../src/schema-photos.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, personne, priseConnaissance, profil, publication, reponseEvenement, responsabilite, voteSondage } from '../src/schema.ts';
+import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, personne, photoPublication, priseConnaissance, profil, publication, reponseEvenement, responsabilite, voteSondage } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const maintenant = '2026-10-28T14:30';
@@ -114,6 +115,54 @@ describe('commentaires', () => {
 		const c = await commenter(base, acteur(agent), id, 'Coucou', maintenant);
 		await base.update(affectationEquipe).set({ equipeId: e2.id }).where(eq(affectationEquipe.personneId, agent));
 		await expect(supprimerCommentaire(base, acteur(agent), c, maintenant)).rejects.toThrow(RefusDroit);
+	});
+});
+
+const jpeg = (taille = 1000) => {
+	const octets = new Uint8Array(taille);
+	octets.set([0xff, 0xd8, 0xff, 0xe0]);
+	return { type: 'image/jpeg', donnees: octets };
+};
+
+describe('photos d’un commentaire', () => {
+	it('2 au plus, réduites comme les autres ; montrées sous le commentaire, pas avec celles de la publication', async () => {
+		const { base, agent, autre } = await jeu();
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [jpeg()] }, maintenant);
+		await expect(commenter(base, acteur(autre), id, 'Trop', maintenant, { basePhotos: base.photos, photos: [jpeg(), jpeg(), jpeg()] })).rejects.toThrow('2 photos au plus');
+		await expect(commenter(base, acteur(autre), id, 'Lourde', maintenant, { basePhotos: base.photos, photos: [jpeg(201 * 1024)] })).rejects.toThrow(DonneeInvalide);
+		expect(await base.select().from(commentaire)).toHaveLength(0);
+		const avant = base.requetes;
+		const c = await commenter(base, acteur(autre), id, 'Regardez', maintenant, { basePhotos: base.photos, photos: [jpeg(), jpeg(2000)] });
+		// Les octets, puis le commentaire et ses photos d'un seul envoi (plus la lecture du mur).
+		expect(base.requetes - avant).toBeLessThanOrEqual(4);
+		await commenter(base, acteur(agent), id, 'Sans photo', maintenant);
+		const lus = await lireCommentaires(base, acteur(agent), id, aujourdhui);
+		expect(lus.map((x) => [x.id === c, x.photos.length])).toEqual([
+			[true, 2],
+			[false, 0]
+		]);
+		// Une photo de commentaire se lit comme celle de la publication, par qui lit le mur.
+		expect((await photo(base, base.photos, acteur(agent), lus[0]!.photos[1]!, aujourdhui)).donnees.length).toBe(2000);
+		const { publication: p, commentaires } = await lirePublication(base, acteur(agent), id, maintenant);
+		expect(p.photos).toHaveLength(1);
+		expect(commentaires.map((x) => x.photos.length)).toEqual([2, 0]);
+		expect(p.derniersCommentaires.map((x) => x.photos.length)).toEqual([2, 0]);
+		const { publications } = await lireMur(base, acteur(agent), 'vie', {}, maintenant);
+		expect(publications[0]!.photos).toEqual(p.photos);
+		expect(publications[0]!.derniersCommentaires[0]!.photos).toEqual(lus[0]!.photos);
+	});
+
+	it('supprimer le commentaire supprime ses photos, octets compris ; supprimer la publication aussi', async () => {
+		const { base, agent, autre } = await jeu();
+		const id = await publier(base, base.photos, acteur(agent), 'vie', message(), maintenant);
+		const c = await commenter(base, acteur(autre), id, 'Une', maintenant, { basePhotos: base.photos, photos: [jpeg()] });
+		await commenter(base, acteur(autre), id, 'Deux', maintenant, { basePhotos: base.photos, photos: [jpeg()] });
+		expect(await base.photos.select().from(photoOctets)).toHaveLength(2);
+		await supprimerCommentaire(base, acteur(autre), c, maintenant, base.photos);
+		expect(await base.select().from(photoPublication)).toHaveLength(1);
+		expect(await base.photos.select().from(photoOctets)).toHaveLength(1);
+		await supprimerPublication(base, base.photos, acteur(agent), id, maintenant);
+		expect(await base.photos.select().from(photoOctets)).toHaveLength(0);
 	});
 });
 
