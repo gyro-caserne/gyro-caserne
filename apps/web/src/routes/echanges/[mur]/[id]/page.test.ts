@@ -81,7 +81,8 @@ describe('page d’une publication', () => {
 		const page = html({}, { cible: 'publication:7', message: 'Le commentaire ne peut pas dépasser 2 000 caractères.', valeurs: { texte: 'Mon avis' } });
 		expect(page).toContain('Mon avis</textarea>');
 		expect(page).toMatch(/role="alert">Le commentaire ne peut pas dépasser 2 000 caractères\.</);
-		expect(page.match(/role="status"/g)).toHaveLength(1);
+		// Les champs à mentions ont chacun leur annonce des suggestions, à part.
+		expect(page.match(/role="status"/g)).toHaveLength(1 + (page.match(/class="masque mentions-annonce/g) ?? []).length);
 		expect(page.match(/role="alert"/g)).toHaveLength(1);
 	});
 

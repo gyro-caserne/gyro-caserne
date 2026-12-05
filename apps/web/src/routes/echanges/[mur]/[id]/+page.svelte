@@ -8,7 +8,10 @@
 	import { texteSuivi } from '#lib/murs/modification.ts';
 	import type { Personne } from '@gyro-caserne/socle';
 	import Bouton from '#lib/ui/Bouton.svelte';
+	import ChampMentions from '#lib/ui/ChampMentions.svelte';
 	import ChampPhoto from '#lib/ui/ChampPhoto.svelte';
+	import TexteMentions from '#lib/ui/TexteMentions.svelte';
+	import { pourSaisie, type Choisie } from '#lib/murs/mentions.ts';
 	import Compteur from '#lib/ui/Compteur.svelte';
 	import PhotosCommentaire from '#lib/ui/PhotosCommentaire.svelte';
 	import Publication from '#lib/ui/Publication.svelte';
@@ -40,13 +43,18 @@
 		await tick();
 		document.querySelector<HTMLInputElement>('#gerer-publication input[name="confirmation"]')?.focus();
 	};
-	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
-	let texteModifie = $state(untrack(() => p.texte));
-	let texteLu = untrack(() => p.texte);
+	// Le texte à modifier, ses mentions écrites « @Julie Martin » : il suit la publication relue, sauf pendant une saisie.
+	const aModifier = $derived(pourSaisie(p.texte));
+	let texteModifie = $state(untrack(() => aModifier.texte));
+	let mentionsModifiees = $state<Choisie[]>(untrack(() => aModifier.choisies));
+	let texteLu = untrack(() => aModifier.texte);
 	$effect.pre(() => {
-		const nouveau = p.texte;
-		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
-		texteLu = nouveau;
+		const nouveau = aModifier;
+		untrack(() => {
+			texteModifie = texteSuivi(texteModifie, texteLu, nouveau.texte);
+			mentionsModifiees = [...mentionsModifiees, ...nouveau.choisies.filter((c) => !mentionsModifiees.some((m) => m.id === c.id))];
+		});
+		texteLu = nouveau.texte;
 	});
 	// Après un geste, le focus revient à son bouton (SvelteKit le remettrait en haut de la page).
 	const garderFocus: SubmitFunction = ({ submitter }) => async ({ update }) => {
@@ -72,6 +80,7 @@
 	let champ = $state<HTMLTextAreaElement>();
 	// svelte-ignore state_referenced_locally
 	let commentaire = $state(retour?.valeurs?.texte ?? '');
+	let mentionsCommentaire = $state<Choisie[]>([]);
 	// Ses photos (2 au plus) sont réduites avant l'envoi ; trop nombreuses ou illisibles, l'envoi s'arrête sur le champ.
 	let champPhotos = $state<HTMLInputElement>();
 	let erreurPhotos = $state('');
@@ -97,6 +106,7 @@
 			if (result.type === 'failure') champ?.focus();
 			else if (result.type === 'success') {
 				tour++;
+				mentionsCommentaire = [];
 				await tick();
 				(document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
 			}
@@ -135,7 +145,7 @@
 			{#each data.commentaires as c (c.id)}
 				<li id="commentaire-{c.id}" tabindex="-1">
 					<p><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span></p>
-					<p class="texte">{c.texte}</p>
+					<p class="texte"><TexteMentions texte={c.texte} /></p>
 					<PhotosCommentaire photos={c.photos} auteur={nom(c.auteur)} />
 					{#if c.supprimable}
 						<form method="POST" action="?/supprimerCommentaire" use:enhance={surSuppression}>
@@ -161,7 +171,7 @@
 		<form method="POST" action="?/commenter" id="commenter" class="formulaire" enctype="multipart/form-data" use:enhance={surCommentaire}>
 			<input type="hidden" name="id" value={p.id} />
 			<label for="texte-commentaire">Votre commentaire</label>
-			<textarea id="texte-commentaire" name="texte" rows="3" maxlength="2000" required aria-describedby="texte-commentaire-compteur" bind:this={champ} bind:value={commentaire}></textarea>
+			<ChampMentions id="texte-commentaire" mur={data.mur.cle} maxlength={2000} requis decrit="texte-commentaire-compteur" bind:champ bind:valeur={commentaire} bind:choisies={mentionsCommentaire} />
 			<Compteur id="texte-commentaire-compteur" valeur={commentaire} max={2000} />
 			{#key tour}
 				<ChampPhoto bind:champ={champPhotos} id="commenter-photos" name="photos" libelle="Photos" aide="{PHOTOS_COMMENTAIRE_MAX} au plus. Elles sont réduites avant l’envoi." appel="Ajouter des photos" accept="image/jpeg,image/webp,image/*" multiple erreur={erreurPhotos || undefined} />
@@ -251,7 +261,7 @@
 				<form method="POST" action="?/modifier" class="formulaire" use:enhance={garderFocus}>
 					<input type="hidden" name="id" value={p.id} />
 					<label for="modifier-{p.id}">Texte</label>
-					<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
+					<ChampMentions id="modifier-{p.id}" mur={data.mur.cle} lignes={4} maxlength={4000} requis decrit="modifier-{p.id}-compteur" bind:valeur={texteModifie} bind:choisies={mentionsModifiees} />
 					<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
 					<Bouton type="submit">Enregistrer</Bouton>
 				</form>
@@ -375,12 +385,6 @@
 	}
 	label {
 		font-weight: 600;
-	}
-	textarea {
-		padding: var(--espace-12) var(--espace-16);
-		background: var(--surface);
-		color: var(--encre);
-		font: 400 var(--texte-16) var(--police);
 	}
 	summary {
 		min-height: var(--cible);

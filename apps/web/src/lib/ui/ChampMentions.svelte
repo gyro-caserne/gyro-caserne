@@ -1,0 +1,172 @@
+<script module lang="ts">
+	import type { Mentionnable } from '#lib/murs/mentions.ts';
+
+	type Liste = { personnes: Mentionnable[]; tous: boolean } | null;
+	// Les personnes de chaque mur, lues une fois par page, à la première frappe de @.
+	const lues = new Map<string, Promise<Liste>>();
+	function personnesDe(mur: string): Promise<Liste> {
+		const deja = lues.get(mur);
+		if (deja) return deja;
+		const liste: Promise<Liste> = fetch(`/echanges/${mur}/personnes`)
+			.then((r) => (r.ok ? (r.json() as Promise<Liste>) : null))
+			.catch(() => null);
+		lues.set(mur, liste);
+		return liste;
+	}
+</script>
+
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { inserer, mentionsGardees, rechercheEnCours, suggestions, type Choisie, type Suggestion } from '#lib/murs/mentions.ts';
+	import { pluriel } from '#lib/pluriel.ts';
+
+	// Une zone de texte où @ propose les personnes qui voient le mur (et @tous pour qui y a droit) : flèches, Entrée ou Tab pour
+	// choisir, Échap pour fermer, ou un appui sur le nom. Le texte montre « @Julie Martin » ; les mentions choisies partent dans
+	// le champ « mentions ». Sans JavaScript, une zone de texte simple.
+	let {
+		id,
+		name = 'texte',
+		mur,
+		valeur = $bindable(''),
+		choisies = $bindable([]),
+		champ = $bindable(),
+		lignes = 3,
+		maxlength,
+		requis = false,
+		invalide = false,
+		decrit
+	}: { id: string; name?: string; mur: string; valeur?: string; choisies?: Choisie[]; champ?: HTMLTextAreaElement; lignes?: number; maxlength?: number; requis?: boolean; invalide?: boolean; decrit?: string } = $props();
+
+	let liste = $state<Liste>(null);
+	let listeDe = '';
+	let recherche = $state<{ debut: number; mots: string } | null>(null);
+	let active = $state(0);
+	let fermee = $state(false);
+	const proposees = $derived<Suggestion[]>(recherche && liste && !fermee ? suggestions(liste.personnes, liste.tous, recherche.mots) : []);
+	const ouverte = $derived(proposees.length > 0);
+	const gardees = $derived(mentionsGardees(valeur, choisies));
+	const annonce = $derived(ouverte ? `${pluriel(proposees.length, 'suggestion')}. Flèches pour choisir, Entrée pour mentionner.` : '');
+
+	async function lire() {
+		if (!champ) return;
+		const trouvee = rechercheEnCours(valeur, champ.selectionStart);
+		if (trouvee?.debut !== recherche?.debut) fermee = false;
+		recherche = trouvee;
+		active = 0;
+		if (!trouvee || !mur) return;
+		if (listeDe !== mur) {
+			listeDe = mur;
+			liste = null;
+			const lue = await personnesDe(mur);
+			if (listeDe === mur) liste = lue;
+		}
+	}
+
+	async function choisir(s: Suggestion) {
+		if (!champ || !recherche) return;
+		const fait = inserer(valeur, recherche.debut, champ.selectionStart, s.nom);
+		valeur = fait.texte;
+		if (!choisies.some((c) => c.id === s.id)) choisies = [...choisies, { id: s.id, nom: s.nom }];
+		recherche = null;
+		await tick();
+		champ.focus();
+		champ.setSelectionRange(fait.curseur, fait.curseur);
+	}
+
+	function clavier(e: KeyboardEvent) {
+		if (!ouverte) return;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			active = (active + (e.key === 'ArrowDown' ? 1 : proposees.length - 1)) % proposees.length;
+		} else if (e.key === 'Enter' || e.key === 'Tab') {
+			e.preventDefault();
+			void choisir(proposees[active]!);
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			fermee = true;
+		}
+	}
+</script>
+
+<textarea
+	{id}
+	{name}
+	rows={lignes}
+	{maxlength}
+	required={requis}
+	aria-invalid={invalide ? 'true' : undefined}
+	aria-describedby={[decrit, `${id}-mentions-aide`].filter(Boolean).join(' ')}
+	aria-autocomplete="list"
+	aria-controls="{id}-suggestions"
+	aria-activedescendant={ouverte ? `${id}-suggestion-${active}` : undefined}
+	bind:value={valeur}
+	bind:this={champ}
+	oninput={lire}
+	onclick={lire}
+	onkeydown={clavier}
+	onblur={() => (recherche = null)}
+></textarea>
+<input type="hidden" name="mentions" value={JSON.stringify(gardees)} />
+<span id="{id}-mentions-aide" class="masque">Tapez @ pour mentionner un collègue.</span>
+<ul id="{id}-suggestions" class="mentions-suggestions" role="listbox" aria-label="Personnes à mentionner" hidden={!ouverte}>
+	{#each proposees as s, i (s.id)}
+		<!-- Le choix se fait au clavier depuis la zone de texte ; à la souris ou au doigt, sans lui ôter le focus. -->
+		<li id="{id}-suggestion-{i}" role="option" aria-selected={i === active} class:mentions-active={i === active} onpointerdown={(e) => { e.preventDefault(); void choisir(s); }}>
+			<span class="mentions-nom">@{s.nom}</span>{#if s.sous}<span class="mentions-sous">{s.sous}</span>{/if}
+		</li>
+	{/each}
+</ul>
+<p class="masque mentions-annonce" role="status">{annonce}</p>
+
+<style>
+	textarea {
+		box-sizing: border-box;
+		width: 100%;
+		padding: var(--espace-12);
+	}
+	textarea[aria-invalid='true'] {
+		border: 2px solid var(--accent);
+	}
+	.mentions-suggestions {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		border: 1px solid var(--trait);
+		border-radius: var(--rayon-grand);
+		background: var(--menu-fond);
+		overflow: hidden;
+	}
+	.mentions-suggestions[hidden] {
+		display: none;
+	}
+	.mentions-suggestions li {
+		min-height: var(--cible);
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0 var(--espace-8);
+		padding: var(--espace-6) var(--espace-16);
+		cursor: pointer;
+	}
+	.mentions-suggestions li + li {
+		border-top: 1px solid var(--trait-doux);
+	}
+	/* La suggestion active : un fond et un contour, pas la couleur seule. */
+	.mentions-suggestions .mentions-active {
+		background: var(--menu-actif);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+	.mentions-nom {
+		font-weight: 600;
+	}
+	.mentions-sous {
+		color: var(--doux);
+		font-size: var(--texte-14);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.mentions-suggestions li:hover {
+			background: var(--menu-actif);
+		}
+	}
+</style>

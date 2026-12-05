@@ -376,7 +376,7 @@ describe('cartes par type', () => {
 		const tete = page.slice(page.indexOf('class="rdv'), page.indexOf('</div>', page.indexOf('class="rdv')));
 		expect(tete).toMatch(/aria-label="jeudi 5 novembre"[\s\S]*?19 h à 21 h, Caserne[\s\S]*?Convoqués : Équipe 2/);
 		expect(tete).not.toContain('Manœuvre incendie');
-		expect(page).toMatch(/<p class="texte publication-texte[^"]*" id="texte-1">Manœuvre incendie\nTenue de feu\.<\/p>/);
+		expect(page.replace(/<!--[^>]*-->/g, '')).toMatch(/<p class="texte publication-texte[^"]*" id="texte-1">Manœuvre incendie\nTenue de feu\.<\/p>/);
 		expect(page.indexOf('Convoqués')).toBeLessThan(page.indexOf('id="texte-1"'));
 		expect(page.indexOf('id="texte-1"')).toBeLessThan(page.indexOf('class="presents'));
 		expect(page).not.toMatch(/<strong[^>]*>Manœuvre incendie/);

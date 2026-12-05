@@ -11,6 +11,7 @@
 	import { phraseAudience } from '#lib/murs/phrases.ts';
 	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
+	import ChampMentions from './ChampMentions.svelte';
 	import ChampPhoto from './ChampPhoto.svelte';
 	import Champ from './Champ.svelte';
 	import ChoixRadio from './ChoixRadio.svelte';
@@ -160,16 +161,7 @@
 
 	<div class="champ">
 		<label for="publier-texte">Votre message</label>
-		<textarea
-			id="publier-texte"
-			name="texte"
-			rows="4"
-			maxlength="4000"
-			required
-			aria-invalid={erreurs.texte ? 'true' : undefined}
-			aria-describedby={erreurs.texte ? 'publier-texte-compteur publier-texte-erreur' : 'publier-texte-compteur'}
-			bind:value={texte}
-		></textarea>
+		<ChampMentions id="publier-texte" {mur} lignes={4} maxlength={4000} requis invalide={Boolean(erreurs.texte)} decrit={erreurs.texte ? 'publier-texte-compteur publier-texte-erreur' : 'publier-texte-compteur'} bind:valeur={texte} />
 		<Compteur id="publier-texte-compteur" valeur={texte} max={4000} />
 		{#if erreurs.texte}<p id="publier-texte-erreur" class="erreur">{erreurs.texte}</p>{/if}
 	</div>
@@ -297,7 +289,6 @@
 	.champ > label {
 		font-weight: 700;
 	}
-	textarea,
 	.saisie {
 		min-height: var(--cible);
 		box-sizing: border-box;
@@ -306,10 +297,6 @@
 		background: var(--surface);
 		color: var(--encre);
 		font: 400 var(--texte-16) var(--police);
-	}
-	textarea {
-		padding: var(--espace-12);
-		resize: vertical;
 	}
 	[aria-invalid='true'] {
 		border: 2px solid var(--accent);

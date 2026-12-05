@@ -596,12 +596,24 @@ describe('zones de texte limitées', () => {
 		const limitees = zones.filter(([, t]) => /maxlength/.test(t));
 		expect(limitees.length).toBeGreaterThan(10);
 		for (const [f, t] of limitees) {
-			if (f.endsWith('lib/ui/Champ.svelte')) continue;
+			if (f.endsWith('lib/ui/Champ.svelte') || f.endsWith('lib/ui/ChampMentions.svelte')) continue;
 			const id = /aria-describedby=[^>]*?([\w{}.-]+-compteur)/.exec(t)?.[1];
 			expect(id, `${f} ${t.slice(0, 60)}`).toBeDefined();
 			const compteur = balises(source(f), 'Compteur').find((c) => c.includes(`id="${id}"`));
 			expect(compteur, `${f} ${id}`).toBeDefined();
 			expect(/max=\{(\d+)\}/.exec(compteur!)?.[1], `${f} ${id}`).toBe(/maxlength="(\d+)"/.exec(t)?.[1]);
+		}
+	});
+
+	it('un champ à mentions aussi : son compteur, relié par « decrit », à la même limite', () => {
+		const champs = ['lib', 'routes'].flatMap((d) => fichiers(d)).flatMap((f) => balises(source(f), 'ChampMentions').map((t) => [f, t] as const));
+		expect(champs.length).toBeGreaterThanOrEqual(3);
+		for (const [f, t] of champs) {
+			const id = /decrit=[^>]*?([\w{}.-]+-compteur)/.exec(t)?.[1];
+			expect(id, `${f} ${t.slice(0, 60)}`).toBeDefined();
+			const compteur = balises(source(f), 'Compteur').find((c) => c.includes(`id="${id}"`));
+			expect(compteur, `${f} ${id}`).toBeDefined();
+			expect(/max=\{(\d+)\}/.exec(compteur!)?.[1], `${f} ${id}`).toBe(/maxlength=\{(\d+)\}/.exec(t)?.[1]);
 		}
 	});
 });
