@@ -94,6 +94,8 @@
 	};
 </script>
 
+{#snippet fleches()}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.remplacer} /></svg>{/snippet}
+
 <svelte:head>
 	<title>Planning {p.annee}</title>
 </svelte:head>
@@ -120,9 +122,12 @@
 		<!-- Au-dessus du calendrier : la vue Année est longue, et les remplacements restent à portée, avec ou sans astreinte. -->
 		<div class="acces">
 			{#if carte}<CarteAstreinte a={carte} maintenant={m} remplacants={carte.mienne && p.publiee ? remplacantsCourts(carte, p.remplacements, m) : []} />{/if}
-			<a class="remplacements" href="/remplacements"
-				><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.echanges} /></svg>Remplacements{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a
-			>
+			<div class="boutons-remplacements">
+				{#if mode === 'moi'}
+					<a class="lien-secondaire remplacements" href="/remplacements/demander">{@render fleches()}Me faire remplacer</a>
+				{/if}
+				<a class="lien-secondaire remplacements" href="/remplacements">{@render fleches()}Remplacements{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a>
+			</div>
 		</div>
 
 		<div class="colonnes" class:seule={!aVenir}>
@@ -223,20 +228,20 @@
 		display: grid;
 		gap: var(--espace-8);
 	}
-	.remplacements {
-		justify-self: start;
-		min-height: var(--cible);
-		display: inline-flex;
-		align-items: center;
+	/* Deux boutons à parts égales sur une ligne, dès 360 px ; le compteur passe dessous s'il manque la place. */
+	.boutons-remplacements {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 		gap: var(--espace-8);
-		padding: 0 var(--espace-12);
-		border: 1px solid var(--trait);
-		border-radius: var(--rayon-bouton);
-		background: var(--surface);
-		color: var(--encre);
+	}
+	.remplacements {
+		min-height: var(--cible);
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--espace-4) var(--espace-8);
+		padding: var(--espace-6) var(--espace-12);
 		font-size: var(--texte-15);
-		font-weight: 600;
-		text-decoration: none;
+		text-align: center;
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.remplacements:hover {
@@ -246,6 +251,9 @@
 	@media (min-width: 1024px) {
 		.vues {
 			max-width: 32rem;
+		}
+		.boutons-remplacements {
+			display: flex;
 		}
 		.acces {
 			grid-template-columns: minmax(0, 1fr) auto;

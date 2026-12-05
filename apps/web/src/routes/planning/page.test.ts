@@ -107,7 +107,7 @@ describe('onglet Planning', () => {
 			const html = page({ planning: vide });
 			expect(html.match(/href="\/remplacements"/g)).toHaveLength(1);
 			// Le même libellé que dans Moi.
-			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>Remplacements/);
+			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>(<!---->)?Remplacements/);
 			expect(html).not.toContain('À venir');
 			expect(html).toMatch(/class="colonnes[^"]*seule/);
 			expect(page({})).not.toMatch(/class="colonnes[^"]*seule/);
@@ -119,6 +119,25 @@ describe('onglet Planning', () => {
 			expect(html).not.toMatch(/class="quand[^"]*titre/);
 			expect(html).toContain('Me faire remplacer');
 			expect(html).toContain('Ajouter à mon agenda');
+		});
+
+		it.each(Object.keys(CALENDRIER))('vue %s : « Me faire remplacer » et « Remplacements » côte à côte, en vrais boutons, avec les flèches d’échange', (vue) => {
+			const html = page({ vue, compteRemplacements: { aRepondre: 2, aValider: 0 } });
+			const ligne = html.match(/<div class="boutons-remplacements[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements\/demander">[\s\S]*?Me faire remplacer<\/a>/);
+			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements">[\s\S]*?Remplacements[\s\S]*?2 à traiter/);
+			// Les deux flèches, jamais la bulle des messages.
+			expect(ligne.match(/d="M7 7h11l-3-3 M17 17H6l3 3"/g)).toHaveLength(2);
+			expect(html).not.toContain('M4 5h16v11H8l-4 4z');
+			// La carte garde son propre « Me faire remplacer ».
+			expect(html.match(/href="\/remplacements\/demander"/g)).toHaveLength(2);
+		});
+
+		it('sans équipe, la ligne ne garde que « Remplacements »', () => {
+			const sansEquipe = { ...publiee, monEquipe: null, semaines: semaines.map((s) => ({ ...s, mienne: false })), prochaine: { ...publiee.prochaine, astreinte: null } };
+			const ligne = page({ planning: sansEquipe, vue: 'equipes' }).match(/<div class="boutons-remplacements[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+			expect(ligne).toContain('href="/remplacements"');
+			expect(ligne).not.toContain('/remplacements/demander');
 		});
 
 		it('changer de vue garde la position', () => {
