@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convoquesImprimes, copierLien, partagerPage, reductionImpression, voieImpression } from './impression.ts';
+import { convoquesImprimes, copierLien, ECHELLE, partagerPage, reductionImpression, voieImpression } from './impression.ts';
 
 const manoeuvres = (n: number, theme = 'Feux de forêt') => Array.from({ length: n }, (_, i) => ({ texte: `dimanche ${i % 28} mars, 8 h 30 ${theme}` }));
 const fetes = (n: number, nom = 'Sainte-Barbe') => Array.from({ length: n }, () => `${nom}, samedi 4 décembre de 18 h à 2 h, équipe 2`);
@@ -20,6 +20,21 @@ describe('la feuille de l’année tient sur une page', () => {
 		expect(reductionImpression(manoeuvres(10).map((m) => m.texte), fetes(12, 'Méchoui annuel de l’Amicale des sapeurs-pompiers'))).toBeLessThan(1);
 		// Un long thème prend deux lignes.
 		expect(reductionImpression(manoeuvres(33, 'Exercice de désincarcération sur véhicule lourd en milieu urbain').map((m) => m.texte), [])).toBeLessThan(reductionImpression(manoeuvres(33).map((m) => m.texte), []));
+	});
+});
+
+describe('en A3', () => {
+	it('le texte est plus grand qu’en A4, et la page se réduit moins', () => {
+		expect(ECHELLE).toEqual({ a4: 1, a3: 1.25 });
+		expect(reductionImpression([], [], 'a3')).toBe(1);
+		for (const n of [40, 60, 90]) {
+			const a4 = reductionImpression(manoeuvres(n).map((m) => m.texte), fetes(4));
+			const a3 = reductionImpression(manoeuvres(n).map((m) => m.texte), fetes(4), 'a3');
+			expect(a3, `${n} manœuvres`).toBeGreaterThan(a4);
+			expect(a3 * ECHELLE.a3, `${n} manœuvres`).toBeGreaterThan(a4);
+		}
+		expect(reductionImpression(manoeuvres(40).map((m) => m.texte), fetes(4), 'a3')).toBe(1);
+		expect(reductionImpression(manoeuvres(500).map((m) => m.texte), fetes(4), 'a3')).toBe(0.55);
 	});
 });
 

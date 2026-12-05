@@ -1,18 +1,29 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import centre from '$centre';
 	import { dePlage } from '@gyro-caserne/socle';
 	import { encreSur } from '#lib/couleurs.ts';
 	import { heure } from '#lib/murs/quand.ts';
 	import { duAu, finDeSemaine, jourLong, semainesParMois } from '#lib/planning/dates.ts';
 	import { appareil } from '#lib/installation.svelte.ts';
-	import { convoquesImprimes, copierLien, partagerPage, reductionImpression, voieImpression } from '#lib/planning/impression.ts';
+	import { convoquesImprimes, copierLien, ECHELLE, FORMATS, partagerPage, reductionImpression, voieImpression, type FormatFeuille } from '#lib/planning/impression.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Retour from '#lib/ui/Retour.svelte';
 	import Vide from '#lib/ui/Vide.svelte';
 
-	// L'année à afficher au centre, sur une page A4 en paysage. Le numéro de l'équipe se lit aussi en noir et blanc.
+	// L'année à afficher au centre, sur une page A4 ou A3 en paysage. Le numéro de l'équipe se lit aussi en noir et blanc.
 	let { data } = $props();
+
+	// Le format de la feuille : choisi sur place, l'adresse suit sans recharger la page (le partage depuis l'iPhone le garde).
+	let format = $state<FormatFeuille>(untrack(() => data.format));
+	function choisirFormat(e: MouseEvent, f: FormatFeuille) {
+		e.preventDefault();
+		format = f;
+		const url = new URL(location.href);
+		url.searchParams.set('format', f);
+		replaceState(url, {});
+	}
 
 	const retour = $derived(`/planning?annee=${data.annee}&vue=annee`);
 	// Une équipe archivée depuis n'a plus de numéro : un tiret, et son nom dans la légende.
@@ -32,7 +43,9 @@
 		const archivee = [...ids].find((id) => equipe(id).numero === null);
 		return [...data.equipes.filter((e) => ids.has(e.id)).map((e) => e.id), ...(archivee === undefined ? [] : [archivee])];
 	});
-	const reduction = $derived(data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${sujet(m)}`), data.fetes.map(fete)) : 1);
+	const reduction = $derived((data.publiee ? reductionImpression(data.manoeuvres.map((m) => `${manoeuvre(m)} ${sujet(m)}`), data.fetes.map(fete), format) : 1) * ECHELLE[format]);
+	// La feuille, toujours en paysage.
+	const feuille = $derived(`@page { size: ${format === 'a3' ? 'A3' : 'A4'} landscape; }`);
 
 	// Au chargement, le bouton d'impression comme partout. L'appli installée sur iPhone le remplace par le partage ou la copie du lien.
 	let voie = $state<'imprimer' | 'partager' | 'copier'>('imprimer');
@@ -65,22 +78,31 @@
 
 <svelte:head>
 	<title>Planning {data.annee} à imprimer</title>
+	<!-- La taille de la feuille suit le choix : une règle @page posée ici, en texte. -->
+	<svelte:element this={'style'}>{feuille}</svelte:element>
 </svelte:head>
 
 <div class="page impression" style:--reduction={reduction}>
 	<div class="impression-actions">
 		<Retour href={retour} libelle="Planning" />
 		{#if data.publiee}
-			{#if voie === 'imprimer'}
-				<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
-			{:else}
-				<div class="impression-iphone">
-					<Bouton onclick={voie === 'partager' ? partager : copier} decrit="impression-safari">{voie === 'partager' ? 'Partager la page' : 'Copier le lien'}</Bouton>
-					<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>
-					<p class="impression-copie" role="status">{annonce}</p>
-				</div>
-			{/if}
-			<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
+			<div class="impression-commandes">
+				<ul class="segments impression-format" role="list" aria-label="Format de la feuille">
+					{#each FORMATS as f (f)}
+						<li><a href="?annee={data.annee}&format={f}" aria-current={format === f ? 'true' : undefined} onclick={(e) => choisirFormat(e, f)}>{f.toUpperCase()}</a></li>
+					{/each}
+				</ul>
+				{#if voie === 'imprimer'}
+					<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
+				{:else}
+					<div class="impression-iphone">
+						<Bouton onclick={voie === 'partager' ? partager : copier} decrit="impression-safari">{voie === 'partager' ? 'Partager la page' : 'Copier le lien'}</Bouton>
+						<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>
+						<p class="impression-copie" role="status">{annonce}</p>
+					</div>
+				{/if}
+				<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
+			</div>
 		{/if}
 	</div>
 
@@ -181,13 +203,24 @@
 		color: var(--doux);
 		font-size: var(--texte-14);
 	}
-	/* Sur iPhone, le bouton reste sur la ligne de « Planning », à droite, comme « Imprimer » ; la phrase et l'annonce passent dessous. */
-	.impression-iphone {
-		display: contents;
+	/* À droite de « Planning » : le format au-dessus du bouton d'impression (ou de partage, sur iPhone), la phrase dessous. */
+	.impression-commandes {
+		margin-left: auto;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: var(--espace-8);
+		max-width: 100%;
 	}
-	.impression-iphone .impression-repli,
-	.impression-iphone .impression-copie {
-		flex-basis: 100%;
+	.impression-format {
+		width: 12rem;
+	}
+	.impression-iphone {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: var(--espace-4);
+		text-align: right;
 	}
 	/* Vide, la zone d'annonce ne prend aucune place. */
 	.impression-copie {
@@ -197,13 +230,6 @@
 	}
 	.impression-copie:not(:empty) {
 		margin-top: var(--espace-4);
-	}
-	/* Vide, l'annonce n'ajoute pas l'écart d'une ligne ; la phrase se rapproche du bouton. */
-	.impression-iphone .impression-copie:empty {
-		margin-top: calc(-1 * var(--espace-12));
-	}
-	.impression-iphone .impression-repli {
-		margin-top: calc(-1 * var(--espace-4));
 	}
 	.impression-centre {
 		margin: 0;
@@ -320,9 +346,8 @@
 		}
 	}
 
-	/* Une page A4 en paysage (agrandissable en A3 à l'impression) : la page seule, sans boutons, sur fond blanc. */
+	/* Une page en paysage, A4 ou A3 (sa taille est posée dans l'en-tête de la page) : la page seule, sans boutons, sur fond blanc. */
 	@page {
-		size: A4 landscape;
 		margin: 8mm;
 	}
 	@media print {
