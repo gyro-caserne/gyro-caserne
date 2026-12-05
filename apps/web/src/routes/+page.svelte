@@ -26,7 +26,6 @@
 	import Besoins from '#lib/gardes/Besoins.svelte';
 	import ListeRangees from '#lib/ui/ListeRangees.svelte';
 	import Rangee from '#lib/ui/Rangee.svelte';
-	import Visage from '#lib/ui/Visage.svelte';
 	import { pluriel } from '#lib/pluriel.ts';
 	import { DESSINS, ICONES_ROLES, type IconeRole as NomIcone } from '#lib/ui/icones-roles.ts';
 
@@ -62,8 +61,8 @@
 	]);
 	// Ce qui attend une décision passe avant tout le reste, sur toutes les casquettes.
 	const enTete = $derived(data.contenu.type === 'astreinte' || data.contenu.type === 'aucune' ? [] : data.contenu.aDecider);
-	// Rien à montrer à côté de « À ne pas manquer » : « Mon astreinte », aucune casquette (un profil extérieur), et le chef de garde quand « À décider » est passé en tête.
-	const seule = $derived(data.contenu.type === 'astreinte' || data.contenu.type === 'aucune' || (data.contenu.type === 'equipe' && enTete.length > 0));
+	// Rien à montrer à côté de « À ne pas manquer » : « Mon astreinte », aucune casquette (un profil extérieur), et le chef de garde ou le comité quand « À décider » est passé en tête.
+	const seule = $derived(data.contenu.type === 'astreinte' || data.contenu.type === 'aucune' || ((data.contenu.type === 'equipe' || data.contenu.type === 'comite') && enTete.length > 0));
 
 	// « À décider » : les trois premiers, le reste derrière « Voir les autres ».
 	const VISIBLES = 3;
@@ -211,16 +210,8 @@
 						</ListeRangees>
 					{/if}
 				{:else if data.contenu.type === 'comite'}
-					<ListeRangees titre="Membres" compte={data.contenu.membres.length}>
-						{#each data.contenu.membres as membre (membre.personneId)}
-							<li>
-								<Rangee titre="{membre.prenom} {membre.nom}" sous={membre.role}>
-									{#snippet tete()}<Visage prenom={membre.prenom} nom={membre.nom} couleur={null} taille={40} />{/snippet}
-								</Rangee>
-							</li>
-						{:else}
-							<li><Rangee titre="Aucun membre pour le moment." /></li>
-						{/each}
+					<ListeRangees titre="À décider">
+						<li><Rangee icone="croix" dessin={DESSINS.ok} titre="Aucune réservation à valider." sous="Les demandes de réservation des ressources du comité arrivent ici." /></li>
 					</ListeRangees>
 				{/if}
 			</div>

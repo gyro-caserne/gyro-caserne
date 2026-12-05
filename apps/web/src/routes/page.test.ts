@@ -299,8 +299,7 @@ describe('accueil', () => {
 
 		it.each([
 			['le centre', centre, { type: 'centre', aDecider }],
-			['un rôle', { id: 'role:6', nom: 'Référent', icone: 'camion', compte: 1 }, { type: 'role', permet: [], aDecider }],
-			['un comité', { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 1 }, { type: 'comite', membres: [], aDecider }]
+			['un rôle', { id: 'role:6', nom: 'Référent', icone: 'camion', compte: 1 }, { type: 'role', permet: [], aDecider }]
 		])('%s : avant « À ne pas manquer », dans la première colonne', (_nom, casquette, contenu) => {
 			const html = page({ casquettes: [casquette, astreinte], choisie: casquette.id, aNePasManquer, contenu });
 			expect(html.indexOf('À décider')).toBeLessThan(html.indexOf('À ne pas manquer'));
@@ -310,8 +309,11 @@ describe('accueil', () => {
 			expect(colonnes(html)[1]).not.toContain('À décider');
 		});
 
-		it('un chef de garde : en tête, sans colonne vide à côté', () => {
-			const html = page({ casquettes: [{ id: 'equipe:1', nom: 'Chef de garde (Équipe 1)', icone: 'casque', compte: 1 }, astreinte], choisie: 'equipe:1', aNePasManquer, contenu: { type: 'equipe', aDecider } });
+		it.each([
+			['un chef de garde', { id: 'equipe:1', nom: 'Chef de garde (Équipe 1)', icone: 'casque', compte: 1 }, { type: 'equipe', aDecider }],
+			['un comité', { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 1 }, { type: 'comite', aDecider }]
+		])('%s : en tête, sans colonne vide à côté', (_nom, casquette, contenu) => {
+			const html = page({ casquettes: [casquette, astreinte], choisie: casquette.id, aNePasManquer, contenu });
 			expect(html.indexOf('À décider')).toBeLessThan(html.indexOf('À ne pas manquer'));
 			expect(colonnes(html)).toHaveLength(1);
 			expect(html).toMatch(/class="colonnes[^"]*seule/);
@@ -370,22 +372,16 @@ describe('accueil', () => {
 
 	it('rôle ou comité qui gère une ressource : ses demandes de réservation « À décider », en tête', () => {
 		const aDecider = [{ texte: 'Bancs, 4, du 12 au 14 nov., Alice Test', lien: '/reservations/a-valider' }];
-		const amicale = page({ casquettes: [astreinte, { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 1 }], choisie: 'comite:2', contenu: { type: 'comite', membres: [], aDecider } });
-		expect(amicale).toMatch(/<h2[^>]*>À décider[\s\S]*?href="\/reservations\/a-valider"[\s\S]*?Bancs, 4, du 12 au 14 nov\., Alice Test[\s\S]*?Membres/);
+		const amicale = page({ casquettes: [astreinte, { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 1 }], choisie: 'comite:2', contenu: { type: 'comite', aDecider } });
+		expect(amicale).toMatch(/<h2[^>]*>À décider[\s\S]*?href="\/reservations\/a-valider"[\s\S]*?Bancs, 4, du 12 au 14 nov\., Alice Test/);
 		const engins = page({ casquettes: [astreinte, { id: 'role:6', nom: 'Référent engins', icone: 'camion', compte: 0 }], choisie: 'role:6', contenu: { type: 'role', permet: [], aDecider: [] } });
 		expect(engins).not.toContain('À décider');
 	});
 
-	it('comité : membres et rapporteur', () => {
-		const html = page({
-			casquettes: [astreinte, { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 0 }],
-			choisie: 'comite:2',
-			contenu: { type: 'comite', membres: [{ personneId: 4, prenom: 'Bruno', nom: 'Petit', role: 'Rapporteur de comité' }, { personneId: 5, prenom: 'Bruno', nom: 'Petit', role: 'Membre de comité' }], aDecider: [] }
-		});
-		expect(html).toContain('Bruno Petit');
-		expect(html).toContain('Rapporteur de comité');
-		// Deux homonymes : deux lignes (clé par personne).
-		expect(html.match(/Bruno Petit/g)).toHaveLength(2);
+	it('comité sans réservation à valider : une phrase vraie à côté, sans la liste des membres', () => {
+		const html = page({ casquettes: [astreinte, { id: 'comite:2', nom: 'Amicale', icone: 'groupe', compte: 0 }], choisie: 'comite:2', contenu: { type: 'comite', aDecider: [] } });
+		expect(html).toContain('Aucune réservation à valider.');
+		expect(html).not.toContain('Membres');
 	});
 
 	it('rien n’attend : pas de section « À ne pas manquer »', () => {
