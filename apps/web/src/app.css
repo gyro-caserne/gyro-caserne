@@ -473,7 +473,7 @@ body {
 	}
 }
 /* Choisi : fond plein et gras, pas seulement une teinte. */
-.filtre:is([aria-pressed='true'], [aria-current='page']) {
+.filtre:is([aria-pressed='true'], [aria-current='page'], [aria-current='true']) {
 	background: var(--encre);
 	color: var(--surface);
 	border-color: var(--encre);

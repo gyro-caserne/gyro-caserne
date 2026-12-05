@@ -59,7 +59,9 @@ describe('formes', () => {
 
 	it('les choix en blocs segmentés : vues du Planning, casquettes, Murs | Messages, réponses Présent / Absent / Incertain, onglets des remplacements', () => {
 		expect(source('routes/planning/+page.svelte')).toMatch(/<nav class="segments vues" aria-label="Vue du planning">/);
-		expect(source('lib/ui/Casquettes.svelte')).toMatch(/<ul role="list" class="segments">/);
+		// Au-delà de trois casquettes, la ligne qui défile (filtres-defilants) plutôt qu'un bloc écrasé.
+		expect(source('lib/ui/Casquettes.svelte')).toMatch(/<ul role="list" class=\{defile \? 'filtres-defilants casquettes-defilantes' : 'segments'\} bind:this=\{ligne\}>/);
+		expect(source('lib/ui/Casquettes.svelte')).toMatch(/afterNavigate\(\(\) => montrerCouranteDeCote\(ligne\)\)/);
 		expect(source('lib/ui/FiltresEchanges.svelte')).toMatch(/<nav class="segments filtres" aria-label="Filtrer les échanges">/);
 		expect(source('routes/remplacements/+page.svelte')).toMatch(/<nav class="segments onglets" aria-label="Remplacements">/);
 		expect(source('lib/ui/ANePasManquer.svelte')).toMatch(/role="group"[^>]*class="segments boutons"/);
@@ -74,7 +76,7 @@ describe('formes', () => {
 		expect(css).toMatch(/\n\.filtres-defilants \{[^}]*margin: -4px -16px;[^}]*overflow-x: auto;\s*scrollbar-width: none;/);
 		expect(css).toMatch(/\n\.filtre \{[^}]*display: inline-flex;[^}]*align-items: center;[^}]*text-decoration: none;/);
 		expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.filtre:hover \{/);
-		expect(css).toMatch(/\.filtre:is\(\[aria-pressed='true'\], \[aria-current='page'\]\) \{/);
+		expect(css).toMatch(/\.filtre:is\(\[aria-pressed='true'\], \[aria-current='page'\], \[aria-current='true'\]\) \{/);
 		for (const f of ['routes/agents/+layout.svelte', 'routes/suivi/+page.svelte']) {
 			expect(source(f), f).toMatch(/class="filtres-defilants"[\s\S]*class="filtre"/);
 			expect(source(f).slice(source(f).indexOf('<style')), f).not.toMatch(/\.puces?\b/);

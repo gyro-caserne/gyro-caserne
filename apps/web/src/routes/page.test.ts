@@ -243,6 +243,21 @@ describe('accueil', () => {
 		expect(html.indexOf('Bonjour Alice')).toBeLessThan(html.indexOf('aria-label="Casquettes"'));
 	});
 
+	it('jusqu’à trois casquettes, un bloc segmenté ; au-delà, une ligne qui défile plutôt qu’un écrasement', () => {
+		const chef = { id: 'equipe:1', nom: 'Chef de garde (Équipe 1)', icone: 'casque', compte: 1 };
+		const role = { id: 'role:4', nom: 'Référent habillement', icone: 'veste', compte: 0 };
+		const trois = page({ casquettes: [centre, chef, astreinte], choisie: 'astreinte', contenu: { type: 'astreinte' } });
+		expect(trois).toMatch(/aria-label="Casquettes"[^>]*>\s*<ul[^>]*class="segments[^"]*"/);
+		const quatre = page({ casquettes: [centre, chef, astreinte, role], choisie: 'astreinte', contenu: { type: 'astreinte' } });
+		expect(quatre).toMatch(/aria-label="Casquettes"[^>]*>\s*<ul[^>]*class="filtres-defilants casquettes-defilantes[^"]*"/);
+		expect(quatre).not.toMatch(/aria-label="Casquettes"[^>]*>\s*<ul[^>]*class="segments/);
+		// Chaque casquette reste un lien, atteint au clavier (la ligne défile jusqu'à lui), la choisie marquée.
+		expect(quatre.match(/<a class="filtre[^"]*"[^>]*href="\?casquette=/g)).toHaveLength(4);
+		expect(quatre).toMatch(/<a class="filtre[^"]*"[^>]*href="\?casquette=astreinte"[^>]*aria-current="true"/);
+		// Le filtre choisi se voit aussi quand il est marqué « true ».
+		expect(readFileSync(new URL('../app.css', import.meta.url), 'utf8')).toMatch(/\.filtre:is\([^)]*\[aria-current='true'\]/);
+	});
+
 	it('« Le centre » : « À décider » et les liens permis', () => {
 		const html = page({
 			casquettes: [centre, astreinte],
