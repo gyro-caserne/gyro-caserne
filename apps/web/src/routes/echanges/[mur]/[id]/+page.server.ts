@@ -1,8 +1,9 @@
 import { error, fail, isActionFailure, redirect } from '@sveltejs/kit';
 import { asc } from 'drizzle-orm';
-import { epingler, equipe, lirePublication, modifierPublication, relancer, suiviPublication, supprimerPublication } from '@gyro-caserne/socle';
+import { epingler, equipe, lirePublication, modifierPublication, notifierModification, relancer, suiviPublication, supprimerPublication } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
-import { erreurLecture, exigerActeur, type Reponse } from '#lib/server/formulaire-mur.ts';
+import { erreurLecture, exigerActeur, texteMentionne, type Reponse } from '#lib/server/formulaire-mur.ts';
+import { enArrierePlan } from '#lib/server/notifier.ts';
 import { gestes, surPublication } from '#lib/server/gestes-mur.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -53,8 +54,9 @@ export const actions: Actions = {
 	modifier: (r) =>
 		dansGerer(
 			surPublication(r, async (acteur, id, f) => {
-				const texte = f.get('texte');
-				await modifierPublication(r.locals.base, acteur, id, { texte: typeof texte === 'string' ? texte : '' }, maintenantParis());
+				await modifierPublication(r.locals.base, acteur, id, { texte: texteMentionne(f) }, maintenantParis());
+				// Une mention ajoutée prévient qui ne l'a pas encore été.
+				enArrierePlan(r.locals, () => notifierModification(r.locals.base, id, maintenantParis()));
 				return 'Publication modifiée.';
 			})
 		),

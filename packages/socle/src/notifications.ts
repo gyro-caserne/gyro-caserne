@@ -99,7 +99,7 @@ const moiDe = (acteur: Acteur) => {
 };
 
 // Les tables des lignes de la cloche, par genre.
-const TABLES = { publication: notification, commentaire: notification, relance: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
+const TABLES = { publication: notification, commentaire: notification, relance: notification, mention: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
 
 // Les sujets qui se coupent un à un au téléphone (Moi, puis Notifications) ; la cloche les garde. Leur nom est le lieu de leurs envois.
 // Remplacements ; mentions (@) dans les murs ; engins (anomalies, prises de garde) ; demandes aux référents ;

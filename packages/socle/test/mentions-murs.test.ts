@@ -7,7 +7,7 @@ import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { commenter } from '../src/actions/interactions.ts';
 import { lirePublication, modifierPublication, publier } from '../src/actions/publications.ts';
 import { personnesDuMur } from '../src/mentions-murs.ts';
-import { abonner, couper, filDeNotifications, notifierCommentaire, notifierModification, notifierPublication } from '../src/notifications.ts';
+import { abonner, couper, filDeNotifications, marquerLue, notifierCommentaire, notifierModification, notifierPublication } from '../src/notifications.ts';
 import { abonnementPush, affectationEquipe, attribution, comite, envoiPush, equipe, notification, personne, profil, responsabilite } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
@@ -115,6 +115,9 @@ describe('notifier les mentions', () => {
 		// La cloche le dit.
 		const { lignes } = await filDeNotifications(base, acteur(chloe), maintenant);
 		expect(lignes[0]).toMatchObject({ type: 'mention', phrase: 'Bruno Petit vous a mentionné', extrait: 'Merci @Chloé Durand et @Bruno Petit', publicationId: id });
+		// Ouverte depuis la cloche, elle est lue.
+		await marquerLue(base, acteur(chloe), 'mention', lignes[0]!.id, maintenant);
+		expect((await filDeNotifications(base, acteur(chloe), maintenant)).lignes[0]).toMatchObject({ type: 'mention', lue: true });
 	});
 
 	it('le sujet Mentions se coupe ; la nuit, la cloche seule ; une mention ajoutée en modifiant ne prévient que les nouveaux', async () => {

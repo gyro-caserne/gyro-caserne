@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { attribution, commenter, journal, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
+import { attribution, commenter, journal, notification, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { locaux, preparer, requeteFormulaire } from '../../de-test.ts';
 import { actions, load } from './+page.server';
@@ -107,6 +107,17 @@ describe('gérer la publication', () => {
 		await expect(agir('supprimer', locaux(base, chef), 'vie', [['id', id], ['confirmation', 'oui']])).rejects.toMatchObject({ status: 303, location: '/echanges/vie?supprimee' });
 		expect(await base.select().from(publication)).toHaveLength(0);
 		expect(await base.select().from(journal).where(eq(journal.action, 'supprimer_publication'))).toHaveLength(1);
+	});
+
+	it('modifier avec une mention : écrite par identifiant, et la personne nouvellement mentionnée prévenue', async () => {
+		const { base, alice, bruno } = await preparer();
+		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Avant' }, maintenantParis()));
+		const taches: Promise<unknown>[] = [];
+		const locals = { ...locaux(base, alice), enArrierePlan: (t: Promise<unknown>) => taches.push(t) };
+		expect(await agir('modifier', locals, 'vie', [['id', id], ['texte', 'Après, @Bruno Test'], ['mentions', JSON.stringify([{ id: bruno.id, nom: 'Bruno Test' }])]])).toMatchObject({ succes: 'Publication modifiée.' });
+		await Promise.all(taches);
+		expect((await base.select().from(publication))[0]!.texte).toBe(`Après, @[Bruno Test](${bruno.id})`);
+		expect(await base.select({ p: notification.personneId, mention: notification.mention }).from(notification)).toEqual([{ p: bruno.id, mention: 1 }]);
 	});
 
 	it('onzième épingle refusée, message sous la publication', async () => {

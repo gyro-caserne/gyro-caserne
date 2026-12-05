@@ -17,7 +17,7 @@ import {
 } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { enArrierePlan } from './notifier.ts';
-import { echecMur, envoiTropLourd, exigerActeur, type Reponse, type Valeurs } from './formulaire-mur.ts';
+import { echecMur, envoiTropLourd, exigerActeur, texteMentionne, type Reponse, type Valeurs } from './formulaire-mur.ts';
 
 // Sans mur (depuis l'accueil), toute publication que le socle permet de viser.
 type Requete = { locals: App.Locals; params: { mur?: string; id?: string }; request: Request };
@@ -70,7 +70,7 @@ export const gestes = {
 				// Une photo envoyée sans réduction (sans JavaScript) est refusée avant d'être copiée pour le socle.
 				if (fichiers.some((p) => p.size > TAILLE_PHOTO_MAX)) throw new DonneeInvalide('Photo trop lourde (200 Ko au plus)');
 				const photos = await Promise.all(fichiers.map(async (p) => ({ type: p.type, donnees: new Uint8Array(await p.arrayBuffer()) })));
-				const nouveau = await commenter(r.locals.base, acteur, id, texte(f, 'texte'), maintenantParis(), { basePhotos: r.locals.basePhotos, photos });
+				const nouveau = await commenter(r.locals.base, acteur, id, texteMentionne(f), maintenantParis(), { basePhotos: r.locals.basePhotos, photos });
 				enArrierePlan(r.locals, () => notifierCommentaire(r.locals.base, nouveau, maintenantParis()));
 				return { succes: 'Commentaire publié.', id: nouveau };
 			},

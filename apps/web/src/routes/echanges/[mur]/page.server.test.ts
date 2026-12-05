@@ -109,6 +109,18 @@ describe('interactions', () => {
 		expect((await remplissagePhotos(base.photos)).octets).toBe(0);
 	});
 
+	it('commenter avec une mention : choisie dans les suggestions, écrite par identifiant ; une mention de qui ne voit pas le mur est refusée', async () => {
+		const { base, alice, bruno, chef, e1 } = await preparer();
+		const id = String(await publier(base, base.photos, alice, `equipe:${e1.id}`, { type: 'message', texte: 'Bonjour' }, maintenantParis()));
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Chef Test'], ['mentions', JSON.stringify([{ id: chef.id, nom: 'Chef Test' }])]])).toMatchObject({ succes: 'Commentaire publié.' });
+		expect((await base.select().from(commentaire))[0]!.texte).toBe(`Vu @[Chef Test](${chef.id})`);
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Bruno Test'], ['mentions', JSON.stringify([{ id: bruno.id, nom: 'Bruno Test' }])]])).toMatchObject({ status: 400, data: { message: 'Une personne mentionnée ne voit pas ce mur.' } });
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @tous'], ['mentions', JSON.stringify([{ id: 'tous', nom: 'tous' }])]])).toMatchObject({ status: 403, data: { message: 'Seuls le chef de centre, son adjoint et le rapporteur du comité mentionnent tout le mur.' } });
+		// Un champ « mentions » illisible est ignoré : le texte reste tel quel.
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Chef Test'], ['mentions', '{pas du json']])).toMatchObject({ succes: 'Commentaire publié.' });
+		expect((await base.select().from(commentaire))[1]!.texte).toBe('Vu @Chef Test');
+	});
+
 	it('supprimer un commentaire : son auteur ou un modérateur, pas un autre agent ; jamais celui d’une autre publication', async () => {
 		const { base, chef, alice, bruno } = await preparer();
 		const id = await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Bonjour' }, maintenantParis());

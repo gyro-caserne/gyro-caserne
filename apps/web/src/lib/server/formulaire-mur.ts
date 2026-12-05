@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { DonneeInvalide, RefusDroit, TAILLE_PHOTO_MAX, type Acteur, type DonneesPublication } from '@gyro-caserne/socle';
+import { DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PHOTO_MAX, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
 
 // 4 photos de 200 Ko et 0,1 Mo pour le texte et les autres champs.
 const ENVOI_MAX = 4 * TAILLE_PHOTO_MAX + 100 * 1024;
@@ -25,6 +25,23 @@ const texte = (f: FormData, cle: string) => {
 	const v = f.get(cle);
 	return typeof v === 'string' ? v : '';
 };
+
+// Le texte saisi (« @Julie Martin ») et les mentions choisies dans les suggestions (champ « mentions », en JSON) : le texte à
+// enregistrer, mentions par identifiant. Un champ illisible est ignoré ; le socle vérifie chaque mention.
+export function texteMentionne(f: FormData, cle = 'texte'): string {
+	const saisi = texte(f, cle);
+	let lues: unknown;
+	try {
+		lues = JSON.parse(texte(f, 'mentions') || '[]');
+	} catch {
+		return saisi;
+	}
+	if (!Array.isArray(lues)) return saisi;
+	const choisies = lues
+		.filter((m): m is { id: IdMention; nom: string } => m !== null && typeof m === 'object' && (m.id === 'tous' || (Number.isInteger(m.id) && m.id > 0)) && typeof m.nom === 'string' && m.nom.length <= 80)
+		.slice(0, MENTIONS_MAX + 1);
+	return encoderMentions(saisi, choisies);
+}
 
 // Avant toute lecture du corps : un envoi sans longueur annoncée ou trop lourd est refusé, pour ne pas saturer la mémoire du serveur.
 export function envoiTropLourd(request: Request): boolean {
@@ -59,7 +76,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	// Le socle refuse un type inconnu.
 	const type = valeurs.type as DonneesPublication['type'];
 	const reponses = valeurs.reponses!.map((r) => r.trim()).filter(Boolean);
-	const donnees: DonneesPublication = { type, texte: valeurs.texte!, priseDeConnaissance: type === 'annonce' && valeurs.priseDeConnaissance };
+	const donnees: DonneesPublication = { type, texte: texteMentionne(f), priseDeConnaissance: type === 'annonce' && valeurs.priseDeConnaissance };
 	if (valeurs.question!.trim() || reponses.length > 0) donnees.sondage = { question: valeurs.question!, reponses, ouverture: valeurs.ouverture!, cloture: valeurs.cloture! };
 	// Les champs d'un événement ne comptent que pour un événement (la case de prise de connaissance, que pour une annonce) ; aucune équipe cochée : tout le mur.
 	if (type === 'evenement') donnees.evenement = { debut: valeurs.debut!, lieu: valeurs.lieu!, convoques: valeurs.equipes!.length > 0 ? valeurs.equipes!.map(Number) : 'tous' };
@@ -73,6 +90,8 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Texte vide': { champ: 'texte', texte: 'Écrivez le texte de la publication.' },
 	'Texte trop long': { champ: 'texte', texte: 'Le texte ne peut pas dépasser 4 000 caractères.' },
+	'Mention invalide': { champ: 'texte', texte: 'Une personne mentionnée ne voit pas ce mur.' },
+	[`${MENTIONS_MAX} mentions au plus`]: { champ: 'texte', texte: `${MENTIONS_MAX} personnes mentionnées au plus.` },
 	'Type inconnu': { champ: 'type', texte: 'Choisissez le type de publication.' },
 	'Prise de connaissance réservée aux annonces': { champ: 'type', texte: 'La prise de connaissance ne se demande que pour une annonce.' },
 	'4 photos au plus': { champ: 'photos', texte: '4 photos au plus.' },
@@ -119,7 +138,8 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 };
 
 // Refus du socle dont la raison est à dire telle quelle.
-const RAISONS = ['Vous n’êtes pas convoqué à cet événement', 'Seul le rapporteur du comité publie en son nom'];
+const TOUS = 'Seuls le chef de centre, son adjoint et le rapporteur du comité mentionnent tout le mur';
+const RAISONS = ['Vous n’êtes pas convoqué à cet événement', 'Seul le rapporteur du comité publie en son nom', TOUS];
 
 // Traduit un refus du socle en réponse du formulaire visé ; toute autre erreur remonte.
 export function echecMur(erreur: unknown, cible: string, valeurs?: Valeurs) {
@@ -132,7 +152,7 @@ export function echecMur(erreur: unknown, cible: string, valeurs?: Valeurs) {
 					? 'Seuls les modérateurs du mur demandent une prise de connaissance.'
 					: 'Vous ne pouvez pas publier sur ce mur.';
 		// Sur « Publier », le refus de la prise de connaissance s'affiche aussi sur sa case, celui du comité sur son choix.
-		const champ = erreur.message === 'Seul le rapporteur du comité publie en son nom' ? 'auNomDe' : 'priseDeConnaissance';
+		const champ = erreur.message === 'Seul le rapporteur du comité publie en son nom' ? 'auNomDe' : erreur.message === TOUS ? 'texte' : 'priseDeConnaissance';
 		const erreurs = cible === 'publier' && erreur.droit === 'MODERER_SALON' ? { [champ]: message } : undefined;
 		return fail<Reponse>(403, { cible, message, erreurs, valeurs });
 	}
