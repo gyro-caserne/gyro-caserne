@@ -50,7 +50,8 @@
 	async function lire() {
 		if (!champ) return;
 		const trouvee = rechercheEnCours(valeur, champ.selectionStart);
-		if (trouvee?.debut !== recherche?.debut) fermee = false;
+		// Fermée par Échap, la liste se rouvre à la lettre suivante ou à un nouveau @.
+		if (trouvee?.debut !== recherche?.debut || trouvee?.mots !== recherche?.mots) fermee = false;
 		recherche = trouvee;
 		active = 0;
 		if (!trouvee || !mur) return;
