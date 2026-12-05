@@ -1,4 +1,5 @@
 import type { EtatDemande, VueDemande, VueReduite } from '@gyro-caserne/socle';
+import { pluriel } from '#lib/pluriel.ts';
 
 // Les états, toujours écrits (jamais la couleur seule).
 export const ETATS: Record<EtatDemande, { libelle: string; ton: 'ok' | 'info' | 'alerte' | 'danger' | 'neutre' }> = {
@@ -74,3 +75,13 @@ export function heureCourte(moment: string): string {
 }
 // « de 3 h à 7 h » ; un autre jour que le début : « de 22 h à 6 h ».
 export const dePartie = (p: { debut: string; fin: string }) => `de ${heureCourte(p.debut)} à ${heureCourte(p.fin)}`;
+
+// L'entrée « Remplacements » (Moi, Planning) : ce qui attend l'agent, lu avec la cloche.
+type Compte = { aRepondre: number; aValider: number };
+// « 3 demandes à vous répondre, 1 à valider », sinon ce qu'on y fait.
+export function sousRemplacements(c: Compte): string {
+	const parts = [...(c.aRepondre > 0 ? [`${pluriel(c.aRepondre, 'demande')} à vous répondre`] : []), ...(c.aValider > 0 ? [`${c.aValider} à valider`] : [])];
+	return parts.length > 0 ? parts.join(', ') : 'Demander, répondre, suivre';
+}
+// La pastille du bouton du Planning : « 4 à traiter », rien quand rien n'attend.
+export const pastilleRemplacements = (c: Compte) => (c.aRepondre + c.aValider > 0 ? `${c.aRepondre + c.aValider} à traiter` : null);

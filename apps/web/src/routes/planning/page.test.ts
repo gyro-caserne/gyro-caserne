@@ -95,12 +95,11 @@ describe('onglet Planning', () => {
 			ordonne(page({ planning: finDAnnee, vue: 'annee', maintenant: '2026-12-30T10:00' }), 'href="/remplacements"', 'id="titre-annee"');
 		});
 
-		it('les réponses aux collègues et les validations sont comptées en haut, une demande une seule fois', () => {
-			const html = page({ vue: 'annee', remplacements: { ...vides, pourMoi: [demande], aValider: [demande, { ...demande, id: 8 }] } });
+		it('les réponses aux collègues et les validations sont comptées en haut, le même compteur que dans Moi (lu avec la cloche)', () => {
+			const html = page({ vue: 'annee', compteRemplacements: { aRepondre: 1, aValider: 1 } });
 			ordonne(html, 'href="/remplacements"', '2 à traiter', 'id="titre-annee"');
 			expect(page({ vue: 'annee' })).not.toContain('à traiter');
-			// Mes propres demandes ne sont pas à traiter.
-			expect(page({ remplacements: { ...vides, miennes: [demande] } })).not.toContain('à traiter');
+			expect(page({ vue: 'annee', compteRemplacements: { aRepondre: 0, aValider: 0 } })).not.toContain('à traiter');
 		});
 
 		it('un seul lien vers les remplacements ; sans rien à venir, pas de section vide', () => {
@@ -108,7 +107,7 @@ describe('onglet Planning', () => {
 			const html = page({ planning: vide });
 			expect(html.match(/href="\/remplacements"/g)).toHaveLength(1);
 			// Le même libellé que dans Moi.
-			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>Mes remplacements/);
+			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>Remplacements/);
 			expect(html).not.toContain('À venir');
 			expect(html).toMatch(/class="colonnes[^"]*seule/);
 			expect(page({})).not.toMatch(/class="colonnes[^"]*seule/);

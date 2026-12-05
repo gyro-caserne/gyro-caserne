@@ -14,7 +14,7 @@ import { nombreAValider } from './reservations.ts';
 import { agentsDuJour, estConvoque, type Convocation, estMembre, exigerMur, lecturesAgents, type CleMur, type ComiteLu } from './murs.ts';
 import { periodeCourte } from './reservations-calcul.ts';
 import { texteDemande } from './remplacements/tranches.ts';
-import { aValiderPar, valideurSql } from './remplacements/compte.ts';
+import { aRepondrePar, aValiderPar, valideurSql } from './remplacements/compte.ts';
 import { TITRES_AVIS } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
 import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
@@ -532,11 +532,11 @@ export async function enTeteDe(
 	acteur: Acteur,
 	aujourdhui: string,
 	maintenant = `${aujourdhui}T00:00`
-): Promise<{ nonLues: number; remplacementsAValider: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean; valideur: boolean }> {
+): Promise<{ nonLues: number; remplacementsAValider: number; remplacementsARepondre: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean; valideur: boolean }> {
 	exigerDate(aujourdhui);
 	if (acteur.type !== 'personne') {
 		const [signalements, aTrancher, ecusson] = await Promise.all([nombreSignalements(base, acteur, aujourdhui), nombreAValider(base, acteur, aujourdhui), ecussonDuCentre(base)]);
-		return { nonLues: 0, remplacementsAValider: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false, valideur: false };
+		return { nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false, valideur: false };
 	}
 	const qui = sql`"personne"."id"`;
 	const [l] = await base
@@ -548,6 +548,8 @@ export async function enTeteDe(
 			// sans leur table (requête sur une seule table), et SQLite ne saurait pas de laquelle il s'agit.
 			nonLues: sql<number>`${nonLuesSql(qui)}`,
 			aValider: sql<number>`${aValiderPar(qui, aujourdhui, maintenant)}`,
+			// Les demandes à répondre : « Remplacements » le dit dans Moi et dans Planning.
+			aRepondre: sql<number>`${aRepondrePar(qui, maintenant)}`,
 			signalements: sql<number>`${signalementsPour(qui, aujourdhui)}`,
 			aTrancher: sql<number>`${aTrancherPar(qui, aujourdhui)}`,
 			nonLus: sql<number>`${nonLusPour(qui, aujourdhui)}`,
@@ -561,8 +563,8 @@ export async function enTeteDe(
 		})
 		.from(personne)
 		.where(eq(personne.id, acteur.id));
-	if (!l) return { nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false, valideur: false };
-	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1, valideur: l.valideur === 1 };
+	if (!l) return { nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false, valideur: false };
+	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, remplacementsARepondre: l.aRepondre, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1, valideur: l.valideur === 1 };
 }
 
 export async function toutMarquerLu(base: Base, acteur: Acteur, maintenant: string): Promise<void> {

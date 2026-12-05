@@ -27,6 +27,12 @@ describe('load du layout', () => {
 		expect(await appeler(null)).toMatchObject({ connecte: false, estPersonne: false });
 	});
 
+	it('compte les remplacements de « Remplacements » (Moi, Planning) dans la même lecture que la cloche', async () => {
+		const base = await baseDeTest();
+		expect((await appeler({ type: 'personne', id: 1 }, base)).compteRemplacements).toEqual({ aRepondre: 0, aValider: 0 });
+		expect((await appeler(null)).compteRemplacements).toEqual({ aRepondre: 0, aValider: 0 });
+	});
+
 	it('dit qui regarde, pour les fêtes déjà vues sur ce navigateur', async () => {
 		const base = await baseDeTest();
 		expect((await appeler({ type: 'personne', id: 7 }, base)).qui).toBe('p7');
