@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import centre from '$centre';
 import { calculerAnnee, feries } from '@gyro-caserne/socle';
 import Page from './+page.svelte';
+
+const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 
 const equipes = [
 	{ id: 1, nom: 'Équipe 1', couleur: '#d4a017' },
@@ -107,7 +110,7 @@ describe('onglet Planning', () => {
 			const html = page({ planning: vide });
 			expect(html.match(/href="\/remplacements"/g)).toHaveLength(1);
 			// Le même libellé que dans Moi.
-			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>Remplacements/);
+			expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?<\/svg>(<!---->)?Remplacements/);
 			expect(html).not.toContain('À venir');
 			expect(html).toMatch(/class="colonnes[^"]*seule/);
 			expect(page({})).not.toMatch(/class="colonnes[^"]*seule/);
@@ -119,6 +122,34 @@ describe('onglet Planning', () => {
 			expect(html).not.toMatch(/class="quand[^"]*titre/);
 			expect(html).toContain('Me faire remplacer');
 			expect(html).toContain('Ajouter à mon agenda');
+		});
+
+		const ligneDe = (html: string) => html.match(/<div class="boutons-remplacements[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+		it.each(Object.keys(CALENDRIER))('vue %s : avec la carte d’astreinte (et son bouton), la ligne ne montre que « Remplacements », en vrai bouton avec les flèches', (vue) => {
+			const html = page({ vue, compteRemplacements: { aRepondre: 2, aValider: 0 } });
+			const ligne = ligneDe(html);
+			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements">[\s\S]*?Remplacements[\s\S]*?2 à traiter/);
+			expect(ligne).not.toContain('/remplacements/demander');
+			expect(source).toMatch(/\.remplacements:only-child \{\s*grid-column: 1 \/ -1;/);
+			// Les flèches, jamais la bulle des messages.
+			expect(ligne.match(/d="M7 7h11l-3-3 M17 17H6l3 3"/g)).toHaveLength(1);
+			expect(html).not.toContain('M4 5h16v11H8l-4 4z');
+			// « Me faire remplacer » une seule fois en haut : celui de la carte.
+			expect(html.match(/href="\/remplacements\/demander"/g)).toHaveLength(1);
+		});
+
+		it('sans carte d’astreinte (planning suivant pas publié), « Me faire remplacer » et « Remplacements » côte à côte', () => {
+			const finDAnnee = { ...publiee, prochaine: { ...publiee.prochaine, astreinte: null } };
+			const ligne = ligneDe(page({ planning: finDAnnee, vue: 'annee', maintenant: '2026-12-30T10:00' }));
+			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements\/demander">[\s\S]*?Me faire remplacer<\/span><\/a>[\s\S]*?href="\/remplacements"/);
+			expect(ligne.match(/d="M7 7h11l-3-3 M17 17H6l3 3"/g)).toHaveLength(2);
+		});
+
+		it('sans équipe, la ligne ne garde que « Remplacements »', () => {
+			const sansEquipe = { ...publiee, monEquipe: null, semaines: semaines.map((s) => ({ ...s, mienne: false })), prochaine: { ...publiee.prochaine, astreinte: null } };
+			const ligne = page({ planning: sansEquipe, vue: 'equipes' }).match(/<div class="boutons-remplacements[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+			expect(ligne).toContain('href="/remplacements"');
+			expect(ligne).not.toContain('/remplacements/demander');
 		});
 
 		it('changer de vue garde la position', () => {

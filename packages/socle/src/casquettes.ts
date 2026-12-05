@@ -24,7 +24,8 @@ export type ContenuCasquette =
 	| { type: 'aucune' }
 	| { type: 'equipe'; aDecider: ADecider[] }
 	| { type: 'role'; permet: string[]; aDecider: ADecider[]; liens?: ADecider[] }
-	| { type: 'comite'; membres: { personneId: number; prenom: string; nom: string; role: string }[]; aDecider: ADecider[] };
+	// Un comité n'a de casquette que s'il gère une ressource : ses réservations à valider (les membres sont dans Qui fait quoi).
+	| { type: 'comite'; aDecider: ADecider[] };
 export type Accueil = { casquettes: Casquette[]; choisie: string; contenu: ContenuCasquette };
 
 const enCoursLe = (aujourdhui: string) => and(lte(attribution.debut, aujourdhui), or(isNull(attribution.fin), gte(attribution.fin, aujourdhui)));
@@ -64,6 +65,7 @@ export function tenuesValides<L extends { type: string; portee: string }>(lignes
 }
 
 // Les casquettes tenues, sans leur compte, et les demandes aux référents à traiter (lues dans le même batch : pas de requête de plus).
+// Seules celles qui servent à agir : un rôle qui reçoit des demandes, gère une ressource ou traite les anomalies ; un comité qui gère une ressource.
 // `recoivent` : les rôles tenus qui reçoivent des demandes. Une seule requête.
 async function tenues(base: Base, acteur: Acteur, aujourdhui: string): Promise<{ liste: Omit<Casquette, 'compte'>[]; aTraiter: Map<string, ADecider[]>; recoivent: Set<number> }> {
 	const centre = { id: 'centre', nom: 'Le centre', icone: 'etoile' as const };
@@ -72,17 +74,30 @@ async function tenues(base: Base, acteur: Acteur, aujourdhui: string): Promise<{
 	const [lignes, equipes, comites, demandes, fiches] = await base.batch([
 		requeteTenues(base, acteur.id, aujourdhui),
 		base.select({ id: equipe.id, nom: equipe.nom }).from(equipe).where(eq(equipe.active, 1)).orderBy(asc(equipe.ordreRotation)),
-		base.select({ id: comite.id, nom: comite.nom }).from(comite).where(isNull(comite.dissousLe)).orderBy(asc(comite.nom)),
+		base
+			.select({ id: comite.id, nom: comite.nom })
+			.from(comite)
+			.where(and(isNull(comite.dissousLe), sql`exists (select 1 from ressource s where s.geree_par_comite_id = ${comite.id} and s.retiree_le is null)`))
+			.orderBy(asc(comite.nom)),
 		lectureDemandesADecider(base, acteur.id, aujourdhui),
-		base.select({ type: profil.typePersonne }).from(personne).leftJoin(profil, eq(profil.id, personne.profilId)).where(eq(personne.id, acteur.id))
+		base
+			.select({
+				type: profil.typePersonne,
+				// Les rôles qui servent à agir sans recevoir de demandes : ils gèrent une ressource ou traitent les anomalies.
+				agissent: sql<string>`(select json_group_array(r.id) from responsabilite r where exists (select 1 from ressource s where s.geree_par_responsabilite_id = r.id and s.retiree_le is null) or exists (select 1 from responsabilite_droit d where d.responsabilite_id = r.id and d.droit = 'TRAITER_ANOMALIE'))`.as('agissent')
+			})
+			.from(personne)
+			.leftJoin(profil, eq(profil.id, personne.profilId))
+			.where(eq(personne.id, acteur.id))
 	]);
 	// Une personne d'un profil extérieur n'a pas d'astreinte.
 	const exterieur = fiches[0]?.type === 'exterieur';
 	const valides = tenuesValides(lignes);
 	const tient = (garde: (l: (typeof valides)[number]) => boolean) => valides.some(garde);
 
+	const agissent = new Set(JSON.parse(fiches[0]?.agissent ?? '[]') as number[]);
 	const referents = new Map<number, { nom: string; icone: NomIcone }>();
-	for (const l of valides) if (l.type === 'centre' && l.systeme === null) referents.set(l.responsabiliteId, { nom: l.nom, icone: iconeDuRole(l) });
+	for (const l of valides) if (l.type === 'centre' && l.systeme === null && (l.recoit || agissent.has(l.responsabiliteId))) referents.set(l.responsabiliteId, { nom: l.nom, icone: iconeDuRole(l) });
 
 	const liste: Omit<Casquette, 'compte'>[] = [
 		...(tient((l) => l.systeme === 'chef_centre' || l.systeme === 'chef_centre_adjoint') ? [centre] : []),
@@ -198,7 +213,7 @@ export async function accueilDe(base: Base, acteur: Acteur, demandee: string | n
 	const { casquettes, aDecider, reservations, recoivent } = await lire(base, acteur, aujourdhui, maintenant, reglage);
 	const choisie = (casquettes.find((c) => c.id === demandee) ?? casquettes.find((c) => c.compte > 0) ?? casquettes[0])?.id;
 	if (choisie === undefined) return { casquettes, choisie: '', contenu: { type: 'aucune' } };
-	return { casquettes, choisie, contenu: await contenu(base, choisie, aDecider, reservations.get(choisie) ?? [], aujourdhui, recoivent) };
+	return { casquettes, choisie, contenu: await contenu(base, choisie, aDecider, reservations.get(choisie) ?? [], recoivent) };
 }
 
 async function lireADecider(base: Base, aujourdhui: string, reglage?: Reglage): Promise<ADecider[]> {
@@ -292,7 +307,7 @@ const DOMAINES: [Droit, string][][] = [
 
 // Le contenu d'une casquette déjà vérifiée comme tenue.
 // `recoivent` : les rôles tenus qui reçoivent des demandes ; leur casquette mène à toutes leurs demandes.
-async function contenu(base: Base, id: string, aDecider: ADecider[] | null, reservations: ADecider[], aujourdhui: string, recoivent: Set<number>): Promise<ContenuCasquette> {
+async function contenu(base: Base, id: string, aDecider: ADecider[] | null, reservations: ADecider[], recoivent: Set<number>): Promise<ContenuCasquette> {
 	if (id === 'centre') return { type: 'centre', aDecider: aDecider! };
 	if (id === 'astreinte') return { type: 'astreinte' };
 	const [type, numero] = id.split(':') as ['equipe' | 'role' | 'comite', string];
@@ -306,18 +321,5 @@ async function contenu(base: Base, id: string, aDecider: ADecider[] | null, rese
 		return { type: 'role', permet, aDecider: reservations, ...(liens.length ? { liens } : {}) };
 	}
 
-	const lignes = await base
-		.select({ personneId: personne.id, prenom: personne.prenom, nom: personne.nom, role: responsabilite.nom })
-		.from(attribution)
-		.innerJoin(personne, eq(personne.id, attribution.personneId))
-		.innerJoin(responsabilite, eq(responsabilite.id, attribution.responsabiliteId))
-		.where(and(eq(attribution.perimetreType, 'comite'), eq(attribution.perimetreId, Number(numero)), isNull(responsabilite.archiveeLe), enCoursLe(aujourdhui), present))
-		.orderBy(asc(personne.nom), asc(personne.prenom), asc(responsabilite.nom));
-	// Une personne à la fois membre et rapporteur : une seule ligne.
-	const membres = new Map<number, { personneId: number; prenom: string; nom: string; role: string }>();
-	for (const l of lignes) {
-		const deja = membres.get(l.personneId);
-		membres.set(l.personneId, deja ? { ...deja, role: `${deja.role}, ${l.role}` } : l);
-	}
-	return { type: 'comite', membres: [...membres.values()], aDecider: reservations };
+	return { type: 'comite', aDecider: reservations };
 }

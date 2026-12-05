@@ -40,7 +40,7 @@ Un **compte partagé** (profil « Réserve citoyenne »). Il ne voit que les res
 - **Une ressource** : la semaine au téléphone, le mois à l'ordinateur ; ce qui est pris, par qui, son état, et le stock restant par jour.
 - **Réserver** : dates ou créneau, quantité, un mot ; la page dit tout de suite si c'est disponible.
 - **Mes réservations** : à venir et passées, avec leur état ; « Annuler ».
-- **À valider** : les demandes en attente, « Accepter » ou « Refuser » d'un geste, et les réservations acceptées à venir (« Annuler »). Les mêmes demandes sont dans « À décider » de l'Accueil, sur la casquette Amicale ou Référent engins.
+- **À valider** : les demandes en attente, « Accepter » ou « Refuser » d'un geste, et les réservations acceptées à venir (« Annuler »). Les mêmes demandes sont dans « À décider » de l'Accueil, sur la casquette Amicale ou Référent engins (un comité n'a de casquette à l'accueil que s'il gère une ressource, et elle ne montre que ces demandes).
 
 ## Notifications
 

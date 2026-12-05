@@ -1581,7 +1581,7 @@ test.describe('casquettes', () => {
 		await expect(page.getByRole('heading', { level: 2, name: 'Ce que ce rôle permet' })).toBeVisible();
 	});
 
-	test('cinq casquettes : la rangée défile seule, la page ne déborde pas, chacune s’atteint au clavier', async ({ browser, page }) => {
+	test('cinq casquettes : la ligne défile seule, la page ne déborde pas, chacune s’atteint au clavier', async ({ browser, page }) => {
 		const gestion = await (await browser.newContext({ storageState: ETAT_SUPER })).newPage();
 		const agent = await nouvelAgent(gestion);
 		for (const role of ['Chef de garde', 'Référent engins', 'Référent pharmacie', 'Membre de comité']) await nommer(gestion, agent.fiche, role);
@@ -1600,7 +1600,9 @@ test.describe('casquettes', () => {
 		}
 		await page.keyboard.press('Enter');
 		await expect(liens.nth(4)).toHaveAttribute('aria-current', 'true');
-		await expect(page.getByRole('heading', { level: 2, name: 'Membres' })).toBeVisible();
+		// L'Amicale gère du matériel (jeu fictif) : sa casquette ne montre que ses réservations à valider, sans la liste des membres.
+		await expect(page.getByRole('heading', { level: 2, name: 'À décider' }).first()).toBeVisible();
+		await expect(page.getByRole('heading', { level: 2, name: 'Membres' })).toHaveCount(0);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 

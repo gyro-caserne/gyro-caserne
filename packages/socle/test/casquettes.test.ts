@@ -54,7 +54,11 @@ async function jeu() {
 			saisieLe: '2026-01-01'
 		});
 	};
-	return { base, role, idComite, nouvelle, nommer };
+	// Une ressource gérée par un rôle ou un comité : sa casquette sert à agir (réservations à valider).
+	const gerer = async (par: { responsabiliteId?: number; comiteId?: number }, retireeLe: string | null = null) => {
+		await base.insert(ressource).values({ nom: `Ressource ${Math.random()}`, forme: 'jours', stock: 1, icone: 'banc', ouverteReserve: 0, gereeParResponsabiliteId: par.responsabiliteId ?? null, gereeParComiteId: par.comiteId ?? null, retireeLe, creeLe: '2026-01-01T00:00' });
+	};
+	return { base, role, idComite, nouvelle, nommer, gerer };
 }
 
 describe('casquettesDe', () => {
@@ -90,9 +94,10 @@ describe('casquettesDe', () => {
 		expect((await casquettesDe(base, superAdmin, aujourdhui)).map((c) => c.id)).toEqual(['centre']);
 	});
 
-	it('chef de garde, référent pharmacie et membre de l’Amicale : quatre casquettes dans l’ordre', async () => {
-		const { base, role, idComite, nouvelle, nommer } = await jeu();
+	it('chef de garde, référent pharmacie et membre de l’Amicale qui gère du matériel : quatre casquettes dans l’ordre', async () => {
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const alice = await nouvelle('Alice');
+		await gerer({ comiteId: idComite('Amicale') });
 		const [equipe1] = await base.select().from(equipe).where(eq(equipe.nom, 'Équipe 1'));
 		await nommer(alice, role('Membre de comité'), { type: 'comite', id: idComite('Amicale') });
 		await nommer(alice, role('Référent pharmacie'), { type: 'centre' });
@@ -106,9 +111,12 @@ describe('casquettesDe', () => {
 	});
 
 	it('icône d’un rôle selon son nom ; membre et rapporteur d’un même comité : une seule casquette', async () => {
-		const { base, role, idComite, nouvelle, nommer } = await jeu();
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const bruno = await nouvelle('Bruno');
 		const [sport] = await base.insert(responsabilite).values({ nom: 'Référent sport', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await gerer({ responsabiliteId: sport!.id });
+		await gerer({ responsabiliteId: role('Référent technique') });
+		await gerer({ comiteId: idComite('Amicale') });
 		await nommer(bruno, role('Référent engins'), { type: 'centre' });
 		await nommer(bruno, role('Référent technique'), { type: 'centre' });
 		await nommer(bruno, sport!.id, { type: 'centre' });
@@ -125,10 +133,12 @@ describe('casquettesDe', () => {
 	});
 
 	it('icône d’un rôle : celle choisie, sinon celle de son modèle, sinon selon le nom', async () => {
-		const { base, role, nouvelle, nommer } = await jeu();
+		const { base, role, nouvelle, nommer, gerer } = await jeu();
 		const bruno = await nouvelle('Bruno');
 		const [a] = await base.insert(responsabilite).values({ nom: 'Référent engins 2', nature: 'mission', typePerimetre: 'centre', modele: 'referent_pharmacie', icone: 'ballon' }).returning();
 		const [b] = await base.insert(responsabilite).values({ nom: 'Référent engins 3', nature: 'mission', typePerimetre: 'centre', modele: 'referent_pharmacie' }).returning();
+		await gerer({ responsabiliteId: a!.id });
+		await gerer({ responsabiliteId: b!.id });
 		await nommer(bruno, a!.id, { type: 'centre' });
 		await nommer(bruno, b!.id, { type: 'centre' });
 		await nommer(bruno, role('Référent engins'), { type: 'centre' });
@@ -141,8 +151,9 @@ describe('casquettesDe', () => {
 	});
 
 	it('ignore une attribution passée ou à venir, un rôle archivé et un comité dissous', async () => {
-		const { base, role, idComite, nouvelle, nommer } = await jeu();
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const id = await nouvelle('Chloé');
+		await gerer({ comiteId: idComite('Amicale') });
 		await nommer(id, role('Référent pharmacie'), { type: 'centre' }, { debut: '2025-01-01', fin: '2025-12-31' });
 		await nommer(id, role('Chef de centre'), { type: 'centre' }, { debut: '2027-01-01' });
 		await nommer(id, role('Référent engins'), { type: 'centre' });
@@ -150,6 +161,42 @@ describe('casquettesDe', () => {
 		await nommer(id, role('Membre de comité'), { type: 'comite', id: idComite('Amicale') });
 		await base.update(comite).set({ dissousLe: '2026-06-01' }).where(eq(comite.id, idComite('Amicale')));
 		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.id)).toEqual(['astreinte']);
+	});
+});
+
+describe('casquettesDe : seulement celles qui servent à agir', () => {
+	it('un rôle reste s’il reçoit des demandes, gère une ressource ou traite les anomalies ; sinon il n’a pas de casquette', async () => {
+		const { base, role, nouvelle, nommer, gerer } = await jeu();
+		const id = await nouvelle('Bruno');
+		const [anomalies] = await base.insert(responsabilite).values({ nom: 'Référent anomalies', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: anomalies!.id, droit: 'TRAITER_ANOMALIE' });
+		const [salle] = await base.insert(responsabilite).values({ nom: 'Référent salle', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await gerer({ responsabiliteId: salle!.id });
+		const [ancienne] = await base.insert(responsabilite).values({ nom: 'Référent ancienne salle', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await gerer({ responsabiliteId: ancienne!.id }, '2026-06-01');
+		for (const r of [role('Référent habillement'), role('Référent technique'), anomalies!.id, salle!.id, ancienne!.id]) await nommer(id, r, { type: 'centre' });
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.nom)).toEqual(['Mon astreinte', 'Référent anomalies', 'Référent habillement', 'Référent salle']);
+		// Demandé par l'adresse, un rôle sans casquette ne s'ouvre pas.
+		expect(await accueilDe(base, acteur(id), `role:${role('Référent technique')}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).toMatchObject({ choisie: 'astreinte' });
+	});
+
+	it('le référent engins sans demandes garde sa casquette : il traite les anomalies', async () => {
+		const { base, role, nouvelle, nommer } = await jeu();
+		const id = await nouvelle('Erwan');
+		await base.update(responsabilite).set({ demandes: null }).where(eq(responsabilite.id, role('Référent engins')));
+		await nommer(id, role('Référent engins'), { type: 'centre' });
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.nom)).toEqual(['Mon astreinte', 'Référent engins']);
+	});
+
+	it('un comité n’a de casquette que s’il gère une ressource (non retirée)', async () => {
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
+		const id = await nouvelle('Alice');
+		await nommer(id, role('Membre de comité'), { type: 'comite', id: idComite('Amicale') });
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.id)).toEqual(['astreinte']);
+		await gerer({ comiteId: idComite('Amicale') }, '2026-06-01');
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.id)).toEqual(['astreinte']);
+		await gerer({ comiteId: idComite('Amicale') });
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.id)).toEqual(['astreinte', `comite:${idComite('Amicale')}`]);
 	});
 });
 
@@ -252,8 +299,9 @@ describe('aDecider', () => {
 
 describe('accueilDe', () => {
 	it('rôle : ce qu’il permet, en phrases', async () => {
-		const { base, role, nouvelle, nommer } = await jeu();
+		const { base, role, nouvelle, nommer, gerer } = await jeu();
 		const id = await nouvelle('Bruno');
+		await gerer({ responsabiliteId: role('Référent technique') });
 		await nommer(id, role('Référent engins'), { type: 'centre' });
 		await nommer(id, role('Référent technique'), { type: 'centre' });
 		expect((await accueilDe(base, acteur(id), `role:${role('Référent engins')}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu).toEqual({
@@ -271,7 +319,7 @@ describe('accueilDe', () => {
 	});
 
 	it('rôle : rien n’est dit des droits sans effet (motifs d’absence, annuaire)', async () => {
-		const { base, role, nouvelle, nommer } = await jeu();
+		const { base, role, nouvelle, nommer, gerer } = await jeu();
 		const id = await nouvelle('Bruno');
 		const permet = async (r: number) => ((await accueilDe(base, acteur(id), `role:${r}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet;
 		await base.insert(responsabiliteDroit).values({ responsabiliteId: role('Référent engins'), droit: 'VOIR_MOTIFS_ABSENCE' });
@@ -282,42 +330,33 @@ describe('accueilDe', () => {
 			{ responsabiliteId: seul!.id, droit: 'VOIR_MOTIFS_ABSENCE' },
 			{ responsabiliteId: seul!.id, droit: 'VOIR_ANNUAIRE' }
 		]);
+		await gerer({ responsabiliteId: seul!.id });
 		await nommer(id, seul!.id, { type: 'centre' });
 		expect(await permet(seul!.id)).toEqual([]);
 	});
 
 	it('rôle : le suivi des activités du planning est dit', async () => {
-		const { base, nouvelle, nommer } = await jeu();
+		const { base, nouvelle, nommer, gerer } = await jeu();
 		const id = await nouvelle('Bruno');
 		const [suivi] = await base.insert(responsabilite).values({ nom: 'Suivi des activités', nature: 'mission', typePerimetre: 'centre' }).returning();
 		await base.insert(responsabiliteDroit).values({ responsabiliteId: suivi!.id, droit: 'SUIVRE_PLANNING' });
+		await gerer({ responsabiliteId: suivi!.id });
 		await nommer(id, suivi!.id, { type: 'centre' });
 		expect(((await accueilDe(base, acteur(id), `role:${suivi!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Suivre les activités du planning.']);
 	});
 
-	it('comité : membres en cours avec leur rôle, sans les partis', async () => {
-		const { base, role, idComite, nouvelle, nommer } = await jeu();
+	it('comité : seulement ses réservations à valider, sans la liste des membres (elle est dans Qui fait quoi)', async () => {
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const alice = await nouvelle('Alice');
-		const bruno = await nouvelle('Bruno');
-		const ancien = await nouvelle('Ancien');
-		const parti = await nouvelle('Parti', { statut: 'parti' });
-		const amicale = { type: 'comite' as const, id: idComite('Amicale') };
-		await nommer(alice, role('Membre de comité'), amicale);
-		await nommer(bruno, role('Rapporteur de comité'), amicale);
-		await nommer(ancien, role('Membre de comité'), amicale, { debut: '2025-01-01', fin: '2025-12-31' });
-		await nommer(parti, role('Membre de comité'), amicale);
-		expect((await accueilDe(base, acteur(alice), `comite:${amicale.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu).toEqual({
-			type: 'comite',
-			membres: [
-				{ personneId: alice, prenom: 'Alice', nom: 'Test', role: 'Membre de comité' },
-				{ personneId: bruno, prenom: 'Bruno', nom: 'Test', role: 'Rapporteur de comité' }
-			],
-			aDecider: []
-		});
+		const amicale = idComite('Amicale');
+		await gerer({ comiteId: amicale });
+		await nommer(alice, role('Membre de comité'), { type: 'comite', id: amicale });
+		expect((await accueilDe(base, acteur(alice), `comite:${amicale}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu).toEqual({ type: 'comite', aDecider: [] });
 	});
 
 	it('un comité dont on n’est pas membre, ou dissous, ne s’ouvre pas', async () => {
-		const { base, role, idComite, nouvelle, nommer } = await jeu();
+		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
+		await gerer({ comiteId: idComite('Amicale') });
 		const alice = await nouvelle('Alice');
 		const bruno = await nouvelle('Bruno');
 		await nommer(bruno, role('Membre de comité'), { type: 'comite', id: idComite('Amicale') });

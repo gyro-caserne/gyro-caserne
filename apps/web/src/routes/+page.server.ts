@@ -22,6 +22,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// La météo et la vigilance du centre (relevés de la tâche planifiée).
 		relevesDe(base, maintenant)
 	]);
+	// Une casquette inconnue ou non tenue dans l'adresse : l'adresse sans elle.
+	if (url.searchParams.has('casquette') && accueil.choisie !== url.searchParams.get('casquette')) {
+		const propre = new URLSearchParams(url.searchParams);
+		propre.delete('casquette');
+		redirect(303, `/${propre.size ? `?${propre}` : ''}`);
+	}
 	// Les nouveautés montrent la pastille de leur mur : lue seulement s'il y en a.
 	const apercus = aNePasManquer.nouveautes.length > 0 ? await apercusDesMurs(base, acteur, aujourdhuiParis()) : [];
 	const nouveautes = aNePasManquer.nouveautes.map((n) => {

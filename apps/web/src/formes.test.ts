@@ -59,7 +59,9 @@ describe('formes', () => {
 
 	it('les choix en blocs segmentés : vues du Planning, casquettes, Murs | Messages, réponses Présent / Absent / Incertain, onglets des remplacements', () => {
 		expect(source('routes/planning/+page.svelte')).toMatch(/<nav class="segments vues" aria-label="Vue du planning">/);
-		expect(source('lib/ui/Casquettes.svelte')).toMatch(/<ul role="list" class="segments">/);
+		// Au-delà de trois casquettes, la ligne qui défile (filtres-defilants) plutôt qu'un bloc écrasé.
+		expect(source('lib/ui/Casquettes.svelte')).toMatch(/<ul role="list" class=\{defile \? 'filtres-defilants casquettes-defilantes' : 'segments'\} bind:this=\{ligne\}>/);
+		expect(source('lib/ui/Casquettes.svelte')).toMatch(/afterNavigate\(\(\) => montrerCouranteDeCote\(ligne\)\)/);
 		expect(source('lib/ui/FiltresEchanges.svelte')).toMatch(/<nav class="segments filtres" aria-label="Filtrer les échanges">/);
 		expect(source('routes/remplacements/+page.svelte')).toMatch(/<nav class="segments onglets" aria-label="Remplacements">/);
 		expect(source('lib/ui/ANePasManquer.svelte')).toMatch(/role="group"[^>]*class="segments boutons"/);

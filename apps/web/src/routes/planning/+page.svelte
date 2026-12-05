@@ -94,6 +94,8 @@
 	};
 </script>
 
+{#snippet fleches()}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.remplacer} /></svg>{/snippet}
+
 <svelte:head>
 	<title>Planning {p.annee}</title>
 </svelte:head>
@@ -120,9 +122,13 @@
 		<!-- Au-dessus du calendrier : la vue Année est longue, et les remplacements restent à portée, avec ou sans astreinte. -->
 		<div class="acces">
 			{#if carte}<CarteAstreinte a={carte} maintenant={m} remplacants={carte.mienne && p.publiee ? remplacantsCourts(carte, p.remplacements, m) : []} />{/if}
-			<a class="remplacements" href="/remplacements"
-				><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.echanges} /></svg>Remplacements{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a
-			>
+			<div class="boutons-remplacements">
+				<!-- La carte de mon astreinte a déjà « Me faire remplacer » : on ne le répète pas. -->
+				{#if mode === 'moi' && !carte?.mienne}
+					<a class="lien-secondaire remplacements" href="/remplacements/demander"><span class="remplacements-libelle">{@render fleches()}Me faire remplacer</span></a>
+				{/if}
+				<a class="lien-secondaire remplacements" href="/remplacements"><span class="remplacements-libelle">{@render fleches()}Remplacements</span>{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a>
+			</div>
 		</div>
 
 		<div class="colonnes" class:seule={!aVenir}>
@@ -223,20 +229,29 @@
 		display: grid;
 		gap: var(--espace-8);
 	}
+	/* Deux boutons à parts égales sur une ligne ; le compteur passe sous le libellé s'il manque la place, l'icône reste devant. */
+	.boutons-remplacements {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--espace-8);
+	}
 	.remplacements {
-		justify-self: start;
 		min-height: var(--cible);
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--espace-4) var(--espace-8);
+		padding: var(--espace-6) var(--espace-8);
+		font-size: var(--texte-15);
+	}
+	/* Seul, « Remplacements » prend toute la ligne. */
+	.remplacements:only-child {
+		grid-column: 1 / -1;
+	}
+	.remplacements-libelle {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--espace-8);
-		padding: 0 var(--espace-12);
-		border: 1px solid var(--trait);
-		border-radius: var(--rayon-bouton);
-		background: var(--surface);
-		color: var(--encre);
-		font-size: var(--texte-15);
-		font-weight: 600;
-		text-decoration: none;
+		gap: var(--espace-6);
+		white-space: nowrap;
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.remplacements:hover {
@@ -246,6 +261,9 @@
 	@media (min-width: 1024px) {
 		.vues {
 			max-width: 32rem;
+		}
+		.boutons-remplacements {
+			display: flex;
 		}
 		.acces {
 			grid-template-columns: minmax(0, 1fr) auto;

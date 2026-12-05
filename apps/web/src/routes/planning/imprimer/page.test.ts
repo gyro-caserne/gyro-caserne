@@ -73,9 +73,23 @@ describe('imprimer l’année', () => {
 		expect(source).toMatch(/print-color-adjust: exact/);
 	});
 
-	it('A4 ou A3, toujours en paysage : le choix au-dessus du bouton, gardé dans l’adresse ; en A3 la feuille et le texte sont plus grands', () => {
+	it('une seule ligne sous le retour : « Format » et le choix A4 ou A3 à gauche, le bouton à droite ; la phrase sur Safari dessous, alignée à gauche', () => {
+		const html = page(publiee);
+		const ligne = html.match(/<div class="impression-ligne[^"]*">([\s\S]*?)<\/button>/)?.[1] ?? '';
+		expect(ligne).toMatch(/<span[^>]*id="impression-format-titre"[^>]*>Format<\/span>[\s\S]*?<ul[^>]*class="segments impression-format[^"]*"[^>]*aria-labelledby="impression-format-titre"[\s\S]*?<\/ul>[\s\S]*?<button[^>]*>Imprimer ou enregistrer en PDF/);
+		// Le retour au planning reste au-dessus, hors de la ligne.
+		expect(html.indexOf('href="/planning?annee=2026&amp;vue=annee"')).toBeLessThan(html.indexOf('impression-ligne'));
+		// La phrase sur Safari après la ligne, pas dans la colonne du bouton ; rien n'est aligné à droite.
+		expect(source).toMatch(/<\/div>\s*\{#if voie !== 'imprimer'\}\s*<p class="impression-repli" id="impression-safari">/);
+		expect(source).not.toContain('impression-iphone');
+		expect(source).not.toMatch(/\.impression-(repli|actions) \{[^}]*(text-align: right|align-items: flex-end)/);
+		// À l'étroit, le bouton passe sous le choix, à gauche.
+		expect(source).toMatch(/\.impression-ligne \{[^}]*flex-wrap: wrap;[^}]*justify-content: space-between;/);
+	});
+
+	it('A4 ou A3, toujours en paysage : le choix avant le bouton, gardé dans l’adresse ; en A3 la feuille et le texte sont plus grands', () => {
 		const a4 = page(publiee);
-		expect(a4).toMatch(/<ul[^>]*class="segments impression-format[^"]*"[^>]*aria-label="Format de la feuille"[\s\S]*?<\/ul>[\s\S]*?Imprimer ou enregistrer en PDF/);
+		expect(a4).toMatch(/<ul[^>]*class="segments impression-format[^"]*"[\s\S]*?<\/ul>[\s\S]*?Imprimer ou enregistrer en PDF/);
 		expect(a4).toMatch(/<a href="\?annee=2026&amp;format=a4"[^>]*aria-current="true"[^>]*>A4<\/a>/);
 		expect(a4).toMatch(/<a href="\?annee=2026&amp;format=a3"(?![^>]*aria-current)[^>]*>A3<\/a>/);
 		expect(tete(publiee)).toMatch(/@page \{ size: A4 landscape; \}/);

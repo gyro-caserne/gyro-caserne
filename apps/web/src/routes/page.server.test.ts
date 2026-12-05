@@ -32,6 +32,13 @@ describe('load de /', () => {
 		await expect(appeler({ acteur: null, base })).rejects.toMatchObject({ status: 303, location: '/connexion' });
 	});
 
+	it('une casquette inconnue ou non tenue dans l’adresse : retour à l’adresse sans elle', async () => {
+		const { base, alice } = await jeu();
+		await expect(appeler({ acteur: alice, base }, '?casquette=comite:999')).rejects.toMatchObject({ status: 303, location: '/' });
+		await expect(appeler({ acteur: alice, base }, '?casquette=role:1&x=1')).rejects.toMatchObject({ status: 303, location: '/?x=1' });
+		await expect(appeler({ acteur: alice, base }, '?casquette=astreinte')).resolves.toMatchObject({ choisie: 'astreinte' });
+	});
+
 	it('agent sans rôle : prénom et « Mon astreinte » seule', async () => {
 		const { base, alice } = await jeu();
 		expect(await appeler({ acteur: alice, base })).toEqual({
@@ -138,11 +145,11 @@ describe('load de /', () => {
 		expect(await appeler({ acteur: alice, base })).toMatchObject({ choisie: `equipe:${equipe1!.id}`, contenu: { type: 'equipe' } });
 	});
 
-	it('?casquette choisit parmi les casquettes tenues, sinon le défaut', async () => {
+	it('?casquette choisit parmi les casquettes tenues ; une autre ramène à l’adresse sans elle', async () => {
 		const { base, alice, nommer } = await jeu();
 		const pharmacie = await nommer('Référent pharmacie', { type: 'centre' });
 		expect(await appeler({ acteur: alice, base }, `?casquette=role:${pharmacie}`)).toMatchObject({ choisie: `role:${pharmacie}`, contenu: { type: 'role', permet: ['Gérer le stock et la pharmacie.'] } });
-		expect(await appeler({ acteur: alice, base }, '?casquette=centre')).toMatchObject({ choisie: 'astreinte' });
+		await expect(appeler({ acteur: alice, base }, '?casquette=centre')).rejects.toMatchObject({ status: 303, location: '/' });
 	});
 
 	it('chef de centre avec 150 agents : 50 requêtes au plus', async () => {
