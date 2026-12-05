@@ -86,23 +86,26 @@
 	<div class="impression-actions">
 		<Retour href={retour} libelle="Planning" />
 		{#if data.publiee}
-			<div class="impression-commandes">
-				<ul class="segments impression-format" role="list" aria-label="Format de la feuille">
-					{#each FORMATS as f (f)}
-						<li><a href="?annee={data.annee}&format={f}" aria-current={format === f ? 'true' : undefined} onclick={(e) => choisirFormat(e, f)}>{f.toUpperCase()}</a></li>
-					{/each}
-				</ul>
+			<div class="impression-ligne">
+				<div class="impression-choix">
+					<span class="impression-format-titre" id="impression-format-titre">Format</span>
+					<ul class="segments impression-format" role="list" aria-labelledby="impression-format-titre">
+						{#each FORMATS as f (f)}
+							<li><a href="?annee={data.annee}&format={f}" aria-current={format === f ? 'true' : undefined} onclick={(e) => choisirFormat(e, f)}>{f.toUpperCase()}</a></li>
+						{/each}
+					</ul>
+				</div>
 				{#if voie === 'imprimer'}
 					<Bouton onclick={() => window.print()}>Imprimer ou enregistrer en PDF</Bouton>
 				{:else}
-					<div class="impression-iphone">
-						<Bouton onclick={voie === 'partager' ? partager : copier} decrit="impression-safari">{voie === 'partager' ? 'Partager la page' : 'Copier le lien'}</Bouton>
-						<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>
-						<p class="impression-copie" role="status">{annonce}</p>
-					</div>
+					<Bouton onclick={voie === 'partager' ? partager : copier} decrit="impression-safari">{voie === 'partager' ? 'Partager la page' : 'Copier le lien'}</Bouton>
 				{/if}
-				<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
 			</div>
+			{#if voie !== 'imprimer'}
+				<p class="impression-repli" id="impression-safari">Ouvrez cette page dans Safari pour l’imprimer. Safari peut vous demander de vous connecter.</p>
+				<p class="impression-copie" role="status">{annonce}</p>
+			{/if}
+			<noscript><p class="impression-repli">Utilisez la commande Imprimer de votre navigateur.</p></noscript>
 		{/if}
 	</div>
 
@@ -170,12 +173,28 @@
 		gap: var(--espace-16);
 		max-width: var(--largeur-page);
 	}
+	/* Le retour, puis une ligne : le format à gauche, le bouton à droite. À l'étroit, le bouton passe dessous, à gauche. */
 	.impression-actions {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--espace-8);
+	}
+	.impression-ligne {
+		align-self: stretch;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
+		gap: var(--espace-12) var(--espace-16);
+	}
+	.impression-choix {
+		display: flex;
+		align-items: center;
 		gap: var(--espace-12);
+	}
+	.impression-format-titre {
+		font-weight: 600;
 	}
 	.impression-tete {
 		display: flex;
@@ -203,24 +222,8 @@
 		color: var(--doux);
 		font-size: var(--texte-14);
 	}
-	/* À droite de « Planning » : le format au-dessus du bouton d'impression (ou de partage, sur iPhone), la phrase dessous. */
-	.impression-commandes {
-		margin-left: auto;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: var(--espace-8);
-		max-width: 100%;
-	}
 	.impression-format {
-		width: 12rem;
-	}
-	.impression-iphone {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: var(--espace-4);
-		text-align: right;
+		width: 10rem;
 	}
 	/* Vide, la zone d'annonce ne prend aucune place. */
 	.impression-copie {
