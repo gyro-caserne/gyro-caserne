@@ -8,8 +8,12 @@
 	import { texteSuivi } from '#lib/murs/modification.ts';
 	import type { Personne } from '@gyro-caserne/socle';
 	import Bouton from '#lib/ui/Bouton.svelte';
+	import ChampPhoto from '#lib/ui/ChampPhoto.svelte';
 	import Compteur from '#lib/ui/Compteur.svelte';
+	import PhotosCommentaire from '#lib/ui/PhotosCommentaire.svelte';
 	import Publication from '#lib/ui/Publication.svelte';
+	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
+	import { PHOTOS_COMMENTAIRE_MAX } from '@gyro-caserne/socle';
 
 	let { data, form } = $props();
 
@@ -68,11 +72,35 @@
 	let champ = $state<HTMLTextAreaElement>();
 	// svelte-ignore state_referenced_locally
 	let commentaire = $state(retour?.valeurs?.texte ?? '');
-	const surCommentaire: SubmitFunction = () => async ({ result, update }) => {
-		await update();
-		await tick();
-		if (result.type === 'failure') champ?.focus();
-		else if (result.type === 'success') (document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
+	// Ses photos (2 au plus) sont réduites avant l'envoi ; trop nombreuses ou illisibles, l'envoi s'arrête sur le champ.
+	let champPhotos = $state<HTMLInputElement>();
+	let erreurPhotos = $state('');
+	// Publié : le champ des photos repart vide.
+	let tour = $state(0);
+	const surCommentaire: SubmitFunction = async ({ formData, cancel }) => {
+		erreurPhotos = '';
+		const fichiers = formData.getAll('photos').filter((f): f is File => typeof f !== 'string' && f.size > 0);
+		formData.delete('photos');
+		try {
+			if (fichiers.length > PHOTOS_COMMENTAIRE_MAX) throw new Error(`${PHOTOS_COMMENTAIRE_MAX} photos au plus`);
+			for (const [i, f] of fichiers.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
+		} catch (e) {
+			erreurPhotos = e instanceof Error ? `${e.message}.` : 'Photo illisible.';
+			cancel();
+			await tick();
+			champPhotos?.focus();
+			return;
+		}
+		return async ({ result, update }) => {
+			await update();
+			await tick();
+			if (result.type === 'failure') champ?.focus();
+			else if (result.type === 'success') {
+				tour++;
+				await tick();
+				(document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
+			}
+		};
 	};
 	// Relance faite : le bouton laisse place à la trace du jour, qui prend le focus ; sinon (refus), le focus reste au bouton.
 	const surRelance: SubmitFunction = () => async ({ update }) => {
@@ -108,6 +136,7 @@
 				<li id="commentaire-{c.id}" tabindex="-1">
 					<p><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span></p>
 					<p class="texte">{c.texte}</p>
+					<PhotosCommentaire photos={c.photos} auteur={nom(c.auteur)} />
 					{#if c.supprimable}
 						<form method="POST" action="?/supprimerCommentaire" use:enhance={surSuppression}>
 							<input type="hidden" name="id" value={p.id} />
@@ -129,11 +158,14 @@
 	{:else if p.commentairesFermes}
 		<p class="doux">Les commentaires sont fermés.</p>
 	{:else}
-		<form method="POST" action="?/commenter" id="commenter" class="formulaire" use:enhance={surCommentaire}>
+		<form method="POST" action="?/commenter" id="commenter" class="formulaire" enctype="multipart/form-data" use:enhance={surCommentaire}>
 			<input type="hidden" name="id" value={p.id} />
 			<label for="texte-commentaire">Votre commentaire</label>
 			<textarea id="texte-commentaire" name="texte" rows="3" maxlength="2000" required aria-describedby="texte-commentaire-compteur" bind:this={champ} bind:value={commentaire}></textarea>
 			<Compteur id="texte-commentaire-compteur" valeur={commentaire} max={2000} />
+			{#key tour}
+				<ChampPhoto bind:champ={champPhotos} id="commenter-photos" name="photos" libelle="Photos" aide="{PHOTOS_COMMENTAIRE_MAX} au plus. Elles sont réduites avant l’envoi." appel="Ajouter des photos" accept="image/jpeg,image/webp,image/*" multiple erreur={erreurPhotos || undefined} />
+			{/key}
 			<Bouton type="submit">Commenter</Bouton>
 		</form>
 	{/if}

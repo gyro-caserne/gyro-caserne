@@ -104,6 +104,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Commentaire trop long': { texte: 'Le commentaire ne peut pas dépasser 2 000 caractères.' },
 	'Commentaires fermés': { texte: 'Les commentaires sont fermés.' },
 	'Commentaire inconnu': { texte: 'Ce commentaire n’existe plus.' },
+	'2 photos au plus': { texte: '2 photos au plus.' },
 	'Réponse inconnue': { texte: 'Choisissez une réponse.' },
 	'Sondage pas encore ouvert': { texte: 'Ce sondage n’est pas encore ouvert.' },
 	'Sondage fermé': { texte: 'Ce sondage est fermé.' },

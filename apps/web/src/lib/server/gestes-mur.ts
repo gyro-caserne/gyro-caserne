@@ -11,12 +11,13 @@ import {
 	publication,
 	repondreEvenement,
 	supprimerCommentaire,
+	TAILLE_PHOTO_MAX,
 	voter,
 	type Acteur
 } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { enArrierePlan } from './notifier.ts';
-import { echecMur, exigerActeur, type Reponse, type Valeurs } from './formulaire-mur.ts';
+import { echecMur, envoiTropLourd, exigerActeur, type Reponse, type Valeurs } from './formulaire-mur.ts';
 
 // Sans mur (depuis l'accueil), toute publication que le socle permet de viser.
 type Requete = { locals: App.Locals; params: { mur?: string; id?: string }; request: Request };
@@ -58,22 +59,30 @@ const LIBELLES = { present: 'présent', absent: 'absent', incertain: 'incertain'
 
 // Les gestes sur une publication, depuis son mur ou sa page.
 export const gestes = {
-	commenter: (r: Requete) =>
-		surPublication(
+	// Avec 2 photos au plus, réduites dans le navigateur ; un envoi trop lourd est refusé avant d'être lu.
+	commenter: (r: Requete) => {
+		exigerActeur(r.locals);
+		if (envoiTropLourd(r.request)) return fail<Reponse>(413, { cible: `publication:${r.params.id ?? ''}`, message: 'Envoi trop lourd, 2 photos de 200 Ko au plus.' });
+		return surPublication(
 			r,
 			async (acteur, id, f) => {
-				const nouveau = await commenter(r.locals.base, acteur, id, texte(f, 'texte'), maintenantParis());
+				const fichiers = f.getAll('photos').filter((v): v is File => typeof v !== 'string' && v.size > 0);
+				// Une photo envoyée sans réduction (sans JavaScript) est refusée avant d'être copiée pour le socle.
+				if (fichiers.some((p) => p.size > TAILLE_PHOTO_MAX)) throw new DonneeInvalide('Photo trop lourde (200 Ko au plus)');
+				const photos = await Promise.all(fichiers.map(async (p) => ({ type: p.type, donnees: new Uint8Array(await p.arrayBuffer()) })));
+				const nouveau = await commenter(r.locals.base, acteur, id, texte(f, 'texte'), maintenantParis(), { basePhotos: r.locals.basePhotos, photos });
 				enArrierePlan(r.locals, () => notifierCommentaire(r.locals.base, nouveau, maintenantParis()));
 				return { succes: 'Commentaire publié.', id: nouveau };
 			},
 			(f) => ({ texte: texte(f, 'texte') })
-		),
+		);
+	},
 	supprimerCommentaire: (r: Requete) =>
 		surPublication(r, async (acteur, id, f) => {
 			const idCommentaire = entier(f, 'commentaire');
 			const [ligne] = idCommentaire === null ? [] : await r.locals.base.select({ publicationId: commentaire.publicationId }).from(commentaire).where(eq(commentaire.id, idCommentaire));
 			if (ligne?.publicationId !== id) throw new DonneeInvalide('Commentaire inconnu');
-			await supprimerCommentaire(r.locals.base, acteur, idCommentaire!, maintenantParis());
+			await supprimerCommentaire(r.locals.base, acteur, idCommentaire!, maintenantParis(), r.locals.basePhotos);
 			return 'Commentaire supprimé.';
 		}),
 	aimer: (r: Requete) =>

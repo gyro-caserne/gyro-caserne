@@ -248,7 +248,7 @@ describe('page d’un mur', () => {
 
 describe('gestes sur une publication', () => {
 	const agir = (p: PublicationVue, data: Record<string, unknown> = {}) => html({ publications: [p], estPersonne: true, ...data });
-	const commentaire = (id: number, texte: string) => ({ id, auteur: { prenom: 'Bruno', nom: 'Petit' }, texte, creeLe: '2026-10-28T15:00', supprimable: false });
+	const commentaire = (id: number, texte: string, photos: number[] = []) => ({ id, auteur: { prenom: 'Bruno', nom: 'Petit' }, texte, creeLe: '2026-10-28T15:00', supprimable: false, photos });
 
 	it('« J’aime » : bouton à bascule avec le nombre ; en texte pour qui ne peut pas agir', () => {
 		const aime = agir(pub({ jaime: 3, jaimeParMoi: true }));
@@ -266,6 +266,10 @@ describe('gestes sur une publication', () => {
 		expect(page).toContain('Bruno Petit');
 		expect(page).toMatch(/href="\/echanges\/vie\/1"[^>]*>Voir les 5 commentaires/);
 		expect(agir(pub({ commentaires: 1, derniersCommentaires: [commentaire(4, 'Seul')] }))).toMatch(/href="\/echanges\/vie\/1#commenter"[^>]*>Commenter/);
+		// Les photos d'un commentaire, en petit, une galerie à part de celle de la publication.
+		const avecPhotos = agir(pub({ commentaires: 1, photos: [3], derniersCommentaires: [commentaire(4, 'Vu', [8])] }));
+		expect(avecPhotos.match(/data-galerie/g)).toHaveLength(2);
+		expect(avecPhotos).toMatch(/<ul class="commentaire-photos[^"]*" data-galerie="">(<!--[^>]*-->|\s)*<li><a href="\/echanges\/photo\/8" data-visionneuse/);
 		const fermes = agir(pub({ commentairesFermes: true }));
 		expect(fermes).not.toContain('>Commenter<');
 		expect(fermes).toContain('commentaires fermés');

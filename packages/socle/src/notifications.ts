@@ -116,7 +116,8 @@ function ecrireFil(base: Base, ids: number[], publicationId: number, commentaire
 				commentaireId: sql<number | null>`${commentaireId}`.as('commentaire_id'),
 				creeLe: sql<string>`${maintenant}`.as('cree_le'),
 				lueLe: sql<string | null>`null`.as('lue_le'),
-				relancePar: sql<number | null>`${relancePar}`.as('relance_par')
+				relancePar: sql<number | null>`${relancePar}`.as('relance_par'),
+				mention: sql<number>`0`.as('mention')
 			})
 			.from(personne)
 			.where(and(inArray(personne.id, parmi(ids)), si))

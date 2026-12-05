@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { aujourdhuiParis, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
-import { commentaire, commenter, fermerCommentaires, jaime, journal, personne, priseConnaissance, publication, publier, reponseEvenement, voteSondage } from '@gyro-caserne/socle';
-import { envoyer, locaux, preparer } from '../de-test.ts';
+import { commentaire, commenter, fermerCommentaires, jaime, journal, personne, photoPublication, priseConnaissance, publication, publier, remplissagePhotos, reponseEvenement, voteSondage } from '@gyro-caserne/socle';
+import { envoyer, jpeg, locaux, preparer, requeteFormulaire } from '../de-test.ts';
 import { actions, load } from './+page.server';
 
 const datesSondage = (m: string) => ({ ouverture: m.slice(0, 16), cloture: septJoursPlusTard(m) });
@@ -86,6 +86,27 @@ describe('interactions', () => {
 		expect(await agir('commenter', locaux(base, bruno), 'vie', [['id', id], ['texte', 'x'.repeat(2001)]])).toMatchObject({ status: 400, data: { message: 'Le commentaire ne peut pas dépasser 2 000 caractères.', valeurs: { texte: 'x'.repeat(2001) } } });
 		await fermerCommentaires(base, alice, Number(id), true, maintenantParis());
 		expect(await agir('commenter', locaux(base, bruno), 'vie', [['id', id], ['texte', 'Encore']])).toMatchObject({ status: 400, data: { message: 'Les commentaires sont fermés.', valeurs: { texte: 'Encore' } } });
+	});
+
+	it('commenter avec des photos : 2 au plus, 200 Ko chacune ; supprimé, le commentaire emporte ses photos', async () => {
+		const { base, alice, bruno } = await preparer();
+		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Bonjour' }, maintenantParis()));
+		expect(await agir('commenter', locaux(base, bruno), 'vie', [['id', id], ['texte', 'Trois'], ['photos', jpeg()], ['photos', jpeg()], ['photos', jpeg()]])).toMatchObject({ status: 400, data: { message: '2 photos au plus.', valeurs: { texte: 'Trois' } } });
+		expect(await agir('commenter', locaux(base, bruno), 'vie', [['id', id], ['texte', 'Lourde'], ['photos', jpeg(201 * 1024)]])).toMatchObject({ status: 400, data: { message: 'Photo trop lourde, 200 Ko au plus.' } });
+		const fait = await agir('commenter', locaux(base, bruno), 'vie', [['id', id], ['texte', 'Regardez'], ['photos', jpeg()], ['photos', jpeg(2000)], ['photos', new File([], '')]]);
+		expect(fait).toMatchObject({ succes: 'Commentaire publié.' });
+		expect((await base.select().from(photoPublication)).map((p) => [p.commentaireId, p.ordre])).toEqual([
+			[fait.id, 0],
+			[fait.id, 1]
+		]);
+		expect((await remplissagePhotos(base.photos)).octets).toBe(3000);
+		// Trop lourd avant même d'être lu.
+		const requete = await requeteFormulaire([['id', id], ['texte', 'Énorme'], ['photos', jpeg(3 * 1024 * 1024)]]);
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		expect(await (actions.commenter as any)({ locals: locaux(base, bruno), params: { mur: 'vie' }, request: requete })).toMatchObject({ status: 413 });
+		expect(await agir('supprimerCommentaire', locaux(base, bruno), 'vie', [['id', id], ['commentaire', String(fait.id)]])).toMatchObject({ succes: 'Commentaire supprimé.' });
+		expect(await base.select().from(photoPublication)).toHaveLength(0);
+		expect((await remplissagePhotos(base.photos)).octets).toBe(0);
 	});
 
 	it('supprimer un commentaire : son auteur ou un modérateur, pas un autre agent ; jamais celui d’une autre publication', async () => {

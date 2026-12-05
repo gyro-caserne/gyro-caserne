@@ -10,6 +10,7 @@
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import { aReplier, surveillerRepli } from './repli.ts';
 	import Pastille from './Pastille.svelte';
+	import PhotosCommentaire from './PhotosCommentaire.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
 	import Visage from './Visage.svelte';
@@ -253,7 +254,7 @@
 		{#if !seule && p.derniersCommentaires.length > 0}
 			<ul class="commentaires" aria-label="Derniers commentaires">
 				{#each p.derniersCommentaires as c (c.id)}
-					<li><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span><p class="texte">{c.texte}</p></li>
+					<li><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span><p class="texte">{c.texte}</p><PhotosCommentaire photos={c.photos} auteur={nom(c.auteur)} /></li>
 				{/each}
 			</ul>
 		{/if}
