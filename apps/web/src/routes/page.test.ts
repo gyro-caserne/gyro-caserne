@@ -254,8 +254,8 @@ describe('accueil', () => {
 		// Chaque casquette reste un lien, atteint au clavier (la ligne défile jusqu'à lui), la choisie marquée.
 		expect(quatre.match(/<a class="filtre[^"]*"[^>]*href="\?casquette=/g)).toHaveLength(4);
 		expect(quatre).toMatch(/<a class="filtre[^"]*"[^>]*href="\?casquette=astreinte"[^>]*aria-current="true"/);
-		// Le filtre choisi se voit aussi quand il est marqué « true ».
-		expect(readFileSync(new URL('../app.css', import.meta.url), 'utf8')).toMatch(/\.filtre:is\([^)]*\[aria-current='true'\]/);
+		// La casquette choisie est marquée dans sa seule rangée ; la règle commune des filtres ne change pas.
+		expect(readFileSync(new URL('../lib/ui/Casquettes.svelte', import.meta.url), 'utf8')).toMatch(/\.casquettes-defilantes \.filtre\[aria-current='true'\] \{[^}]*background: var\(--encre\);/);
 	});
 
 	it('« Le centre » : « À décider » et les liens permis', () => {

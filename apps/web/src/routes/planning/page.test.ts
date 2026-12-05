@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import centre from '$centre';
 import { calculerAnnee, feries } from '@gyro-caserne/socle';
 import Page from './+page.svelte';
+
+const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 
 const equipes = [
 	{ id: 1, nom: 'Équipe 1', couleur: '#d4a017' },
@@ -127,6 +130,7 @@ describe('onglet Planning', () => {
 			const ligne = ligneDe(html);
 			expect(ligne).toMatch(/<a class="lien-secondaire[^"]*" href="\/remplacements">[\s\S]*?Remplacements[\s\S]*?2 à traiter/);
 			expect(ligne).not.toContain('/remplacements/demander');
+			expect(source).toMatch(/\.remplacements:only-child \{\s*grid-column: 1 \/ -1;/);
 			// Les flèches, jamais la bulle des messages.
 			expect(ligne.match(/d="M7 7h11l-3-3 M17 17H6l3 3"/g)).toHaveLength(1);
 			expect(html).not.toContain('M4 5h16v11H8l-4 4z');

@@ -42,6 +42,13 @@
 	.filtre {
 		gap: var(--espace-8);
 	}
+	/* La choisie, comme un filtre choisi : fond plein et gras. */
+	.casquettes-defilantes .filtre[aria-current='true'] {
+		background: var(--encre);
+		color: var(--surface);
+		border-color: var(--encre);
+		font-weight: 700;
+	}
 	.compte {
 		min-width: 22px;
 		height: 22px;

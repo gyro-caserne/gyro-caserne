@@ -76,7 +76,7 @@ describe('formes', () => {
 		expect(css).toMatch(/\n\.filtres-defilants \{[^}]*margin: -4px -16px;[^}]*overflow-x: auto;\s*scrollbar-width: none;/);
 		expect(css).toMatch(/\n\.filtre \{[^}]*display: inline-flex;[^}]*align-items: center;[^}]*text-decoration: none;/);
 		expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.filtre:hover \{/);
-		expect(css).toMatch(/\.filtre:is\(\[aria-pressed='true'\], \[aria-current='page'\], \[aria-current='true'\]\) \{/);
+		expect(css).toMatch(/\.filtre:is\(\[aria-pressed='true'\], \[aria-current='page'\]\) \{/);
 		for (const f of ['routes/agents/+layout.svelte', 'routes/suivi/+page.svelte']) {
 			expect(source(f), f).toMatch(/class="filtres-defilants"[\s\S]*class="filtre"/);
 			expect(source(f).slice(source(f).indexOf('<style')), f).not.toMatch(/\.puces?\b/);

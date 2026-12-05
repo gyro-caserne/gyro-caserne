@@ -180,6 +180,14 @@ describe('casquettesDe : seulement celles qui servent à agir', () => {
 		expect(await accueilDe(base, acteur(id), `role:${role('Référent technique')}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).toMatchObject({ choisie: 'astreinte' });
 	});
 
+	it('le référent engins sans demandes garde sa casquette : il traite les anomalies', async () => {
+		const { base, role, nouvelle, nommer } = await jeu();
+		const id = await nouvelle('Erwan');
+		await base.update(responsabilite).set({ demandes: null }).where(eq(responsabilite.id, role('Référent engins')));
+		await nommer(id, role('Référent engins'), { type: 'centre' });
+		expect((await casquettesDe(base, acteur(id), aujourdhui)).map((c) => c.nom)).toEqual(['Mon astreinte', 'Référent engins']);
+	});
+
 	it('un comité n’a de casquette que s’il gère une ressource (non retirée)', async () => {
 		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const id = await nouvelle('Alice');

@@ -243,6 +243,10 @@
 		padding: var(--espace-6) var(--espace-8);
 		font-size: var(--texte-15);
 	}
+	/* Seul, « Remplacements » prend toute la ligne. */
+	.remplacements:only-child {
+		grid-column: 1 / -1;
+	}
 	.remplacements-libelle {
 		display: inline-flex;
 		align-items: center;
