@@ -1,19 +1,24 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
-import type { Base } from '../base.ts';
-import { texte } from '../commun.ts';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import type { Base, BasePhotos } from '../base.ts';
+import { avecPhotos, effacerPhotos, exigerPhotos, type Photo } from '../commun.ts';
 import { exigerDate, exigerDateHeure } from '../dates.ts';
 import type { Acteur } from '../droits.ts';
 import { DonneeInvalide } from '../erreurs.ts';
 import { ligneJournal } from '../journal.ts';
 import { REPONSES_EVENEMENT, type ReponseEvenement } from '../listes.ts';
 import { agentsDuJour, estConvoque, type Convocation, exigerMur, lecturesAgents, membresDe, refusMur } from '../murs.ts';
-import { commentaire, jaime, personne, priseConnaissance, publication, relanceEvenement, reponseEvenement, voteSondage } from '../schema.ts';
+import { commentaire, jaime, personne, photoPublication, priseConnaissance, publication, relanceEvenement, reponseEvenement, voteSondage } from '../schema.ts';
 import { ecrireRelance } from '../notifications.ts';
 import { nomActeur } from './personnes.ts';
+import { exigerTexteMentions } from '../mentions-murs.ts';
 import { cible, commentaireVu, etatSondage } from './publications.ts';
 
 export type Personne = { id: number; prenom: string; nom: string };
-export type CommentaireVue = { id: number; auteur: { prenom: string; nom: string }; texte: string; creeLe: string; supprimable: boolean };
+// `photos` : les identifiants de ses photos (2 au plus), dans l'ordre.
+export type CommentaireVue = { id: number; auteur: { prenom: string; nom: string }; texte: string; creeLe: string; supprimable: boolean; photos: number[] };
+
+// Un commentaire porte 2 photos au plus, réduites et rangées comme celles des publications.
+export const PHOTOS_COMMENTAIRE_MAX = 2;
 export type Suivi = {
 	priseDeConnaissance?: { faite: Personne[]; manquante: Personne[] };
 	evenement?: Record<ReponseEvenement | 'sans_reponse', Personne[]>;
@@ -32,39 +37,61 @@ async function pourAgir(base: Base, acteur: Acteur, id: number, aujourdhui: stri
 }
 
 // Tout lecteur qui peut réagir, sauf sur un mur en lecture seule ou si les commentaires sont fermés.
-export async function commenter(base: Base, acteur: Acteur, idPublication: number, contenu: string, maintenant: string): Promise<number> {
-	const { ligne, mur, cle } = await cible(base, acteur, idPublication, exigerDateHeure(maintenant, 'Date'));
+// Avec des photos : leurs octets d'abord, dans la base des photos ; puis le commentaire et leurs références, d'un seul envoi.
+export async function commenter(base: Base, acteur: Acteur, idPublication: number, contenu: string, maintenant: string, options: { basePhotos?: BasePhotos; photos?: Photo[] } = {}): Promise<number> {
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const { ligne, mur, cle, appartenances } = await cible(base, acteur, idPublication, aujourdhui);
 	if (!mur.peutReagir) throw refusMur(cle, 'publier');
 	if (ligne.commentairesFermes === 1) throw new DonneeInvalide('Commentaires fermés');
-	const corps = texte(contenu, 'Commentaire', 2000);
-	const [nouveau] = await base.insert(commentaire).values({ publicationId: idPublication, auteur: nomActeur(acteur), texte: corps, creeLe: maintenant }).returning({ id: commentaire.id });
-	return nouveau!.id;
+	const corps = await exigerTexteMentions(base, contenu, 'Commentaire', 2000, cle, appartenances, aujourdhui);
+	const photos = exigerPhotos(options.photos, PHOTOS_COMMENTAIRE_MAX);
+	const ecrire = base.insert(commentaire).values({ publicationId: idPublication, auteur: nomActeur(acteur), texte: corps, creeLe: maintenant }).returning({ id: commentaire.id });
+	if (photos.length === 0 || !options.basePhotos) {
+		const [nouveau] = await ecrire;
+		return nouveau!.id;
+	}
+	// Le batch est une transaction : le plus grand id est celui du commentaire qui vient d'être inséré (comme pour publier).
+	const dernier = sql`(select max(${commentaire.id}) from ${commentaire})`;
+	return avecPhotos(options.basePhotos, photos, maintenant, async (ids) => {
+		const [lignes] = await base.batch([ecrire, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: idPublication, commentaireId: dernier, ordre, type: p.type, photoId: ids[ordre]! })))]);
+		return lignes[0]!.id;
+	});
 }
 
-// Par son auteur ou un modérateur du mur, même en lecture seule ; inscrit au journal sans le texte.
-export async function supprimerCommentaire(base: Base, acteur: Acteur, id: number, maintenant: string): Promise<void> {
+// Par son auteur ou un modérateur du mur, même en lecture seule ; inscrit au journal sans le texte. Ses photos partent avec lui
+// (suppression en cascade), puis leurs octets, dans la base des photos (`basePhotos`).
+export async function supprimerCommentaire(base: Base, acteur: Acteur, id: number, maintenant: string, basePhotos?: BasePhotos): Promise<void> {
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	const [ligne] = await base.select({ auteur: commentaire.auteur, mur: publication.mur }).from(commentaire).innerJoin(publication, eq(publication.id, commentaire.publicationId)).where(eq(commentaire.id, id));
 	if (!ligne) throw new DonneeInvalide('Commentaire inconnu');
 	const mur = await exigerMur(base, acteur, ligne.mur, aujourdhui, 'lire');
 	if (ligne.auteur !== nomActeur(acteur) && !mur.peutModerer) throw refusMur(ligne.mur, 'moderer');
-	await base.batch([
+	const [photos] = await base.batch([
+		base.select({ photoId: photoPublication.photoId }).from(photoPublication).where(eq(photoPublication.commentaireId, id)),
 		base.delete(commentaire).where(eq(commentaire.id, id)),
 		ligneJournal(base, { acteur: nomActeur(acteur), action: 'supprimer_commentaire', cibleType: 'commentaire', cibleId: id, details: { mur: ligne.mur } }, maintenant)
 	]);
+	if (basePhotos) await effacerPhotos(basePhotos, photos.map((p) => p.photoId));
 }
 
-// Du plus ancien au plus récent.
+// Du plus ancien au plus récent, avec leurs photos.
 export async function lireCommentaires(base: Base, acteur: Acteur, idPublication: number, aujourdhui: string): Promise<CommentaireVue[]> {
 	exigerDate(aujourdhui);
 	const { mur } = await cible(base, acteur, idPublication, aujourdhui);
-	const lignes = await base
-		.select({ id: commentaire.id, auteur: commentaire.auteur, texte: commentaire.texte, creeLe: commentaire.creeLe, prenom: personne.prenom, nom: personne.nom })
-		.from(commentaire)
-		.leftJoin(personne, sql`${commentaire.auteur} = 'personne:' || ${personne.id}`)
-		.where(eq(commentaire.publicationId, idPublication))
-		.orderBy(asc(commentaire.id));
-	return lignes.map((c) => commentaireVu(acteur, mur, c));
+	const [lignes, photos] = await base.batch([
+		base
+			.select({ id: commentaire.id, auteur: commentaire.auteur, texte: commentaire.texte, creeLe: commentaire.creeLe, prenom: personne.prenom, nom: personne.nom })
+			.from(commentaire)
+			.leftJoin(personne, sql`${commentaire.auteur} = 'personne:' || ${personne.id}`)
+			.where(eq(commentaire.publicationId, idPublication))
+			.orderBy(asc(commentaire.id)),
+		base
+			.select({ id: photoPublication.id, commentaireId: photoPublication.commentaireId })
+			.from(photoPublication)
+			.where(and(eq(photoPublication.publicationId, idPublication), isNotNull(photoPublication.commentaireId)))
+			.orderBy(photoPublication.ordre)
+	]);
+	return lignes.map((c) => commentaireVu(acteur, mur, c, photos));
 }
 
 export async function aimer(base: Base, acteur: Acteur, id: number, oui: boolean, aujourdhui: string): Promise<void> {

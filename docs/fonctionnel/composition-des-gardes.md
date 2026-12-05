@@ -34,7 +34,7 @@ L'état de chaque morceau des 7 prochains jours est gardé en base. Il est refai
 
 ## La carte « Gardes à armer »
 
-Sur l'accueil et dans Mes remplacements, pour chaque garde non armée où la personne peut agir :
+Sur l'accueil et dans Remplacements, pour chaque garde non armée où la personne peut agir :
 
 - **Une demande en attente la couvre** : la carte mène à la demande (« Voir la demande de remplacement »), et le circuit habituel s'applique.
 - **Je peux venir** : jusqu'au début du morceau (ensuite, nul ne pourrait confirmer), pour un agent opérationnel ni d'astreinte, ni absent, ni déjà engagé sur ce morceau (demande, renfort), et dont les aptitudes comblent au moins un poste manquant. La carte ne sonne sur le téléphone de personne.

@@ -29,7 +29,9 @@ const publiee = {
 };
 const page = (data: Record<string, unknown>) =>
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	render(Page as any, { props: { data } }).body.replace(/<!--[^>]*-->/g, '');
+	render(Page as any, { props: { data: { format: 'a4', ...data } } }).body.replace(/<!--[^>]*-->/g, '');
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tete = (data: Record<string, unknown>) => render(Page as any, { props: { data: { format: 'a4', ...data } } }).head;
 const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 
 describe('imprimer l’année', () => {
@@ -66,10 +68,23 @@ describe('imprimer l’année', () => {
 		expect(html).toMatch(/<button type="button" class="principal[^"]*"[^>]*>Imprimer ou enregistrer en PDF<\/button>/);
 		expect(source).toMatch(/onclick=\{\(\) => window\.print\(\)\}/);
 		expect(html).toContain('href="/planning?annee=2026&amp;vue=annee"');
-		expect(source).toMatch(/@page \{\s*size: A4 landscape;/);
 		expect(source).toMatch(/@media print \{[\s\S]*?\.impression-actions \{\s*display: none;/);
 		// Les couleurs d'équipe s'impriment ; le numéro reste lisible en noir et blanc.
 		expect(source).toMatch(/print-color-adjust: exact/);
+	});
+
+	it('A4 ou A3, toujours en paysage : le choix au-dessus du bouton, gardé dans l’adresse ; en A3 la feuille et le texte sont plus grands', () => {
+		const a4 = page(publiee);
+		expect(a4).toMatch(/<ul[^>]*class="segments impression-format[^"]*"[^>]*aria-label="Format de la feuille"[\s\S]*?<\/ul>[\s\S]*?Imprimer ou enregistrer en PDF/);
+		expect(a4).toMatch(/<a href="\?annee=2026&amp;format=a4"[^>]*aria-current="true"[^>]*>A4<\/a>/);
+		expect(a4).toMatch(/<a href="\?annee=2026&amp;format=a3"(?![^>]*aria-current)[^>]*>A3<\/a>/);
+		expect(tete(publiee)).toMatch(/@page \{ size: A4 landscape; \}/);
+		const a3 = page({ ...publiee, format: 'a3' });
+		expect(a3).toMatch(/<a href="\?annee=2026&amp;format=a3"[^>]*aria-current="true"[^>]*>A3<\/a>/);
+		expect(a3).toMatch(/class="page impression[^"]*" style="--reduction: 1.25;"/);
+		expect(tete({ ...publiee, format: 'a3' })).toMatch(/@page \{ size: A3 landscape; \}/);
+		// Le choix ne recharge pas la page : l'adresse change sur place (le partage depuis l'iPhone la garde).
+		expect(source).toMatch(/replaceState\(/);
 	});
 
 	it('année non publiée : rien à imprimer, retour au planning', () => {

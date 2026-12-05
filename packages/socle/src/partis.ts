@@ -7,7 +7,8 @@ import { DonneeInvalide, RefusDroit } from './erreurs.ts';
 import { effacerDemandesDe } from './demandes.ts';
 import { ligneJournal } from './journal.ts';
 import { effacerNotificationsDe } from './notifications.ts';
-import { aptitudeAgent, cleAgenda, envoiLien, journal, personne, user, valeurChamp, visiteMur } from './schema.ts';
+import { aptitudeAgent, cleAgenda, commentaire, envoiLien, journal, personne, publication, user, valeurChamp, visiteMur } from './schema.ts';
+import { reecrireMentions } from './mentions.ts';
 
 // Agents partis : 12 mois après le dernier départ, la nuit efface leurs données personnelles (décision 0029).
 // La fiche reste, sous « Ancien agent » : publications, messages, demandes, prises de garde, et anomalies la citent.
@@ -24,18 +25,24 @@ export function dateDEffacement(partiLe: string): string {
 const adresseEffacee = (id: number) => `efface-${id}@efface.invalid`;
 
 type Partie = { id: number; email: string };
+type Textes = { publications: { id: number; texte: string }[]; commentaires: { id: number; texte: string }[] };
+
+// Les textes qui mentionnent l'un de ces agents (« …](12) »), à placer dans un batch.
+const mentionnant = (ids: number[]) => sql.join(ids.map((id) => sql`instr(texte, ${`](${id})`}) > 0`), sql` or `);
 
 // Toutes les adresses qu'a eues chaque agent (l'actuelle, et celles du journal : ajout, changements), sauf celles qu'une autre
 // fiche porte aujourd'hui ou qui est réservée à un super administrateur : son compte de connexion et ses liens peuvent être
-// restés sous une ancienne adresse. Une requête.
-async function adressesDe(base: Base, parties: Partie[], adressesReservees: string[]): Promise<Map<number, string[]>> {
+// restés sous une ancienne adresse. Et les publications et commentaires qui les mentionnent. Une requête.
+async function adressesDe(base: Base, parties: Partie[], adressesReservees: string[]): Promise<{ adresses: Map<number, string[]>; textes: Textes }> {
 	const ids = parties.map((p) => p.id);
-	const [lignes, autres] = await base.batch([
+	const [lignes, autres, publications, commentaires] = await base.batch([
 		base
 			.select({ id: journal.cibleId, details: journal.details })
 			.from(journal)
 			.where(and(eq(journal.cibleType, 'personne'), inArray(journal.cibleId, ids), sql`json_extract(${journal.details}, '$.email') IS NOT NULL`)),
-		base.select({ email: personne.email }).from(personne).where(notInArray(personne.id, ids))
+		base.select({ email: personne.email }).from(personne).where(notInArray(personne.id, ids)),
+		base.select({ id: publication.id, texte: publication.texte }).from(publication).where(mentionnant(ids)),
+		base.select({ id: commentaire.id, texte: commentaire.texte }).from(commentaire).where(mentionnant(ids))
 	]);
 	const prises = new Set([...autres.map((a) => a.email), ...adressesReservees.map(normaliserAdresse)]);
 	const parAgent = new Map(parties.map((p) => [p.id, new Set([p.email])]));
@@ -43,12 +50,21 @@ async function adressesDe(base: Base, parties: Partie[], adressesReservees: stri
 		const email = (JSON.parse(l.details) as { email: string | { avant: string; apres: string } }).email;
 		for (const a of typeof email === 'string' ? [email] : [email.avant, email.apres]) parAgent.get(l.id!)?.add(a);
 	}
-	return new Map([...parAgent].map(([id, a]) => [id, [...a].filter((x) => !prises.has(x))]));
+	return { adresses: new Map([...parAgent].map(([id, a]) => [id, [...a].filter((x) => !prises.has(x))])), textes: { publications, commentaires } };
+}
+
+// Ses mentions deviennent « @[Ancien agent](12) » : son nom ne reste pas dans les textes des autres.
+function sansSonNom(base: Base, id: number, textes: Textes) {
+	const reecrit = (texte: string) => reecrireMentions(texte, (nom, x) => `@[${x === id ? 'Ancien agent' : nom}](${x})`);
+	return [
+		...textes.publications.filter((p) => reecrit(p.texte) !== p.texte).map((p) => base.update(publication).set({ texte: reecrit(p.texte) }).where(eq(publication.id, p.id))),
+		...textes.commentaires.filter((c) => reecrit(c.texte) !== c.texte).map((c) => base.update(commentaire).set({ texte: reecrit(c.texte) }).where(eq(commentaire.id, c.id)))
+	];
 }
 
 // Toutes les écritures d'un effacement, en un batch. Aucune photo n'est à l'agent seul (celles des publications, messages,
 // anomalies et prises restent avec elles ; `personne.photo` n'est jamais remplie) : PHOTOS n'est pas touchée.
-function effacement(base: Base, p: Partie, adresses: string[], acteur: string, aujourdhui: string) {
+function effacement(base: Base, p: Partie, adresses: string[], textes: Textes, acteur: string, aujourdhui: string) {
 	return [
 		base
 			.update(personne)
@@ -71,6 +87,7 @@ function effacement(base: Base, p: Partie, adresses: string[], acteur: string, a
 			.update(journal)
 			.set({ details: sql`json_remove(${journal.details}, '$.email')` })
 			.where(and(eq(journal.cibleType, 'personne'), eq(journal.cibleId, p.id), sql`json_extract(${journal.details}, '$.email') IS NOT NULL`)),
+		...sansSonNom(base, p.id, textes),
 		ligneJournal(base, { acteur, action: 'effacer_agent', cibleType: 'personne', cibleId: p.id }, aujourdhui)
 	] as const;
 }
@@ -87,8 +104,13 @@ export async function effacerAgentsPartis(base: Base, limite: string, aujourdhui
 		.orderBy(asc(personne.partiLe), asc(personne.id))
 		.limit(PARTIS_PAR_NUIT);
 	if (parties.length === 0) return 0;
-	const adresses = await adressesDe(base, parties, adressesReservees);
-	for (const p of parties) await base.batch(effacement(base, p, adresses.get(p.id)!, 'nuit', aujourdhui));
+	const { adresses, textes } = await adressesDe(base, parties, adressesReservees);
+	// Un texte qui mentionne deux agents effacés la même nuit : relu par le second effacement, il garde la réécriture du premier.
+	for (const p of parties) {
+		await base.batch(effacement(base, p, adresses.get(p.id)!, textes, 'nuit', aujourdhui));
+		const reecrit = (t: string) => reecrireMentions(t, (nom, x) => `@[${x === p.id ? 'Ancien agent' : nom}](${x})`);
+		for (const l of [...textes.publications, ...textes.commentaires]) l.texte = reecrit(l.texte);
+	}
 	return parties.length;
 }
 
@@ -103,6 +125,6 @@ export async function effacerAgent(base: Base, acteur: Acteur, personneId: numbe
 	if (adressesReservees.map(normaliserAdresse).includes(p.email)) throw new DonneeInvalide('Adresse réservée au super administrateur');
 	if (p.effaceLe !== null) throw new DonneeInvalide('Agent déjà effacé');
 	if (p.statut !== 'parti') throw new DonneeInvalide('Déclarez d’abord son départ');
-	const adresses = await adressesDe(base, [p], adressesReservees);
-	await base.batch(effacement(base, p, adresses.get(p.id)!, acteur.type === 'super' ? `super:${acteur.email}` : `personne:${acteur.id}`, aujourdhui));
+	const { adresses, textes } = await adressesDe(base, [p], adressesReservees);
+	await base.batch(effacement(base, p, adresses.get(p.id)!, textes, acteur.type === 'super' ? `super:${acteur.email}` : `personne:${acteur.id}`, aujourdhui));
 }

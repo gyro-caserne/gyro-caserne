@@ -14,6 +14,8 @@ import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
 import { marquerLueLaPublication, marquerLuesDuMur } from '../notifications.ts';
+import { exigerTexteMentions } from '../mentions-murs.ts';
+import { texteSimple } from '../mentions.ts';
 
 // D1 lie 100 paramètres au plus par requête : épinglées et page restent sous ce seuil.
 const EPINGLEES_MAX = 10;
@@ -134,7 +136,7 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 	const { mur, appartenances, comites } = await accesMur(base, acteur, cle, aujourdhui, 'publier');
 	const auNomDe = exigerComite(donnees.comiteId, cle, appartenances, comites);
 	if (!(TYPES_PUBLICATION as readonly string[]).includes(donnees.type)) throw new DonneeInvalide('Type inconnu');
-	const corps = texte(donnees.texte, 'Texte', 4000);
+	const corps = await exigerTexteMentions(base, donnees.texte, 'Texte', 4000, cle, appartenances, aujourdhui);
 	if (donnees.priseDeConnaissance) {
 		if (donnees.type !== 'annonce') throw new DonneeInvalide('Prise de connaissance réservée aux annonces');
 		if (!mur.peutModerer) throw refusMur(cle, 'moderer');
@@ -185,19 +187,21 @@ export async function cible(base: Base, acteur: Acteur, id: number, aujourdhui: 
 	return { ligne, mur, appartenances, comites, cle: ligne.mur, droits: droitsSur(acteur, mur, ligne, await droitsPourLePlanning(base, acteur, [ligne], aujourdhui)) };
 }
 
-// Le texte d'une publication, si l'acteur peut lire son mur (« Répondre en privé »). Deux requêtes.
+// Le texte d'une publication, si l'acteur peut lire son mur (« Répondre en privé »), ses mentions écrites « @Julie Martin ». Deux requêtes.
 export async function textePublication(base: Base, acteur: Acteur, id: number, aujourdhui: string): Promise<string> {
 	exigerDate(aujourdhui);
-	return (await cible(base, acteur, id, aujourdhui)).ligne.texte;
+	return texteSimple((await cible(base, acteur, id, aujourdhui)).ligne.texte);
 }
 
 const journalPublication = (base: Base, acteur: Acteur, action: string, id: number, maintenant: string, details?: object) =>
 	ligneJournal(base, { acteur: nomActeur(acteur), action, cibleType: 'publication', cibleId: id, details }, maintenant);
 
+// Une mention ajoutée prévient seulement qui ne l'a pas encore été (notifierModification).
 export async function modifierPublication(base: Base, acteur: Acteur, id: number, champs: { texte: string }, maintenant: string): Promise<void> {
-	const { cle, droits } = await cible(base, acteur, id, exigerDateHeure(maintenant, 'Date'));
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const { ligne, cle, droits, appartenances } = await cible(base, acteur, id, aujourdhui);
 	if (!droits.modifier) throw refusMur(cle, 'publier');
-	const corps = texte(champs.texte, 'Texte', 4000);
+	const corps = await exigerTexteMentions(base, champs.texte, 'Texte', 4000, cle, appartenances, aujourdhui, ligne.texte);
 	await base.batch([base.update(publication).set({ texte: corps, modifieeLe: maintenant }).where(eq(publication.id, id)), journalPublication(base, acteur, 'modifier_publication', id, maintenant)]);
 }
 
@@ -393,8 +397,8 @@ async function vuesDe(
 				)
 			)
 			.orderBy(sql`${reponseEvenement}.rowid`),
-		// Les identifiants seulement : les octets sont servis un par un, par photo().
-		base.select({ id: photoPublication.id, publicationId: photoPublication.publicationId }).from(photoPublication).where(inArray(photoPublication.publicationId, ids)).orderBy(photoPublication.ordre),
+		// Les identifiants seulement : les octets sont servis un par un, par photo(). Celles de la publication et de ses commentaires.
+		base.select({ id: photoPublication.id, publicationId: photoPublication.publicationId, commentaireId: photoPublication.commentaireId }).from(photoPublication).where(inArray(photoPublication.publicationId, ids)).orderBy(photoPublication.ordre),
 		base
 			.select({ id: personne.id, prenom: personne.prenom, nom: personne.nom, messagerie: sql<number>`${aLaMessagerie(personne.id, aujourdhui)}` })
 			.from(personne)
@@ -441,7 +445,7 @@ async function vuesDe(
 	const parAgent = agentsDuJour(lus, aujourdhui);
 	const membres = membresDe(parAgent, cle);
 	const lui = parAgent.find((x) => x.id === moi)?.a;
-	const vusCommentaires = derniers.map((c) => ({ ...commentaireVu(acteur, mur, c), publicationId: c.publicationId }));
+	const vusCommentaires = derniers.map((c) => ({ ...commentaireVu(acteur, mur, c, photos), publicationId: c.publicationId }));
 	options.tous?.push(...vusCommentaires.map(({ publicationId: _, ...c }) => c));
 
 	// L'auteur n'a pas à prendre connaissance de sa propre annonce (comme dans suiviPublication).
@@ -479,7 +483,7 @@ async function vuesDe(
 			epinglee: p.epinglee === 1,
 			commentairesFermes: p.commentairesFermes === 1,
 			annulee: p.annuleeLe !== null,
-			photos: photos.filter((ph) => ph.publicationId === p.id).map((ph) => ph.id),
+			photos: photos.filter((ph) => ph.publicationId === p.id && ph.commentaireId === null).map((ph) => ph.id),
 			jaime: j?.n ?? 0,
 			commentaires: commentaires.find((c) => c.publicationId === p.id)?.n ?? 0,
 			jaimeParMoi: j?.deMoi === 1,
@@ -522,9 +526,9 @@ async function vuesDe(
 	return { vues: lignes.map(vue), audience: membres.length };
 }
 
-// Un commentaire tel que l'acteur le voit : supprimable par son auteur ou un modérateur du mur.
-export function commentaireVu(acteur: Acteur, mur: Mur, c: { id: number; auteur: string; texte: string; creeLe: string; prenom: string | null; nom: string | null }): CommentaireVue {
-	return { id: c.id, auteur: auteurVu(c.auteur, c), texte: c.texte, creeLe: c.creeLe, supprimable: c.auteur === nomActeur(acteur) || mur.peutModerer };
+// Un commentaire tel que l'acteur le voit : supprimable par son auteur ou un modérateur du mur ; ses photos parmi celles lues.
+export function commentaireVu(acteur: Acteur, mur: Mur, c: { id: number; auteur: string; texte: string; creeLe: string; prenom: string | null; nom: string | null }, photos: { id: number; commentaireId: number | null }[] = []): CommentaireVue {
+	return { id: c.id, auteur: auteurVu(c.auteur, c), texte: c.texte, creeLe: c.creeLe, supprimable: c.auteur === nomActeur(acteur) || mur.peutModerer, photos: photos.filter((p) => p.commentaireId === c.id).map((p) => p.id) };
 }
 
 // Une photo, à qui peut lire son mur : l'accès se vérifie dans la base principale, les octets se lisent dans la base des photos.

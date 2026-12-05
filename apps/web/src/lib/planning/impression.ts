@@ -1,5 +1,5 @@
-// La feuille de l'année (A4 en paysage) : réduite à l'impression quand le bas de la page déborderait.
-// Mesures prises sur la feuille imprimée, en points d'écran. 733 de haut, des lignes de 16,2, et 48 caractères par ligne
+// La feuille de l'année, en paysage, A4 ou A3 : réduite à l'impression quand le bas de la page déborderait.
+// Mesures prises sur la feuille A4 imprimée, en points d'écran. 733 de haut, des lignes de 16,2, et 48 caractères par ligne
 // dans une colonne à 100 %, comptés 40 par prudence. Les mois et le titre laissent la place de 12 lignes en bas.
 const HAUTEUR = 733;
 const LIGNE = 16.2;
@@ -7,16 +7,27 @@ const LIGNES_LIBRES = 12;
 const PAR_LIGNE = 40;
 const MINIMUM = 0.55;
 
+export type FormatFeuille = 'a4' | 'a3';
+export const FORMATS: FormatFeuille[] = ['a4', 'a3'];
+// En A3, la feuille est 1,41 fois plus grande que l'A4 : le texte y est 1,25 fois plus grand, et il reste encore de la place.
+export const ECHELLE: Record<FormatFeuille, number> = { a4: 1, a3: 1.25 };
+// La place sur la feuille, comptée en points de l'A4 au texte agrandi.
+const PLACE: Record<FormatFeuille, number> = { a4: 1, a3: Math.SQRT2 / ECHELLE.a3 };
+
 // Réduite, la page garde sa largeur de feuille, et une colonne y tient d'autant plus de caractères par ligne.
-const lignes = (textes: string[], reduction: number) => textes.reduce((n, t) => n + Math.max(1, Math.ceil((t.length * reduction) / PAR_LIGNE)), 0);
+const lignes = (textes: string[], reduction: number, parLigne: number) => textes.reduce((n, t) => n + Math.max(1, Math.ceil((t.length * reduction) / parLigne)), 0);
 
 // Les manœuvres vont sur trois colonnes, les fêtes sur une : la plus haute des deux décide.
-// On essaie 100 %, puis 95 %, et ainsi de suite jusqu'à ce que tout tienne, jamais sous 55 %.
-export function reductionImpression(manoeuvres: string[], fetes: string[]): number {
+// On essaie 100 %, puis 95 %, et ainsi de suite jusqu'à ce que tout tienne, jamais sous 55 %. En A3, s'y ajoute ECHELLE.
+export function reductionImpression(manoeuvres: string[], fetes: string[], format: FormatFeuille = 'a4'): number {
+	const place = PLACE[format];
+	const hauteur = HAUTEUR * place;
+	const parLigne = PAR_LIGNE * place;
+	const libres = LIGNES_LIBRES + Math.floor((hauteur - HAUTEUR) / LIGNE + 1e-9);
 	for (let pas = 20; pas > MINIMUM * 20; pas--) {
 		const reduction = pas / 20;
-		const bas = Math.max(Math.ceil(lignes(manoeuvres, reduction) / 3), lignes(fetes, reduction));
-		if (bas <= LIGNES_LIBRES || (HAUTEUR - LIGNES_LIBRES * LIGNE + bas * LIGNE) * reduction <= HAUTEUR) return reduction;
+		const bas = Math.max(Math.ceil(lignes(manoeuvres, reduction, parLigne) / 3), lignes(fetes, reduction, parLigne));
+		if (bas <= libres || (HAUTEUR - LIGNES_LIBRES * LIGNE + bas * LIGNE) * reduction <= hauteur) return reduction;
 	}
 	return MINIMUM;
 }

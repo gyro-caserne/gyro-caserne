@@ -25,6 +25,7 @@ import {
 	aptitudeAgent,
 	attribution,
 	champCentre,
+	commentaire,
 	cleAgenda,
 	demandeRemplacement,
 	engin,
@@ -266,6 +267,17 @@ describe('effacerAgent (sur demande)', () => {
 		expect(await j.lire(j.parti)).toMatchObject({ prenom: 'Ancien', nom: 'agent', effaceLe: '2026-11-11' });
 		expect((await j.base.select().from(journal)).at(-1)).toMatchObject({ acteur: `personne:${j.chefId}`, action: 'effacer_agent', cibleId: j.parti });
 		await expect(effacerAgent(j.base, j.chef, j.parti, '2026-11-11T09:00', [])).rejects.toThrow(new DonneeInvalide('Agent déjà effacé'));
+	});
+
+	it('ses mentions deviennent « @[Ancien agent](id) » dans les publications et les commentaires ; celles des autres ne bougent pas', async () => {
+		const j = await avecChef();
+		const autre = await j.ajouter('autre@exemple.fr', 'Zoé', 'Autre');
+		const [pub] = await j.base.insert(publication).values({ mur: 'vie', auteur: `personne:${j.chefId}`, type: 'message', texte: `Merci @[Paul Durand](${j.parti}) et @[Zoé Autre](${autre}), @[Paul D](${j.parti})`, creeLe: '2026-10-01T10:00' }).returning();
+		await j.base.insert(commentaire).values({ publicationId: pub!.id, auteur: `personne:${j.chefId}`, texte: `Oui @[Paul Durand](${j.parti})`, creeLe: '2026-10-01T10:05' });
+		await j.base.insert(publication).values({ mur: 'vie', auteur: `personne:${j.chefId}`, type: 'message', texte: `Pour @[Paul](${j.parti}0)`, creeLe: '2026-10-01T10:00' });
+		await effacerAgent(j.base, j.chef, j.parti, '2026-11-11T09:00', []);
+		expect((await j.base.select({ texte: publication.texte }).from(publication)).map((p) => p.texte)).toEqual([`Merci @[Ancien agent](${j.parti}) et @[Zoé Autre](${autre}), @[Ancien agent](${j.parti})`, `Pour @[Paul](${j.parti}0)`]);
+		expect((await j.base.select({ texte: commentaire.texte }).from(commentaire))[0]!.texte).toBe(`Oui @[Ancien agent](${j.parti})`);
 	});
 
 	it('le super administrateur aussi', async () => {

@@ -45,11 +45,11 @@ function estDuType(type: string, o: Uint8Array): boolean {
 	return false;
 }
 
-// 4 photos au plus, JPEG ou WebP, de 200 Ko chacune au plus.
-export function exigerPhotos(valeur: Photo[] | undefined): PhotoValide[] {
+// 4 photos au plus (`max`, 2 pour un commentaire), JPEG ou WebP, de 200 Ko chacune au plus.
+export function exigerPhotos(valeur: Photo[] | undefined, max = PHOTOS_MAX): PhotoValide[] {
 	const photos = valeur ?? [];
 	if (!Array.isArray(photos)) throw new DonneeInvalide('Photos invalides');
-	if (photos.length > PHOTOS_MAX) throw new DonneeInvalide(`${PHOTOS_MAX} photos au plus`);
+	if (photos.length > max) throw new DonneeInvalide(`${max} photos au plus`);
 	for (const p of photos) {
 		if (!p || !(TYPES_PHOTO as readonly string[]).includes(p.type) || !(p.donnees instanceof Uint8Array) || !estDuType(p.type, p.donnees)) throw new DonneeInvalide('Photo JPEG ou WebP seulement');
 		if (p.donnees.length > TAILLE_PHOTO_MAX) throw new DonneeInvalide('Photo trop lourde (200 Ko au plus)');

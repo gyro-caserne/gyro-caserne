@@ -10,7 +10,7 @@
 	import { avecGroupe, remplacantsCourts } from '#lib/planning/astreinte.ts';
 	import { jourLong, momentLong } from '#lib/planning/dates.ts';
 	import { heure } from '#lib/murs/quand.ts';
-	import { ETATS, titreDemande } from '#lib/remplacements/textes.ts';
+	import { ETATS, pastilleRemplacements, titreDemande } from '#lib/remplacements/textes.ts';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import ListeRangees from '#lib/ui/ListeRangees.svelte';
 	import Pastille from '#lib/ui/Pastille.svelte';
@@ -76,7 +76,8 @@
 		...data.remplacements.aValider.filter((v) => !data.remplacements.pourMoi.some((x) => x.id === v.id)).map((v) => ({ v, alerte: true, sous: 'À valider' })),
 		...data.remplacements.miennes.map((v) => ({ v, alerte: false, sous: ETATS[v.etat].libelle }))
 	]);
-	const aTraiter = $derived(demandes.filter((d) => d.alerte).length);
+	// Le même compteur que « Remplacements » dans Moi, lu avec la cloche.
+	const pastille = $derived(pastilleRemplacements(data.compteRemplacements ?? { aRepondre: 0, aValider: 0 }));
 	const aVenir = $derived(manoeuvre !== null || fete !== null || demandes.length > 0);
 	const reussite = $derived(form && 'succes' in form ? String(form.succes) : '');
 	const echec = $derived(form && 'message' in form && !('succes' in form) ? String(form.message) : '');
@@ -120,7 +121,7 @@
 		<div class="acces">
 			{#if carte}<CarteAstreinte a={carte} maintenant={m} remplacants={carte.mienne && p.publiee ? remplacantsCourts(carte, p.remplacements, m) : []} />{/if}
 			<a class="remplacements" href="/remplacements"
-				><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.echanges} /></svg>Mes remplacements{#if aTraiter > 0}{' '}<Pastille ton="alerte">{aTraiter} à traiter</Pastille>{/if}</a
+				><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.echanges} /></svg>Remplacements{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a
 			>
 		</div>
 

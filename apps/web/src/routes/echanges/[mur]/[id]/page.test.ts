@@ -28,7 +28,7 @@ const publication: PublicationVue = {
 	droits: { modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true }
 };
 const mur = { cle: 'centre', nom: 'Le centre', type: 'centre', peutPublier: true, peutReagir: true, peutModerer: true, lectureSeule: false };
-const commentaires = ['Un', 'Deux', 'Trois'].map((texte, i) => ({ id: i + 1, auteur: { prenom: 'Alice', nom: 'Petit' }, texte, creeLe: '2026-10-28T15:00', supprimable: i === 0 }));
+const commentaires = ['Un', 'Deux', 'Trois'].map((texte, i) => ({ id: i + 1, auteur: { prenom: 'Alice', nom: 'Petit' }, texte, creeLe: '2026-10-28T15:00', supprimable: i === 0, photos: i === 1 ? [41, 42] : [] }));
 const personne = (prenom: string) => ({ id: prenom.length, prenom, nom: 'Test' });
 const html = (data: Record<string, unknown> = {}, form: unknown = null) =>
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,6 +44,21 @@ describe('page d’une publication', () => {
 		expect(page).toContain('name="texte"');
 		expect(page).not.toContain('Voir les 3 commentaires');
 		expect(page).toContain('href="/echanges/centre"');
+	});
+
+	it('photos d’un commentaire : en petit sous son texte, une galerie par commentaire ; le formulaire en prend 2', () => {
+		const page = html();
+		expect(page.match(/<ul class="commentaire-photos[^"]*" data-galerie=""/g)).toHaveLength(1);
+		expect(page).toMatch(/<a href="\/echanges\/photo\/41" data-visionneuse[^>]*><img src="\/echanges\/photo\/41" alt="Photo 1 sur 2 du commentaire d’Alice Petit"/);
+		expect(page).toContain('alt="Photo 2 sur 2 du commentaire d’Alice Petit"');
+		expect(page).toMatch(/<form[^>]*action="\?\/commenter"[^>]*enctype="multipart\/form-data"|<form[^>]*enctype="multipart\/form-data"[^>]*action="\?\/commenter"/);
+		expect(page).toMatch(/<input[^>]*id="commenter-photos"[^>]*name="photos"[^>]*type="file"[^>]*multiple/);
+		expect(page).toContain('2 au plus. Elles sont réduites avant l’envoi.');
+	});
+
+	it('une personne d’un profil extérieur commente sans suggestions de mentions', () => {
+		expect(html()).toContain('aria-autocomplete="list"');
+		expect(html({ exterieur: true })).not.toContain('aria-autocomplete="list"');
 	});
 
 	it('cibles du focus après « Commenter » : chaque commentaire, puis le titre de la liste', () => {
@@ -71,7 +86,8 @@ describe('page d’une publication', () => {
 		const page = html({}, { cible: 'publication:7', message: 'Le commentaire ne peut pas dépasser 2 000 caractères.', valeurs: { texte: 'Mon avis' } });
 		expect(page).toContain('Mon avis</textarea>');
 		expect(page).toMatch(/role="alert">Le commentaire ne peut pas dépasser 2 000 caractères\.</);
-		expect(page.match(/role="status"/g)).toHaveLength(1);
+		// Les champs à mentions ont chacun leur annonce des suggestions, à part.
+		expect(page.match(/role="status"/g)).toHaveLength(1 + (page.match(/class="masque mentions-annonce/g) ?? []).length);
 		expect(page.match(/role="alert"/g)).toHaveLength(1);
 	});
 

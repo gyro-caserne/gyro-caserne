@@ -79,8 +79,12 @@ test.describe.serial('remplacement partagé', () => {
 		await page.goto('/remplacements/creneau');
 		await page.getByLabel('Début', { exact: true }).fill(`${releve}T19:00`);
 		await page.getByLabel('Fin', { exact: true }).fill(`${releve}T23:00`);
+		// Chaque « Continuer » attend l'étape suivante : sans cela, le second clic pouvait viser le bouton de l'étape « Quand ? »
+		// encore affichée (serveur lent au premier test), et le parcours restait à « À qui ? ».
 		await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+		await expect(page.getByRole('heading', { level: 2, name: 'À qui ?', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+		await expect(page.getByText(/^Vous demandez à être remplacé .*de 19 h à 23 h\.$/)).toBeVisible();
 		await page.getByLabel(/^Un mot pour vos collègues/).fill(MOT);
 		await page.getByRole('button', { name: 'Envoyer la demande', exact: true }).click();
 		await expect(page.getByText('Demande envoyée.', { exact: false })).toBeVisible();

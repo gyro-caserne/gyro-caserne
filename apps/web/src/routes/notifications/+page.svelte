@@ -203,14 +203,14 @@
 							{#if !l.lue}<span class="point" aria-hidden="true"></span>{/if}
 						</a>
 					{:else}
-						<a class="ligne" class:non-lue={!l.lue} href={lien(l, `/echanges/${l.cle}/${l.publicationId}`)}>
+						<a class="ligne" class:non-lue={!l.lue} href={lien(l, `/echanges/${l.cle}/${l.publicationId}${l.type === 'mention' && l.commentaireId ? `#commentaire-${l.commentaireId}` : ''}`)}>
 							{#if l.auteur.appli || l.comite}
 								<span class="pictogramme" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d={ICONES_ROLES[l.comite?.icone ?? 'calendrier']} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 							{:else}
 								<Visage prenom={l.auteur.prenom} nom={l.auteur.nom} couleur={l.auteur.couleur} taille={44} />
 							{/if}
 							<span class="corps">
-								<span class="quoi">{#if !l.lue}<span class="masque">{'Non lu, '}</span>{/if}{#if l.type === 'relance'}{l.phrase}{:else}{l.comite?.nom ?? `${l.auteur.prenom} ${l.auteur.nom}`.trim()}{l.type === 'commentaire' ? ' a commenté votre publication' : ` a publié dans ${l.nomMur}`}{/if}</span>
+								<span class="quoi">{#if !l.lue}<span class="masque">{'Non lu, '}</span>{/if}{#if l.type === 'relance' || l.type === 'mention'}{l.phrase}{:else}{l.comite?.nom ?? `${l.auteur.prenom} ${l.auteur.nom}`.trim()}{l.type === 'commentaire' ? ' a commenté votre publication' : ` a publié dans ${l.nomMur}`}{/if}</span>
 								{#if l.extrait}<span class="extrait">{l.extrait}</span>{/if}
 								<span class="moment">{moment(l)}</span>
 							</span>

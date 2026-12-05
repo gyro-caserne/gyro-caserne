@@ -36,6 +36,15 @@ describe('page Publier', () => {
 		await expect(agir({ base, acteur: null }, [])).rejects.toMatchObject({ status: 303, location: '/connexion' });
 	});
 
+	it('une mention choisie dans les suggestions s’écrit par identifiant ; refusée, elle le dit sur le champ du texte', async () => {
+		const { base, alice, bruno, e2 } = await preparer();
+		const r = await reussir(locaux(base, alice), [['mur', 'vie'], ['type', 'message'], ['texte', 'Merci @Bruno Test !'], ['mentions', JSON.stringify([{ id: bruno.id, nom: 'Bruno Test' }])]]);
+		expect(r.status).toBe(303);
+		expect((await base.select().from(publication))[0]!.texte).toBe(`Merci @[Bruno Test](${bruno.id}) !`);
+		const refus = await agir(locaux(base, bruno), [['mur', `equipe:${e2.id}`], ['type', 'message'], ['texte', 'Salut @Alice Test'], ['mentions', JSON.stringify([{ id: alice.id, nom: 'Alice Test' }])]]);
+		expect(refus).toMatchObject({ status: 400, data: { erreurs: { texte: 'Une personne mentionnée ne voit pas ce mur.' }, valeurs: { texte: 'Salut @Alice Test' } } });
+	});
+
 	it('propose seulement les murs où l’on peut publier, avec leur audience', async () => {
 		const { base, alice, chef, e1 } = await preparer();
 		const data = await charger(locaux(base, alice));

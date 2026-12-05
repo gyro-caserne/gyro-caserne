@@ -14,13 +14,13 @@ Un agent qui ne peut pas tenir son astreinte trouve un remplaçant dans l'appli,
 - **Échange de manœuvre** : un agent convoqué à une manœuvre échange sa place avec un collègue convoqué à une autre. Chacun est convoqué à la place de l'autre (la publication de la manœuvre et l'agenda suivent ; chacun est noté présent à sa nouvelle manœuvre). Pas pour une manœuvre de tout le centre. Pas de validation : le collègue accepte, le chef de garde est informé.
 - **Aptitudes** : la liste du centre (CA2, CA1, CE, COD1, COD2, INC, SAP, DIV, FDF1, FDF2 par défaut), chacune **contrôlée en remplacement** ou non (par défaut : commandement et conduite). Chaque agent a les siennes, datées (obtention, expiration facultative).
 
-## La page Mes remplacements
+## La page Remplacements
 
-Planning, ou Moi, puis « Mes remplacements » (dans Planning, avec le nombre de demandes à traiter ; dans Moi, la ligne grise « Ce que je demande et ce qu'on me propose », et « …, à valider » pour un chef). Quatre onglets : **Pour moi**, **Mes demandes**, **À valider** (pour les chefs), **Historique**. En tête, « Me faire remplacer ».
+Une seule entrée, « Remplacements », dans Moi et en haut de Planning. Dans Moi, sa ligne grise dit ce qui attend l'agent (« 3 demandes à vous répondre », « 1 à valider » pour un chef, les deux ensemble s'il le faut), sinon « Demander, répondre, suivre ». Dans Planning, le bouton porte le même compteur (« 4 à traiter »). Ce compte est lu avec la cloche, dans la même requête : il ne coûte rien de plus. Quatre onglets : **Pour moi**, **Mes demandes**, **À valider** (pour les chefs), **Historique**. En tête, « Me faire remplacer ».
 
 ## Me faire remplacer : le choix
 
-« Me faire remplacer » (plaque d'astreinte de l'Accueil et du Planning, page Mes remplacements, Moi) ouvre d'abord un choix, une ligne par façon de faire :
+« Me faire remplacer » (plaque d'astreinte de l'Accueil et du Planning, en haut de la page Remplacements, semaines et jours du Planning) ouvre d'abord un choix, une ligne par façon de faire :
 
 - **Quelques heures aujourd'hui** (2 ou 3 h de son astreinte du jour, ou les durées réglées par le centre), seulement le jour de son astreinte, tant qu'il reste une plage libre ;
 - **Une ou plusieurs gardes** : le parcours en 3 étapes ;

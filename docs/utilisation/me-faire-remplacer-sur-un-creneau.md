@@ -2,7 +2,7 @@
 
 Pour quelques heures d'une astreinte à venir, que vous connaissez à l'avance (« mardi de 20 h 10 à 22 h 40 »).
 
-1. Appuyez sur « Me faire remplacer » (carte de votre astreinte, « Mes remplacements » ou Moi), puis sur « Un créneau ».
+1. Appuyez sur « Me faire remplacer » (carte de votre astreinte, ou en haut de la page « Remplacements »), puis sur « Un créneau ».
 2. **Quand ?** Indiquez le début et la fin, date et heure. Le créneau dure au moins 1 h, se demande au moins 1 h avant son début et tient dans vos astreintes (deux astreintes qui se suivent comptent, pas un trou entre elles). Appuyez sur « Continuer ». Si un créneau ne va pas, l'appli dit pourquoi.
 3. **À qui ?** « Tout le monde » (les collègues libres sur ce créneau sont prévenus en même temps) ou un collègue précis, dans la liste des seuls collègues libres. Appuyez sur « Continuer ».
 4. **Vérifier et envoyer** : relisez la phrase, ajoutez un mot si vous voulez, puis « Envoyer la demande ».

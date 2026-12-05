@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import centre from '$centre';
-import { ancienneteDuMatin, journal, affectationEquipe, engin, typeEngin, ajouterRessource, pourDemander, attribution, chargerJeuDeDepart, semaineChangee, comite, periodeParDefaut, plageEte, reglerEte, enregistrerManoeuvre, equipe, preparerAnnee, publierAnnee, reglerRoulement, reserver, ressource, commentaire, creerGroupe, envoyer, message, personne, prendreConnaissance, profil, publication, publier, responsabilite, signaler } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, journal, affectationEquipe, engin, typeEngin, ajouterRessource, pourDemander, attribution, chargerJeuDeDepart, semaineChangee, comite, periodeParDefaut, plageEte, reglerEte, enregistrerManoeuvre, equipe, preparerAnnee, publierAnnee, reglerRoulement, reserver, ressource, commentaire, creerGroupe, envoyer, message, notification, personne, prendreConnaissance, profil, publication, publier, responsabilite, signaler } from '@gyro-caserne/socle';
 import { baseDeTest } from '@gyro-caserne/socle/base-de-test';
 import { aujourdhuiParis, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
 import { jpeg, requeteFormulaire } from './echanges/de-test.ts';
@@ -13,6 +13,7 @@ import { load as echanges } from './echanges/+layout.server';
 import { actions as actionsEchanges } from './echanges/+page.server';
 import { load as messages } from './echanges/messages/+page.server';
 import { load as layoutMessages } from './echanges/messages/+layout.server';
+import { GET as personnesAMentionner } from './echanges/[mur]/personnes/+server';
 import { GET as pastille } from './echanges/messages/pastille/+server';
 import { load as nouveauMessage } from './echanges/messages/nouveau/+page.server';
 import { actions as actionsConversation, load as conversationOuverte } from './echanges/messages/[id]/+page.server';
@@ -710,6 +711,31 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 			});
 			expect(n, nom).toBeLessThanOrEqual(BUDGET);
 		}
+	});
+
+	it('mentions : la recherche des personnes (une fois, à la première frappe de @) ; commenter avec @tous et 2 photos, puis le rechargement', async () => {
+		const { base, locals, agent, compter } = await centreDe150();
+		const annonce = await publier(base, base.photos, locals.acteur, 'centre', { type: 'annonce', texte: 'Note' }, maintenantParis());
+		// La recherche : les murs de l'acteur et les agents du jour, 151 personnes rendues.
+		const n = await compter(async () => {
+			const lues = await (await (personnesAMentionner as any)({ locals, params: { mur: 'centre' } })).json();
+			expect(lues.personnes).toHaveLength(150);
+			expect(lues.tous).toBe(true);
+		});
+		expect(n).toBeLessThanOrEqual(2);
+		const params = { mur: 'centre', id: String(annonce) };
+		const n2 = await compter(async () => {
+			const request = await requeteFormulaire([['id', String(annonce)], ['texte', 'Lisez @tous et @Agent0 Test'], ['mentions', JSON.stringify([{ id: 'tous', nom: 'tous' }, { id: agent.id, nom: 'Agent0 Test' }])], ['photos', jpeg()], ['photos', jpeg()]]);
+			expect(await (actionsPublication.commenter as any)({ locals, params, request })).toMatchObject({ succes: 'Commentaire publié.' });
+			await (racine as any)({ depends: () => {}, locals });
+			await (echanges as any)({ locals, url: new URL('http://localhost/echanges/centre') });
+			const data = await (publicationSeule as any)({ locals, params });
+			expect(data.commentaires[0].photos).toHaveLength(2);
+		});
+		expect(n2).toBeLessThanOrEqual(BUDGET);
+		// Tout le centre a sa ligne de cloche, sans dépasser 100 paramètres par requête.
+		expect((await base.select().from(notification)).length).toBe(150);
+		expect(base.parametresMax).toBeLessThanOrEqual(100);
 	});
 
 	it('/echanges/messages : 30 conversations, dont un groupe de 60 ; la pastille en 2 requêtes au plus', async () => {

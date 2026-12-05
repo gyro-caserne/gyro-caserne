@@ -437,7 +437,7 @@ describe('lireMur', () => {
 			},
 			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], vote: 2 },
 			priseDeConnaissance: null,
-			derniersCommentaires: [{ id: expect.any(Number), auteur: { prenom: 'Autre', nom: 'Test' }, texte: 'Super', creeLe: maintenant, supprimable: false }],
+			derniersCommentaires: [{ id: expect.any(Number), auteur: { prenom: 'Autre', nom: 'Test' }, texte: 'Super', creeLe: maintenant, supprimable: false, photos: [] }],
 			droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false }
 		});
 		const vueChef = (await lireMur(base, acteur(chef), 'vie', {}, maintenant)).publications[0]!;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VueDemande } from '@gyro-caserne/socle';
-import { frise, majuscule, suite } from './textes.ts';
+import { frise, majuscule, pastilleRemplacements, sousRemplacements, suite } from './textes.ts';
 
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Test' };
 const v = (o: Partial<VueDemande>) => ({ genre: 'remplacement', etat: 'attente', cible: null, remplacant: null, manque: [], gestes: { ouvrir: false }, ...o }) as VueDemande;
@@ -29,5 +29,17 @@ describe('textes des remplacements', () => {
 		expect(lire(v({ court: true, etat: 'annulee', remplacant: bruno, motif: 'Refusé par le chef de garde' }))).toEqual(['Envoyée (fait)', 'Acceptée par Bruno Test (fait)', 'Refusé par le chef de garde (arret)']);
 		expect(suite(v({ court: true, etat: 'conclue', remplacant: bruno, manque: ['CA1'], gestes: { refuserApresCoup: true } as VueDemande['gestes'] }))).toBe('Il manque CA1 au remplaçant. Le chef de garde peut refuser jusqu’au début.');
 		expect(suite(v({ court: true, etat: 'conclue', remplacant: bruno, manque: ['CA1'], gestes: { refuserApresCoup: false } as VueDemande['gestes'] }))).toBeNull();
+	});
+});
+
+describe('l’entrée « Remplacements » (Moi, Planning)', () => {
+	it('ce qui attend l’agent, sinon ce qu’on y fait ; la pastille du Planning en deux mots', () => {
+		expect(sousRemplacements({ aRepondre: 3, aValider: 0 })).toBe('3 demandes à vous répondre');
+		expect(sousRemplacements({ aRepondre: 1, aValider: 0 })).toBe('1 demande à vous répondre');
+		expect(sousRemplacements({ aRepondre: 0, aValider: 1 })).toBe('1 à valider');
+		expect(sousRemplacements({ aRepondre: 2, aValider: 3 })).toBe('2 demandes à vous répondre, 3 à valider');
+		expect(sousRemplacements({ aRepondre: 0, aValider: 0 })).toBe('Demander, répondre, suivre');
+		expect(pastilleRemplacements({ aRepondre: 2, aValider: 3 })).toBe('5 à traiter');
+		expect(pastilleRemplacements({ aRepondre: 0, aValider: 0 })).toBeNull();
 	});
 });

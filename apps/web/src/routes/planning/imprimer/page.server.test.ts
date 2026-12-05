@@ -20,7 +20,7 @@ describe('/planning/imprimer', () => {
 
 	it('année non publiée : rien à imprimer', async () => {
 		const { base, alice, annee } = await preparer({ publiee: false });
-		expect(await imprimer(locaux(base, alice))).toEqual({ publiee: false, annee, aujourdhui: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+		expect(await imprimer(locaux(base, alice))).toEqual({ publiee: false, annee, aujourdhui: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), format: 'a4' });
 	});
 
 	it('année publiée : les semaines et leur équipe numérotée, les semaines changées, les fêtes et les manœuvres ; rien de personnel', async () => {
@@ -36,7 +36,11 @@ describe('/planning/imprimer', () => {
 			{ debut: `${annee}-04-12T08:30`, fin: null, theme: 'Annulée', lieu: 'Caserne', convoques: '"tous"', annuleeLe: `${annee}-01-02T10:00` }
 		]);
 		const data = await imprimer(locaux(base, alice), `?annee=${annee}`);
-		expect(Object.keys(data).sort()).toEqual(['annee', 'aujourdhui', 'equipes', 'fetes', 'manoeuvres', 'publiee', 'semaines']);
+		expect(Object.keys(data).sort()).toEqual(['annee', 'aujourdhui', 'equipes', 'fetes', 'format', 'manoeuvres', 'publiee', 'semaines']);
+		// A4 par défaut ; A3 par l'adresse ; un autre format n'existe pas.
+		expect(data.format).toBe('a4');
+		expect((await imprimer(locaux(base, alice), `?annee=${annee}&format=a3`)).format).toBe('a3');
+		expect((await imprimer(locaux(base, alice), `?annee=${annee}&format=a5`)).format).toBe('a4');
 		expect(data.equipes.map((e: { numero: number }) => e.numero)).toEqual([1, 2, 3, 4]);
 		expect(data.equipes[0]).toEqual({ id: ids[0], numero: 1, nom: 'Équipe 1', couleur: expect.stringMatching(/^#/) });
 		expect(data.semaines.length).toBeGreaterThanOrEqual(52);

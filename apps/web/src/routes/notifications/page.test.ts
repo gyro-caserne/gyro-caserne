@@ -53,6 +53,17 @@ describe('page des notifications', () => {
 		expect(page).toContain('class="visage');
 	});
 
+	it('une mention : le visage de qui mentionne et sa phrase, vers la publication', () => {
+		const page = html({ lignes: [ligne({ id: 6, type: 'mention', publicationId: 12, auteur: { prenom: 'Marc', nom: 'Petit', couleur: null }, phrase: 'Marc Petit vous a mentionné', extrait: 'Merci @Élodie Martin' })] });
+		expect(page).toContain(`href="${ouvre('mention', 6, '/echanges/centre/12')}"`);
+		expect(page).toMatch(/Marc Petit vous a mentionné[\s\S]*?Merci @Élodie Martin/);
+		expect(page).not.toContain('a publié dans');
+		// Dans un commentaire : la ligne mène au commentaire.
+		const commentaire = html({ lignes: [ligne({ id: 7, type: 'mention', publicationId: 12, commentaireId: 40, auteur: { prenom: 'Marc', nom: 'Petit', couleur: null }, phrase: 'Marc Petit vous a mentionné (Le centre)', extrait: 'Vu' })] });
+		expect(commentaire).toContain(`href="${ouvre('mention', 7, '/echanges/centre/12#commentaire-40')}"`);
+		expect(commentaire).toContain('Marc Petit vous a mentionné (Le centre)');
+	});
+
 	it('une publication au nom d’un comité : son icône et « Amicale a publié dans Vie du centre »', () => {
 		const page = html({ lignes: [ligne({ cle: 'vie', nomMur: 'Vie du centre', comite: { nom: 'Amicale', icone: 'coeur' } })] });
 		expect(page).toContain('Amicale a publié dans Vie du centre');

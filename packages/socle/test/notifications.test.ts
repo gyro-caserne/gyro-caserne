@@ -228,7 +228,7 @@ describe('couper', () => {
 
 	it('par sujet : coupé, il ne sonne plus au téléphone, la cloche le garde ; les urgences restent à part', async () => {
 		const { base, alice, bruno, file } = await jeu();
-		for (const sujet of ['remplacements', 'engins', 'demandes', 'planning', 'vie']) await couper(base, acteur(bruno), sujet, true, maintenant);
+		for (const sujet of ['remplacements', 'mentions', 'engins', 'demandes', 'planning', 'vie']) await couper(base, acteur(bruno), sujet, true, maintenant);
 		await base.batch([
 			...avisDEte(base, [alice, bruno], 'semaine', 'Votre semaine change.', '/planning', maintenant),
 			...avisAnomalies(base, [alice, bruno], { titre: 'Radio (FPT)', texte: 'Prise en charge par Chloe Test', url: '/engins/anomalies/1' }, maintenant),
@@ -241,7 +241,7 @@ describe('couper', () => {
 		]);
 		expect((await base.select().from(avisEte)).map((l) => l.personneId).sort()).toEqual(tri(alice, bruno));
 		expect((await base.select().from(avisAnomalie)).filter((l) => l.personneId === bruno)).toHaveLength(2);
-		expect((await mesNotifications(base, acteur(bruno), aujourdhui)).sujets).toEqual({ remplacements: false, engins: false, demandes: false, planning: false, vie: false });
+		expect((await mesNotifications(base, acteur(bruno), aujourdhui)).sujets).toEqual({ remplacements: false, mentions: false, engins: false, demandes: false, planning: false, vie: false });
 		await couper(base, acteur(bruno), 'vie', false, maintenant);
 		expect((await mesNotifications(base, acteur(bruno), aujourdhui)).sujets).toMatchObject({ vie: true, planning: false });
 		// Les autres sujets, et une manœuvre (son mur ou « planning ») : rien au téléphone de Bruno, tout à Alice.
@@ -276,7 +276,7 @@ describe('couper', () => {
 			appareils: 2,
 			urgences: null,
 			courriel: null,
-			sujets: { remplacements: true, engins: true, demandes: true, planning: true, vie: true },
+			sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: true },
 			coupes: [
 				{ lieu: 'mur:vie', nom: 'Vie du centre' },
 				{ lieu: `mur:equipe:${e2.id}`, nom: e2.nom },
@@ -309,13 +309,13 @@ describe('le fil et la cloche', () => {
 		const { base, e2, chef, bruno } = await jeu();
 		await notifierPublication(base, await publier(base, base.photos, acteur(chef), 'centre', { type: 'message', texte: 'Note' }, maintenant), maintenant);
 		const avant = base.requetes;
-		expect(await enTeteDe(base, acteur(bruno), aujourdhui)).toEqual({ nonLues: 1, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: { prenom: 'Bruno', nom: 'Test', couleur: e2.couleur }, ecusson: null, exterieur: false, valideur: false });
+		expect(await enTeteDe(base, acteur(bruno), aujourdhui)).toEqual({ nonLues: 1, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: { prenom: 'Bruno', nom: 'Test', couleur: e2.couleur }, ecusson: null, exterieur: false, valideur: false });
 		expect(base.requetes - avant).toBe(1);
-		expect(await enTeteDe(base, acteur(chef), aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: 0, visage: { prenom: 'Chef', nom: 'Test', couleur: null }, ecusson: null, exterieur: false, valideur: true });
+		expect(await enTeteDe(base, acteur(chef), aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: 0, visage: { prenom: 'Chef', nom: 'Test', couleur: null }, ecusson: null, exterieur: false, valideur: true });
 		await base.insert(signalementMessage).values({ par: bruno, le: maintenant, auteur: chef, envoyeLe: maintenant, texteCopie: 'x' });
-		expect(await enTeteDe(base, superAdmin, aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, signalements: 1, aTrancher: 0, nonLus: 0, suivi: 0, visage: null, ecusson: null, exterieur: false, valideur: false });
+		expect(await enTeteDe(base, superAdmin, aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 1, aTrancher: 0, nonLus: 0, suivi: 0, visage: null, ecusson: null, exterieur: false, valideur: false });
 		// Une fiche introuvable : rien à compter, ni visage.
-		expect(await enTeteDe(base, acteur(9999), aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: null, exterieur: false, valideur: false });
+		expect(await enTeteDe(base, acteur(9999), aujourdhui)).toEqual({ nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: null, exterieur: false, valideur: false });
 	});
 
 	it('ouvrir le mur marque lues ses publications, pas les commentaires ; ouvrir la publication marque tout', async () => {

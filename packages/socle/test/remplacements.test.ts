@@ -310,6 +310,17 @@ describe('lectures', () => {
 		expect(detail.recue).toBe(3);
 		expect(detail.valideurs!.map((x) => x.prenom)).toEqual(['Elodie']);
 		await expect(demandeVue(base, david, ouverte, maintenant, reglage)).rejects.toThrow(RefusDroit);
+		// L'en-tête des pages compte en SQL, avec la même règle, les demandes à répondre (Moi, Planning).
+		for (const [nom, qui, nombre] of [['bruno', bruno, 1], ['chloe', chloe, 1], ['david', david, 0], ['alice', alice, 0]] as const) expect((await enTeteDe(base, qui, '2026-11-01', maintenant)).remplacementsARepondre, nom).toBe(nombre);
+		// Refusée, ou passée, elle n'attend plus de réponse.
+		await refuserDemande(base, chloe, ouverte, maintenant, reglage);
+		expect((await enTeteDe(base, chloe, '2026-11-01', maintenant)).remplacementsARepondre).toBe(0);
+		expect((await enTeteDe(base, bruno, '2026-11-09', '2026-11-09T18:00')).remplacementsARepondre).toBe(0);
+		// Un non-opérationnel ne se voit rien proposer.
+		await base.update(personne).set({ statut: 'stagiaire' }).where(eq(personne.id, n.bruno));
+		expect((await enTeteDe(base, bruno, '2026-11-01', maintenant)).remplacementsARepondre).toBe(0);
+		expect((await remplacementsDe(base, bruno, maintenant, reglage)).pourMoi).toEqual([]);
+		await base.update(personne).set({ statut: 'operationnel' }).where(eq(personne.id, n.bruno));
 
 		await accepterDemande(base, bruno, ouverte, maintenant, reglage);
 		const pourElodie = await remplacementsDe(base, elodie, maintenant, reglage);

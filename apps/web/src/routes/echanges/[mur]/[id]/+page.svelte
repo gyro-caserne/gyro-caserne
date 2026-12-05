@@ -8,12 +8,21 @@
 	import { texteSuivi } from '#lib/murs/modification.ts';
 	import type { Personne } from '@gyro-caserne/socle';
 	import Bouton from '#lib/ui/Bouton.svelte';
+	import ChampMentions from '#lib/ui/ChampMentions.svelte';
+	import ChampPhoto from '#lib/ui/ChampPhoto.svelte';
+	import TexteMentions from '#lib/ui/TexteMentions.svelte';
+	import { pourSaisie, type Choisie } from '#lib/murs/mentions.ts';
 	import Compteur from '#lib/ui/Compteur.svelte';
+	import PhotosCommentaire from '#lib/ui/PhotosCommentaire.svelte';
 	import Publication from '#lib/ui/Publication.svelte';
+	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
+	import { PHOTOS_COMMENTAIRE_MAX } from '@gyro-caserne/socle';
 
 	let { data, form } = $props();
 
 	const p = $derived(data.publication);
+	// @ propose les collègues aux agents, pas à une personne d'un profil extérieur.
+	const suggestions = $derived(data.exterieur ? null : data.mur.cle);
 	const nom = (a: { prenom: string; nom: string }) => `${a.prenom} ${a.nom}`.trim();
 	const quand = (iso: string) => `${formatDeDate({ day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 16)}:00Z`))}, ${heure(iso)}`;
 	// Un profil extérieur qui n'a ce mur qu'en lecture ne réagit pas, mais confirme une annonce.
@@ -36,13 +45,18 @@
 		await tick();
 		document.querySelector<HTMLInputElement>('#gerer-publication input[name="confirmation"]')?.focus();
 	};
-	// Le texte à modifier : il suit la publication relue, sauf pendant une saisie.
-	let texteModifie = $state(untrack(() => p.texte));
-	let texteLu = untrack(() => p.texte);
+	// Le texte à modifier, ses mentions écrites « @Julie Martin » : il suit la publication relue, sauf pendant une saisie.
+	const aModifier = $derived(pourSaisie(p.texte));
+	let texteModifie = $state(untrack(() => aModifier.texte));
+	let mentionsModifiees = $state<Choisie[]>(untrack(() => aModifier.choisies));
+	let texteLu = untrack(() => aModifier.texte);
 	$effect.pre(() => {
-		const nouveau = p.texte;
-		untrack(() => (texteModifie = texteSuivi(texteModifie, texteLu, nouveau)));
-		texteLu = nouveau;
+		const nouveau = aModifier;
+		untrack(() => {
+			texteModifie = texteSuivi(texteModifie, texteLu, nouveau.texte);
+			mentionsModifiees = [...mentionsModifiees, ...nouveau.choisies.filter((c) => !mentionsModifiees.some((m) => m.id === c.id))];
+		});
+		texteLu = nouveau.texte;
 	});
 	// Après un geste, le focus revient à son bouton (SvelteKit le remettrait en haut de la page).
 	const garderFocus: SubmitFunction = ({ submitter }) => async ({ update }) => {
@@ -68,11 +82,37 @@
 	let champ = $state<HTMLTextAreaElement>();
 	// svelte-ignore state_referenced_locally
 	let commentaire = $state(retour?.valeurs?.texte ?? '');
-	const surCommentaire: SubmitFunction = () => async ({ result, update }) => {
-		await update();
-		await tick();
-		if (result.type === 'failure') champ?.focus();
-		else if (result.type === 'success') (document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
+	let mentionsCommentaire = $state<Choisie[]>([]);
+	// Ses photos (2 au plus) sont réduites avant l'envoi ; trop nombreuses ou illisibles, l'envoi s'arrête sur le champ.
+	let champPhotos = $state<HTMLInputElement>();
+	let erreurPhotos = $state('');
+	// Publié : le champ des photos repart vide.
+	let tour = $state(0);
+	const surCommentaire: SubmitFunction = async ({ formData, cancel }) => {
+		erreurPhotos = '';
+		const fichiers = formData.getAll('photos').filter((f): f is File => typeof f !== 'string' && f.size > 0);
+		formData.delete('photos');
+		try {
+			if (fichiers.length > PHOTOS_COMMENTAIRE_MAX) throw new Error(`${PHOTOS_COMMENTAIRE_MAX} photos au plus`);
+			for (const [i, f] of fichiers.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
+		} catch (e) {
+			erreurPhotos = e instanceof Error ? `${e.message}.` : 'Photo illisible.';
+			cancel();
+			await tick();
+			champPhotos?.focus();
+			return;
+		}
+		return async ({ result, update }) => {
+			await update();
+			await tick();
+			if (result.type === 'failure') champ?.focus();
+			else if (result.type === 'success') {
+				tour++;
+				mentionsCommentaire = [];
+				await tick();
+				(document.getElementById(`commentaire-${result.data?.id}`) ?? document.getElementById('titre-commentaires') ?? document.getElementById('contenu'))?.focus();
+			}
+		};
 	};
 	// Relance faite : le bouton laisse place à la trace du jour, qui prend le focus ; sinon (refus), le focus reste au bouton.
 	const surRelance: SubmitFunction = () => async ({ update }) => {
@@ -107,7 +147,8 @@
 			{#each data.commentaires as c (c.id)}
 				<li id="commentaire-{c.id}" tabindex="-1">
 					<p><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span></p>
-					<p class="texte">{c.texte}</p>
+					<p class="texte"><TexteMentions texte={c.texte} /></p>
+					<PhotosCommentaire photos={c.photos} auteur={nom(c.auteur)} />
 					{#if c.supprimable}
 						<form method="POST" action="?/supprimerCommentaire" use:enhance={surSuppression}>
 							<input type="hidden" name="id" value={p.id} />
@@ -129,11 +170,14 @@
 	{:else if p.commentairesFermes}
 		<p class="doux">Les commentaires sont fermés.</p>
 	{:else}
-		<form method="POST" action="?/commenter" id="commenter" class="formulaire" use:enhance={surCommentaire}>
+		<form method="POST" action="?/commenter" id="commenter" class="formulaire" enctype="multipart/form-data" use:enhance={surCommentaire}>
 			<input type="hidden" name="id" value={p.id} />
 			<label for="texte-commentaire">Votre commentaire</label>
-			<textarea id="texte-commentaire" name="texte" rows="3" maxlength="2000" required aria-describedby="texte-commentaire-compteur" bind:this={champ} bind:value={commentaire}></textarea>
+			<ChampMentions id="texte-commentaire" mur={suggestions} maxlength={2000} requis decrit="texte-commentaire-compteur" bind:champ bind:valeur={commentaire} bind:choisies={mentionsCommentaire} />
 			<Compteur id="texte-commentaire-compteur" valeur={commentaire} max={2000} />
+			{#key tour}
+				<ChampPhoto bind:champ={champPhotos} id="commenter-photos" name="photos" libelle="Photos" aide="{PHOTOS_COMMENTAIRE_MAX} au plus. Elles sont réduites avant l’envoi." appel="Ajouter des photos" accept="image/jpeg,image/webp,image/*" multiple erreur={erreurPhotos || undefined} />
+			{/key}
 			<Bouton type="submit">Commenter</Bouton>
 		</form>
 	{/if}
@@ -219,7 +263,7 @@
 				<form method="POST" action="?/modifier" class="formulaire" use:enhance={garderFocus}>
 					<input type="hidden" name="id" value={p.id} />
 					<label for="modifier-{p.id}">Texte</label>
-					<textarea id="modifier-{p.id}" name="texte" rows="4" maxlength="4000" required aria-describedby="modifier-{p.id}-compteur" bind:value={texteModifie}></textarea>
+					<ChampMentions id="modifier-{p.id}" mur={suggestions} lignes={4} maxlength={4000} requis decrit="modifier-{p.id}-compteur" bind:valeur={texteModifie} bind:choisies={mentionsModifiees} />
 					<Compteur id="modifier-{p.id}-compteur" valeur={texteModifie} max={4000} />
 					<Bouton type="submit">Enregistrer</Bouton>
 				</form>
@@ -343,12 +387,6 @@
 	}
 	label {
 		font-weight: 600;
-	}
-	textarea {
-		padding: var(--espace-12) var(--espace-16);
-		background: var(--surface);
-		color: var(--encre);
-		font: 400 var(--texte-16) var(--police);
 	}
 	summary {
 		min-height: var(--cible);

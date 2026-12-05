@@ -1,8 +1,10 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notExists, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { ecussonDuCentre } from './ecusson.ts';
 import { estChefOuAdjointSql, nouveautesSuiviSql } from './suivi.ts';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { Base } from './base.ts';
-import { exigerDate, exigerDateHeure, formatDeDate, heureDeParis } from './dates.ts';
+import { mentionsDe, texteSimple } from './mentions.ts';
+import { estLaNuit, exigerDate, exigerDateHeure, formatDeDate, heureDeParis } from './dates.ts';
 import type { Acteur } from './droits.ts';
 import { DonneeInvalide } from './erreurs.ts';
 import { iconeDuComite, type NomIcone } from './icones.ts';
@@ -12,7 +14,7 @@ import { nombreAValider } from './reservations.ts';
 import { agentsDuJour, estConvoque, type Convocation, estMembre, exigerMur, lecturesAgents, type CleMur, type ComiteLu } from './murs.ts';
 import { periodeCourte } from './reservations-calcul.ts';
 import { texteDemande } from './remplacements/tranches.ts';
-import { aValiderPar, valideurSql } from './remplacements/compte.ts';
+import { aRepondrePar, aValiderPar, valideurSql } from './remplacements/compte.ts';
 import { TITRES_AVIS } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
 import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
@@ -43,13 +45,16 @@ export type IssueAvis = 'Annulée' | 'Prise' | 'Expirée' | 'Refusée';
 export type LigneRemplacement = { id: number; type: 'remplacement'; demandeId: number; quoi: AvisRemplacement; titre: string; texte: string; issue: IssueAvis | null; creeLe: string; lue: boolean };
 export type LigneReservation = { id: number; type: 'reservation'; reservationId: number; quoi: 'acceptee' | 'refusee' | 'annulee'; ressource: string; periode: string; motif: string | null; creeLe: string; lue: boolean };
 // `relance` : une personne (l'auteur de la ligne) demande de répondre à un événement ; `phrase` le dit, `extrait` est celui de l'événement.
+// `mention` : l'auteur mentionne la personne, ou tout le mur (@tous) ; `phrase` le dit.
 type LigneMur = {
 	id: number;
-	type: 'publication' | 'commentaire' | 'relance';
+	type: 'publication' | 'commentaire' | 'relance' | 'mention';
 	phrase?: string;
 	cle: CleMur;
 	nomMur: string;
 	publicationId: number;
+	// Une mention dans un commentaire : la ligne mène à ce commentaire.
+	commentaireId?: number;
 	// `appli` : publiée par l'appli (le planning), montrée avec son icône.
 	auteur: { prenom: string; nom: string; couleur: string | null; appli?: true };
 	// Une publication faite au nom d'un comité : montrée avec son nom et son icône.
@@ -59,9 +64,9 @@ type LigneMur = {
 	lue: boolean;
 };
 
-// Le début du texte, sur une ligne ; coupé, il finit par « … ».
+// Le début du texte, sur une ligne, ses mentions écrites « @Julie Martin » ; coupé, il finit par « … ».
 export function extrait(texte: string): string {
-	const ligne = texte.replace(/\s+/g, ' ').trim();
+	const ligne = texteSimple(texte).replace(/\s+/g, ' ').trim();
 	return ligne.length > EXTRAIT ? `${ligne.slice(0, EXTRAIT - 1).trimEnd()}…` : ligne;
 }
 const idPersonne = (auteur: string | null) => {
@@ -96,17 +101,18 @@ const moiDe = (acteur: Acteur) => {
 };
 
 // Les tables des lignes de la cloche, par genre.
-const TABLES = { publication: notification, commentaire: notification, relance: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
+const TABLES = { publication: notification, commentaire: notification, relance: notification, mention: notification, reservation: avisReservation, remplacement: avisRemplacement, ete: avisEte, anomalie: avisAnomalie, demande: avisDemandeReferent, nomination: avisNomination, anniversaire: souhaitAnniversaire, anciennete: avisAnciennete, armement: avisArmement };
 
 // Les sujets qui se coupent un à un au téléphone (Moi, puis Notifications) ; la cloche les garde. Leur nom est le lieu de leurs envois.
-// Remplacements ; engins (anomalies, prises de garde) ; demandes aux référents ; planning (été, semaines changées, manœuvres) ;
-// vie du centre (anniversaires, félicitations, nominations). Les urgences ont leur lieu, à part.
-export const SUJETS = ['remplacements', 'engins', 'demandes', 'planning', 'vie'] as const;
+// Remplacements ; mentions (@) dans les murs ; engins (anomalies, prises de garde) ; demandes aux référents ;
+// planning (été, semaines changées, manœuvres) ; vie du centre (anniversaires, félicitations, nominations). Les urgences ont leur lieu, à part.
+export const SUJETS = ['remplacements', 'mentions', 'engins', 'demandes', 'planning', 'vie'] as const;
 export type Sujet = (typeof SUJETS)[number];
 const estSujet = (lieu: string): lieu is Sujet => (SUJETS as readonly string[]).includes(lieu);
 
 // Écritures : le fil, puis un envoi par appareil des destinataires qui n'ont coupé ni tout, ni ce lieu.
-function ecrireFil(base: Base, ids: number[], publicationId: number, commentaireId: number | null, maintenant: string, relancePar: number | null = null, si?: SQL) {
+// `mention` : 1, la personne est mentionnée ; 2, tout le mur l'est (@tous).
+function ecrireFil(base: Base, ids: number[], publicationId: number, commentaireId: number | null, maintenant: string, relancePar: number | null = null, si?: SQL, mention: 0 | 1 | 2 = 0) {
 	return base.insert(notification).select(
 		base
 			.select({
@@ -116,7 +122,8 @@ function ecrireFil(base: Base, ids: number[], publicationId: number, commentaire
 				commentaireId: sql<number | null>`${commentaireId}`.as('commentaire_id'),
 				creeLe: sql<string>`${maintenant}`.as('cree_le'),
 				lueLe: sql<string | null>`null`.as('lue_le'),
-				relancePar: sql<number | null>`${relancePar}`.as('relance_par')
+				relancePar: sql<number | null>`${relancePar}`.as('relance_par'),
+				mention: sql<number>`${mention}`.as('mention')
 			})
 			.from(personne)
 			.where(and(inArray(personne.id, parmi(ids)), si))
@@ -164,14 +171,75 @@ export async function notifierPublication(base: Base, id: number, maintenant: st
 	const p = lignes[0];
 	if (!p) return;
 	const auteur = idPersonne(p.auteur);
-	const ids = agentsDuJour([agents, affectations, tenues], aujourdhui)
+	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
 		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, p.mur)))
 		.map((x) => x.id);
-	if (ids.length === 0) return;
+	// Une personne mentionnée l'apprend par sa mention, pas deux fois.
+	const mentionnes = destinatairesMentions(p.texte, lecteurs);
+	const ids = lecteurs.filter((x) => !mentionnes.has(x));
 	const auNomDe = comites.find((c) => c.id === p.comiteId);
-	const titre = auNomDe ? `${auNomDe.nom} a publié dans ${nomDuMur(p.mur, equipes, comites)}` : `Publication ${deNom(nomComplet(auteurs[0], p.auteur))} (${nomDuMur(p.mur, equipes, comites)})`;
+	const nomMur = nomDuMur(p.mur, equipes, comites);
+	const titre = auNomDe ? `${auNomDe.nom} a publié dans ${nomMur}` : `Publication ${deNom(nomComplet(auteurs[0], p.auteur))} (${nomMur})`;
 	const donnees = { titre, texte: extrait(p.texte), url: `/echanges/${p.mur}/${id}`, tag: `publication:${id}` };
-	await base.batch([ecrireFil(base, ids, id, null, maintenant), mettreEnFile(base, ids, `mur:${p.mur}`, donnees, maintenant)]);
+	const ecritures: BatchItem<'sqlite'>[] = [
+		...(ids.length === 0 ? [] : [ecrireFil(base, ids, id, null, maintenant), mettreEnFile(base, ids, `mur:${p.mur}`, donnees, maintenant)]),
+		...ecrireMentions(base, mentionnes, { id, mur: p.mur, nomMur }, null, nomComplet(auteurs[0], p.auteur), p.texte, maintenant)
+	];
+	const [premiere, ...autres] = ecritures;
+	if (premiere) await base.batch([premiere, ...autres]);
+}
+
+// Les mentions d'un texte publié : à qui elles s'adressent, parmi `lecteurs` (qui voient le mur, sans l'auteur), et comment
+// (1 : nommée, 2 : par @tous). Nommée et comprise dans @tous : nommée.
+function destinatairesMentions(texte: string, lecteurs: number[]): Map<number, 1 | 2> {
+	const { ids, tous } = mentionsDe(texte);
+	const cibles = new Map<number, 1 | 2>();
+	for (const x of ids) if (lecteurs.includes(x)) cibles.set(x, 1);
+	if (tous) for (const x of lecteurs) if (!cibles.has(x)) cibles.set(x, 2);
+	return cibles;
+}
+
+// Les écritures des mentions : la ligne de la cloche (« Julie Martin vous a mentionné ») et, sauf la nuit (22 h-7 h), l'envoi au
+// téléphone, qui se coupe par le sujet « mentions ». `commentaireId` : la mention est dans ce commentaire.
+function ecrireMentions(base: Base, cibles: Map<number, 1 | 2>, p: { id: number; mur: string; nomMur: string }, commentaireId: number | null, nom: string, texte: string, maintenant: string): BatchItem<'sqlite'>[] {
+	const ecritures: BatchItem<'sqlite'>[] = [];
+	for (const genre of [1, 2] as const) {
+		const ids = [...cibles].filter(([, g]) => g === genre).map(([x]) => x);
+		if (ids.length === 0) continue;
+		ecritures.push(ecrireFil(base, ids, p.id, commentaireId, maintenant, null, undefined, genre));
+		if (estLaNuit(maintenant)) continue;
+		const titre = `${nom} ${genre === 1 ? 'vous a mentionné' : 'prévient tout le mur'} (${p.nomMur})`;
+		const url = `/echanges/${p.mur}/${p.id}${commentaireId === null ? '' : `#commentaire-${commentaireId}`}`;
+		ecritures.push(mettreEnFile(base, ids, 'mentions', { titre, texte: extrait(texte), url, tag: `mention:${p.id}` }, maintenant));
+	}
+	return ecritures;
+}
+
+// Une publication modifiée : seulement les mentions nouvelles, à qui n'en a pas déjà été prévenu (une ligne « mention » de la cloche
+// pour cette publication). Une lecture, une écriture au plus.
+export async function notifierModification(base: Base, id: number, maintenant: string): Promise<void> {
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const [lignes, agents, affectations, tenues, equipes, comites, auteurs, deja] = await base.batch([
+		base.select({ mur: publication.mur, auteur: publication.auteur, texte: publication.texte }).from(publication).where(eq(publication.id, id)),
+		...lecturesAgents(base, aujourdhui, true),
+		...nomsDesMurs(base),
+		base
+			.select({ prenom: personne.prenom, nom: personne.nom })
+			.from(personne)
+			.where(auteurDe(sql`(select ${publication.auteur} from ${publication} where ${publication.id} = ${id})`)),
+		base
+			.select({ personneId: notification.personneId })
+			.from(notification)
+			.where(and(eq(notification.publicationId, id), isNull(notification.commentaireId), ne(notification.mention, 0)))
+	]);
+	const p = lignes[0];
+	if (!p) return;
+	const auteur = idPersonne(p.auteur);
+	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
+		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, p.mur)) && !deja.some((d) => d.personneId === x.id))
+		.map((x) => x.id);
+	const [premiere, ...autres] = ecrireMentions(base, destinatairesMentions(p.texte, lecteurs), { id, mur: p.mur, nomMur: nomDuMur(p.mur, equipes, comites) }, null, nomComplet(auteurs[0], p.auteur), p.texte, maintenant);
+	if (premiere) await base.batch([premiere, ...autres]);
 }
 
 // Une publication du planning (manœuvre annoncée, changée, annulée ou relancée) : ses convoqués du jour seulement,
@@ -210,10 +278,11 @@ export function ecrireRelance(base: Base, ids: number[], p: { id: number; mur: s
 	return [ecrireFil(base, ids, p.id, null, maintenant, par.id, si), mettreEnFile(base, ids, lieux, donnees, maintenant, si)] as const;
 }
 
-// Un commentaire : l'auteur de la publication, s'il lit encore le mur et n'a pas commenté lui-même. Une lecture, une écriture.
+// Un commentaire : l'auteur de la publication, s'il lit encore le mur et n'a pas commenté lui-même ; et les personnes qu'il
+// mentionne (l'auteur de la publication mentionné ne l'apprend qu'une fois). Une lecture, une écriture.
 export async function notifierCommentaire(base: Base, id: number, maintenant: string): Promise<void> {
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
-	const [lignes, agents, affectations, tenues, auteurs] = await base.batch([
+	const [lignes, agents, affectations, tenues, auteurs, equipes, comites] = await base.batch([
 		base
 			.select({ publicationId: commentaire.publicationId, mur: publication.mur, destinataire: sql<string>`${publication.auteur}`.as('destinataire'), auteur: commentaire.auteur, texte: commentaire.texte })
 			.from(commentaire)
@@ -223,15 +292,26 @@ export async function notifierCommentaire(base: Base, id: number, maintenant: st
 		base
 			.select({ prenom: personne.prenom, nom: personne.nom })
 			.from(personne)
-			.where(auteurDe(sql`(select ${commentaire.auteur} from ${commentaire} where ${commentaire.id} = ${id})`))
+			.where(auteurDe(sql`(select ${commentaire.auteur} from ${commentaire} where ${commentaire.id} = ${id})`)),
+		...nomsDesMurs(base)
 	]);
 	const c = lignes[0];
-	const destinataire = idPersonne(c?.destinataire ?? null);
-	if (!c || destinataire === null || c.auteur === c.destinataire) return;
-	const lecteur = agentsDuJour([agents, affectations, tenues], aujourdhui).find((x) => x.id === destinataire);
-	if (!lecteur || !(lecteur.a.tous || estMembre(lecteur.a, c.mur))) return;
-	const donnees = { titre: `${nomComplet(auteurs[0], c.auteur)} a commenté votre publication`, texte: extrait(c.texte), url: `/echanges/${c.mur}/${c.publicationId}`, tag: `commentaires:${c.publicationId}` };
-	await base.batch([ecrireFil(base, [destinataire], c.publicationId, id, maintenant), mettreEnFile(base, [destinataire], `mur:${c.mur}`, donnees, maintenant)]);
+	if (!c) return;
+	const auteur = idPersonne(c.auteur);
+	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
+		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, c.mur)))
+		.map((x) => x.id);
+	const mentionnes = destinatairesMentions(c.texte, lecteurs);
+	const destinataire = idPersonne(c.destinataire);
+	const nom = nomComplet(auteurs[0], c.auteur);
+	const prevenir = destinataire !== null && c.auteur !== c.destinataire && lecteurs.includes(destinataire) && !mentionnes.has(destinataire);
+	const donnees = { titre: `${nom} a commenté votre publication`, texte: extrait(c.texte), url: `/echanges/${c.mur}/${c.publicationId}`, tag: `commentaires:${c.publicationId}` };
+	const ecritures: BatchItem<'sqlite'>[] = [
+		...(prevenir ? [ecrireFil(base, [destinataire], c.publicationId, id, maintenant), mettreEnFile(base, [destinataire], `mur:${c.mur}`, donnees, maintenant)] : []),
+		...ecrireMentions(base, mentionnes, { id: c.publicationId, mur: c.mur, nomMur: nomDuMur(c.mur, equipes, comites) }, id, nom, c.texte, maintenant)
+	];
+	const [premiere, ...autres] = ecritures;
+	if (premiere) await base.batch([premiere, ...autres]);
 }
 
 // Un message : les autres membres qui ont la messagerie, au téléphone seulement (les messages ont leur pastille). Une lecture, une écriture.
@@ -357,6 +437,7 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 				mur: publication.mur,
 				comiteId: publication.comiteId,
 				relance: sql<number>`${notification.relancePar} is not null`.as('relance'),
+				mention: notification.mention,
 				debut: publication.debut,
 				publicationAuteur: sql<string>`${publication.auteur}`.as('publication_auteur'),
 				auteur: auteur.as('auteur'),
@@ -416,20 +497,21 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 }
 
 function deMurs(
-	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; relance: number; debut: string | null; publicationAuteur: string; auteur: string; texte: string }[],
+	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; relance: number; mention: number; debut: string | null; publicationAuteur: string; auteur: string; texte: string }[],
 	personnes: { id: number; prenom: string; nom: string; couleur: string | null }[],
 	equipes: { id: number; nom: string }[],
 	comites: Pick<ComiteLu, 'id' | 'nom' | 'icone' | 'theme'>[]
 ): LigneFil[] {
 	return lignes.map((l) => {
 			const p = personnes.find((x) => x.id === idPersonne(l.auteur));
-			// Seule la publication est signée du comité : un commentaire ou une relance reste à son auteur.
-			const auNomDe = l.commentaireId === null && l.relance === 0 ? comites.find((c) => c.id === l.comiteId) : undefined;
+			// Seule la publication est signée du comité : un commentaire, une relance ou une mention reste à son auteur.
+			const auNomDe = l.commentaireId === null && l.relance === 0 && l.mention === 0 ? comites.find((c) => c.id === l.comiteId) : undefined;
 			const auteur = p ? { prenom: p.prenom, nom: p.nom, couleur: p.couleur } : l.auteur === 'planning' ? { prenom: 'Planning', nom: '', couleur: null, appli: true as const } : l.auteur.startsWith('super:') ? { prenom: 'Super', nom: 'administrateur', couleur: null } : { prenom: '', nom: 'Personne inconnue', couleur: null };
 			return {
 				id: l.id,
-				type: l.relance === 1 ? 'relance' : l.commentaireId === null ? 'publication' : 'commentaire',
+				type: l.relance === 1 ? 'relance' : l.mention > 0 ? 'mention' : l.commentaireId === null ? 'publication' : 'commentaire',
 				...(l.relance === 1 && { phrase: phraseRelance(`${auteur.prenom} ${auteur.nom}`.trim(), l.publicationAuteur, l.debut ?? l.creeLe) }),
+				...(l.mention > 0 && { phrase: `${`${auteur.prenom} ${auteur.nom}`.trim()} ${l.mention === 1 ? 'vous a mentionné' : 'prévient tout le mur'} (${nomDuMur(l.mur, equipes, comites)})`, ...(l.commentaireId !== null && { commentaireId: l.commentaireId }) }),
 				cle: l.mur as CleMur,
 				nomMur: nomDuMur(l.mur, equipes, comites),
 				publicationId: l.publicationId,
@@ -452,11 +534,11 @@ export async function enTeteDe(
 	acteur: Acteur,
 	aujourdhui: string,
 	maintenant = `${aujourdhui}T00:00`
-): Promise<{ nonLues: number; remplacementsAValider: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean; valideur: boolean }> {
+): Promise<{ nonLues: number; remplacementsAValider: number; remplacementsARepondre: number; signalements: number; aTrancher: number; nonLus: number; suivi: number | null; visage: { prenom: string; nom: string; couleur: string | null } | null; ecusson: number | null; exterieur: boolean; valideur: boolean }> {
 	exigerDate(aujourdhui);
 	if (acteur.type !== 'personne') {
 		const [signalements, aTrancher, ecusson] = await Promise.all([nombreSignalements(base, acteur, aujourdhui), nombreAValider(base, acteur, aujourdhui), ecussonDuCentre(base)]);
-		return { nonLues: 0, remplacementsAValider: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false, valideur: false };
+		return { nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements, aTrancher, nonLus: 0, suivi: 0, visage: null, ecusson, exterieur: false, valideur: false };
 	}
 	const qui = sql`"personne"."id"`;
 	const [l] = await base
@@ -468,6 +550,8 @@ export async function enTeteDe(
 			// sans leur table (requête sur une seule table), et SQLite ne saurait pas de laquelle il s'agit.
 			nonLues: sql<number>`${nonLuesSql(qui)}`,
 			aValider: sql<number>`${aValiderPar(qui, aujourdhui, maintenant)}`,
+			// Les demandes à répondre : « Remplacements » le dit dans Moi et dans Planning.
+			aRepondre: sql<number>`${aRepondrePar(qui, maintenant)}`,
 			signalements: sql<number>`${signalementsPour(qui, aujourdhui)}`,
 			aTrancher: sql<number>`${aTrancherPar(qui, aujourdhui)}`,
 			nonLus: sql<number>`${nonLusPour(qui, aujourdhui)}`,
@@ -481,8 +565,8 @@ export async function enTeteDe(
 		})
 		.from(personne)
 		.where(eq(personne.id, acteur.id));
-	if (!l) return { nonLues: 0, remplacementsAValider: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false, valideur: false };
-	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1, valideur: l.valideur === 1 };
+	if (!l) return { nonLues: 0, remplacementsAValider: 0, remplacementsARepondre: 0, signalements: 0, aTrancher: 0, nonLus: 0, suivi: null, visage: null, ecusson: await ecussonDuCentre(base), exterieur: false, valideur: false };
+	return { nonLues: l.nonLues, remplacementsAValider: l.aValider, remplacementsARepondre: l.aRepondre, signalements: l.signalements, aTrancher: l.aTrancher, nonLus: l.nonLus, suivi: l.suivi, visage: { prenom: l.prenom, nom: l.nom, couleur: l.couleur }, ecusson: l.ecusson, exterieur: l.exterieur === 1, valideur: l.valideur === 1 };
 }
 
 export async function toutMarquerLu(base: Base, acteur: Acteur, maintenant: string): Promise<void> {

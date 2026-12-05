@@ -317,6 +317,7 @@ export const relanceEvenement = sqliteTable(
 );
 
 // Les octets sont dans la base des photos (schema-photos.ts) : ici, la référence seulement (`photo_id`, sans lien vérifiable d'une base à l'autre).
+// `commentaire_id` : la photo d'un commentaire (vide pour celles de la publication), effacée avec lui.
 export const photoPublication = sqliteTable(
 	'photo_publication',
 	{
@@ -324,9 +325,10 @@ export const photoPublication = sqliteTable(
 		publicationId: versPublication(),
 		ordre: integer('ordre').notNull(),
 		type: text('type', { enum: TYPES_PHOTO }).notNull(),
-		photoId: integer('photo_id').notNull()
+		photoId: integer('photo_id').notNull(),
+		commentaireId: integer('commentaire_id').references(() => commentaire.id, { onDelete: 'cascade' })
 	},
-	(t) => [check('photo_publication_type', checkDans('type', TYPES_PHOTO)), index('photo_publication_publication').on(t.publicationId)]
+	(t) => [check('photo_publication_type', checkDans('type', TYPES_PHOTO)), index('photo_publication_publication').on(t.publicationId), index('photo_publication_commentaire').on(t.commentaireId)]
 );
 
 // Dernière visite d'une personne sur un mur : sert à compter les nouveautés.
@@ -451,7 +453,9 @@ export const notification = sqliteTable(
 		creeLe: text('cree_le').notNull(),
 		lueLe: text('lue_le'),
 		// Une relance des convoqués : qui l'a faite (la ligne de la cloche le nomme). Vide pour une publication ou un commentaire.
-		relancePar: integer('relance_par').references(() => personne.id)
+		relancePar: integer('relance_par').references(() => personne.id),
+		// 1 : la personne est mentionnée (@) dans la publication ou le commentaire ; la ligne garde qui a déjà été prévenu.
+		mention: integer('mention').notNull().default(0)
 	},
 	(t) => [index('notification_personne').on(t.personneId, t.lueLe), index('notification_publication').on(t.publicationId)]
 );

@@ -5,7 +5,7 @@ Ouvert à tout agent, sur les murs où il peut publier : « Vie du centre », le
 1. Appuyez sur « Échanges », puis sur « Écrire ». Depuis un mur, appuyez sur « Publier dans … » : le mur est déjà choisi.
 2. Dans « Où publier ? », choisissez le mur. La phrase « Visible par … » dit qui verra votre publication.
 3. Dans « Quel genre ? », choisissez « Message », « Événement », « Bravo » ou « Annonce ».
-4. Écrivez votre texte dans « Votre message ».
+4. Écrivez votre texte dans « Votre message ». Pour mentionner un collègue, tapez @ puis le début de son prénom ou de son nom : choisissez-le dans la liste (flèches puis Entrée au clavier, ou appuyez sur son nom). Il sera prévenu. Seuls ceux qui voient le mur sont proposés.
 5. Pour un événement, indiquez la « Date et heure » et le « Lieu ». Cochez les « Équipes convoquées » ; sans case cochée, tout le mur est convoqué. Sur le mur d'une équipe, toute l'équipe est convoquée.
 6. Pour poser une question, voir [Comment créer un sondage ?](comment-creer-un-sondage.md).
 7. Pour ajouter des photos, appuyez sur « Ajouter des photos » et choisissez-en 4 au plus. Elles sont réduites avant l'envoi.
@@ -22,6 +22,12 @@ Pour épingler votre publication, fermer ses commentaires, la modifier ou la sup
 Pour écrire à l'auteur d'une publication sans que le mur le voie, appuyez sur le bouton « Répondre en privé », sur la même ligne.
 
 Sur le mur, un événement montre l'heure, le lieu et les convoqués à côté de sa date, puis le texte dessous. Un texte de plus de six lignes environ se replie : appuyez sur « Lire la suite » pour le lire en entier sur place, et sur « Réduire le texte » pour le replier. La page de la publication le montre toujours en entier.
+
+Pour commenter, appuyez sur « Commenter » sous la publication, écrivez votre commentaire (@ pour mentionner un collègue, comme dans une publication) et ajoutez au plus 2 photos avec « Ajouter des photos ». Elles sont réduites avant l'envoi et s'affichent en petit sous le commentaire ; appuyez dessus pour les ouvrir en grand. Supprimer le commentaire supprime ses photos.
+
+Chef de centre, adjoint, et rapporteur sur le mur de son comité : @tous prévient tous ceux qui voient le mur.
+
+Une mention s'affiche « @Chloé Durand », en gras. La personne mentionnée la reçoit dans sa cloche et sur son téléphone (sauf de 22 h à 7 h : la cloche seule). Si vous ajoutez une mention en modifiant le texte, seule la personne ajoutée est prévenue.
 
 Les photos s'affichent en mosaïque. Appuyez sur une photo pour l'ouvrir en grand ; glissez du doigt à gauche ou à droite pour passer aux autres (« 2 sur 4 » dit où vous en êtes), vers le bas pour fermer. Sur ordinateur, utilisez les flèches à l'écran ou celles du clavier.
 

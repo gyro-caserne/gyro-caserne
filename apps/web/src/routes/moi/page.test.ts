@@ -14,16 +14,19 @@ describe('/moi', () => {
 		expect(page).toMatch(/<a[^>]*href="\/moi\/notifications"[^>]*>[\s\S]*?Notifications/);
 		expect(page).toMatch(/<a[^>]*href="\/profil"[^>]*>[\s\S]*?Mon profil/);
 		expect(page).toMatch(/<a[^>]*href="\/moi\/agenda"[^>]*>[\s\S]*?Ajouter à mon agenda/);
-		// « Me faire remplacer » mène au choix : quelques heures, des gardes ou un échange.
-		expect(page).toMatch(/<a[^>]*href="\/remplacements\/demander"[^>]*>[\s\S]*?Me faire remplacer[\s\S]*?Quelques heures, des gardes ou un échange/);
 		expect(page).toMatch(/<a[^>]*href="\/affichage"[^>]*>[\s\S]*?Affichage/);
 		expect(page).toMatch(/<form[^>]*method="POST"[^>]*action="\?\/deconnecter"[\s\S]*?<button[^>]*type="submit"[^>]*>[\s\S]*?Se déconnecter/);
 	});
 
-	it('« Mes remplacements » : ce que je demande et ce qu’on me propose ; pour qui valide, à valider aussi', () => {
-		expect(html({ estPersonne: true })).toMatch(/<a[^>]*href="\/remplacements"[^>]*>[\s\S]*?Mes remplacements[\s\S]*?Ce que je demande et ce qu’on me propose</);
-		expect(html({ estPersonne: true, valideur: true })).toMatch(/<a[^>]*href="\/remplacements"[^>]*>[\s\S]*?Mes remplacements[\s\S]*?Ce que je demande, ce qu’on me propose, à valider</);
-		expect(html({ estPersonne: true })).not.toContain('>Remplacements<');
+	it('une seule entrée « Remplacements » : sa ligne grise dit ce qui attend l’agent, sinon ce qu’on y fait', () => {
+		const rien = html({ estPersonne: true, compteRemplacements: { aRepondre: 0, aValider: 0 } });
+		expect(rien).toMatch(/<a[^>]*href="\/remplacements"[^>]*>[\s\S]*?Remplacements[\s\S]*?Demander, répondre, suivre</);
+		expect(rien).not.toContain('href="/remplacements/demander"');
+		expect(rien).not.toContain('Mes remplacements');
+		expect(html({ estPersonne: true, compteRemplacements: { aRepondre: 3, aValider: 0 } })).toMatch(/Remplacements[\s\S]*?3 demandes à vous répondre</);
+		expect(html({ estPersonne: true, valideur: true, compteRemplacements: { aRepondre: 0, aValider: 1 } })).toMatch(/Remplacements[\s\S]*?1 à valider</);
+		// Une personne extérieure n'a pas de remplacements.
+		expect(html({ estPersonne: true, exterieur: true, compteRemplacements: { aRepondre: 0, aValider: 0 } })).not.toContain('href="/remplacements"');
 	});
 
 	it('« Installer l’appli », pour tous (super administrateur compris), avant « Affichage »', () => {

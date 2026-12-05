@@ -10,6 +10,8 @@
 	import { ICONES_ROLES } from './icones-roles.ts';
 	import { aReplier, surveillerRepli } from './repli.ts';
 	import Pastille from './Pastille.svelte';
+	import PhotosCommentaire from './PhotosCommentaire.svelte';
+	import TexteMentions from './TexteMentions.svelte';
 	import Sondage from './Sondage.svelte';
 	import TuileDate from './TuileDate.svelte';
 	import Visage from './Visage.svelte';
@@ -108,7 +110,7 @@
 
 {#snippet corps()}
 	<div class="publication-corps">
-		<p class="texte publication-texte" class:replie={mesure && !deplie} id="texte-{p.id}" bind:this={texte}>{p.texte}</p>
+		<p class="texte publication-texte" class:replie={mesure && !deplie} id="texte-{p.id}" bind:this={texte}><TexteMentions texte={p.texte} /></p>
 		{#if longue}<button type="button" class="lire-suite" aria-expanded={deplie ? 'true' : 'false'} aria-controls="texte-{p.id}" onclick={() => (deplie = !deplie)}>{deplie ? 'Réduire le texte' : 'Lire la suite'}</button>{/if}
 	</div>
 {/snippet}
@@ -253,7 +255,7 @@
 		{#if !seule && p.derniersCommentaires.length > 0}
 			<ul class="commentaires" aria-label="Derniers commentaires">
 				{#each p.derniersCommentaires as c (c.id)}
-					<li><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span><p class="texte">{c.texte}</p></li>
+					<li><span class="auteur">{nom(c.auteur)}</span><span class="doux">, le {quand(c.creeLe)}</span><p class="texte"><TexteMentions texte={c.texte} /></p><PhotosCommentaire photos={c.photos} auteur={nom(c.auteur)} /></li>
 				{/each}
 			</ul>
 		{/if}

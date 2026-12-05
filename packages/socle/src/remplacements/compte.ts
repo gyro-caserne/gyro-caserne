@@ -22,3 +22,11 @@ export function aValiderPar(moi: number | SQL, aujourdhui: string, maintenant: s
 		or (${tient(sql`a.personne_id = ${moi}`, "'chef_centre', 'chef_centre_adjoint'", null, aujourdhui)}
 			and not ${tient(sql`a.personne_id <> d.demandeur_id and a.personne_id <> coalesce(d.remplacant_id, 0)`, "'chef_equipe'", equipe, aujourdhui)})))`;
 }
+
+// Les demandes qui attendent la réponse d'une personne (« Pour moi ») : la règle de vue() (lectures.ts), en SQL, pour l'en-tête
+// des pages (Moi, Planning) sans requête de plus. Reçue et pas refusée, à venir, pas la sienne, ouverte ou adressée à elle ;
+// un non-opérationnel ne se voit rien proposer.
+export const aRepondrePar = (moi: number | SQL, maintenant: string): SQL<number> =>
+	sql<number>`(select count(*) from demande_remplacement d where d.etat = 'attente' and d.debut > ${maintenant.slice(0, 16)} and d.demandeur_id <> ${moi} and coalesce(d.cible_id, ${moi}) = ${moi}
+		and exists (select 1 from destinataire_remplacement x where x.demande_id = d.id and x.personne_id = ${moi} and x.refuse_le is null)
+		and exists (select 1 from personne o where o.id = ${moi} and o.statut = 'operationnel'))`;
