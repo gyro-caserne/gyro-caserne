@@ -6,10 +6,10 @@
 	let { texte }: { texte: string } = $props();
 </script>
 
-{#each morceaux(texte) as m, i (i)}{#if 'mention' in m}<span class="mention">@{m.mention}</span>{:else}{m.texte}{/if}{/each}
+{#each morceaux(texte) as m, i (i)}{#if 'mention' in m}<span class="texte-mention">@{m.mention}</span>{:else}{m.texte}{/if}{/each}
 
 <style>
-	.mention {
+	.texte-mention {
 		font-weight: 700;
 		color: var(--encre);
 	}

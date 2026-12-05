@@ -8,12 +8,12 @@ const rendu = (composant: any, props: Record<string, unknown>) => render(composa
 
 describe('mentions à l’écran', () => {
 	it('le texte : « @Julie Martin » mis en valeur, le reste tel quel ; une mention ne fait jamais passer de HTML', () => {
-		expect(rendu(TexteMentions, { texte: 'Merci @[Julie Martin](12) !' })).toMatch(/^Merci <span class="mention[^"]*">@Julie Martin<\/span> !$/);
+		expect(rendu(TexteMentions, { texte: 'Merci @[Julie Martin](12) !' })).toMatch(/^Merci <span class="texte-mention[^"]*">@Julie Martin<\/span> !$/);
 		const piege = rendu(TexteMentions, { texte: '<img src=x onerror=alert(1)> @[<b>Chef</b>](3)' });
 		expect(piege).not.toContain('<img');
 		expect(piege).not.toContain('<b>');
 		expect(piege).toContain('&lt;img src=x onerror=alert(1)>');
-		expect(piege).toMatch(/<span class="mention[^"]*">@&lt;b>Chef&lt;\/b><\/span>/);
+		expect(piege).toMatch(/<span class="texte-mention[^"]*">@&lt;b>Chef&lt;\/b><\/span>/);
 	});
 
 	it('la zone de texte : liste de suggestions reliée (aria-controls), fermée au départ ; le champ « mentions » part avec le formulaire', () => {

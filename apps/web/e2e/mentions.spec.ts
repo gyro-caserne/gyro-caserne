@@ -41,7 +41,7 @@ test('@ propose les collègues qui voient le mur ; flèches et Entrée choisisse
 	await page.getByRole('button', { name: 'Commenter', exact: true }).click();
 
 	const publie = page.locator('li[id^="commentaire-"]').filter({ hasText: 'bien vu' });
-	await expect(publie.locator('.mention')).toHaveText('@Chloé Durand');
+	await expect(publie.locator('.texte-mention')).toHaveText('@Chloé Durand');
 	await expect(publie).toContainText('Merci @Chloé Durand bien vu');
 	await sansViolation(page);
 
