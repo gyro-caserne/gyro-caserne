@@ -123,7 +123,8 @@
 		<div class="acces">
 			{#if carte}<CarteAstreinte a={carte} maintenant={m} remplacants={carte.mienne && p.publiee ? remplacantsCourts(carte, p.remplacements, m) : []} />{/if}
 			<div class="boutons-remplacements">
-				{#if mode === 'moi'}
+				<!-- La carte de mon astreinte a déjà « Me faire remplacer » : on ne le répète pas. -->
+				{#if mode === 'moi' && !carte?.mienne}
 					<a class="lien-secondaire remplacements" href="/remplacements/demander"><span class="remplacements-libelle">{@render fleches()}Me faire remplacer</span></a>
 				{/if}
 				<a class="lien-secondaire remplacements" href="/remplacements"><span class="remplacements-libelle">{@render fleches()}Remplacements</span>{#if pastille}{' '}<Pastille ton="alerte">{pastille}</Pastille>{/if}</a>

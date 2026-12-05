@@ -1,6 +1,6 @@
 # Comment me faire remplacer ?
 
-1. Appuyez sur « Me faire remplacer » : sur la carte de votre astreinte (Accueil ou Planning), en haut de Planning, à côté de « Remplacements », ou en haut de la page **Remplacements** (dans Moi, ou le bouton « Remplacements » de Planning). Choisissez « Une ou plusieurs gardes ». Depuis une semaine ou un jour de la vue Semaine (ou une semaine de la vue Année), vous arrivez directement à l'étape suivante.
+1. Appuyez sur « Me faire remplacer » : sur la carte de votre astreinte (Accueil ou Planning), ou en haut de la page **Remplacements** (dans Moi, ou le bouton « Remplacements » de Planning). Choisissez « Une ou plusieurs gardes ». Depuis une semaine ou un jour de la vue Semaine (ou une semaine de la vue Année), vous arrivez directement à l'étape suivante.
 2. **Quand ?** Choisissez la semaine, puis touchez les jours où vous ne pouvez pas être là. Raccourcis : « Ce soir », « Le week-end », « Toute la semaine ». Touchez « Continuer ».
 3. **À qui ?** « Tout le monde » (les collègues libres sont prévenus en même temps) ou un collègue précis, dans la liste des seuls collègues libres. Touchez « Continuer ».
 4. **Vérifier et envoyer** : relisez la phrase, ajoutez un mot si vous voulez, puis « Envoyer la demande ».
