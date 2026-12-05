@@ -39,17 +39,21 @@
 
 	let liste = $state<Liste>(null);
 	let listeDe = '';
-	let recherche = $state<{ debut: number; mots: string } | null>(null);
+	// La recherche en cours : de `debut` (le @) à `fin` (le curseur), gardée si le doigt quitte un instant la zone de texte.
+	let recherche = $state<{ debut: number; fin: number; mots: string } | null>(null);
+	let dedans = $state(false);
 	let active = $state(0);
 	let fermee = $state(false);
 	const proposees = $derived<Suggestion[]>(recherche && liste && !fermee ? suggestions(liste.personnes, liste.tous, recherche.mots) : []);
-	const ouverte = $derived(proposees.length > 0);
+	const ouverte = $derived(dedans && proposees.length > 0);
 	const gardees = $derived(mentionsGardees(valeur, choisies));
 	const annonce = $derived(ouverte ? `${pluriel(proposees.length, 'suggestion')}. Flèches pour choisir, Entrée pour mentionner.` : '');
 
 	async function lire() {
 		if (!champ) return;
-		const trouvee = rechercheEnCours(valeur, champ.selectionStart);
+		const fin = champ.selectionStart;
+		const lue = rechercheEnCours(valeur, fin);
+		const trouvee = lue && { ...lue, fin };
 		// Fermée par Échap, la liste se rouvre à la lettre suivante ou à un nouveau @.
 		if (trouvee?.debut !== recherche?.debut || trouvee?.mots !== recherche?.mots) fermee = false;
 		recherche = trouvee;
@@ -65,7 +69,7 @@
 
 	async function choisir(s: Suggestion) {
 		if (!champ || !recherche) return;
-		const fait = inserer(valeur, recherche.debut, champ.selectionStart, s.nom);
+		const fait = inserer(valeur, recherche.debut, recherche.fin, s.nom);
 		valeur = fait.texte;
 		if (!choisies.some((c) => c.id === s.id)) choisies = [...choisies, { id: s.id, nom: s.nom }];
 		recherche = null;
@@ -105,14 +109,16 @@
 	oninput={lire}
 	onclick={lire}
 	onkeydown={clavier}
-	onblur={() => (recherche = null)}
+	onfocus={() => (dedans = true)}
+	onblur={() => setTimeout(() => (dedans = document.activeElement === champ), 200)}
 ></textarea>
 <input type="hidden" name="mentions" value={JSON.stringify(gardees)} />
 <span id="{id}-mentions-aide" class="masque">Tapez @ pour mentionner un collègue.</span>
 <ul id="{id}-suggestions" class="mentions-suggestions" role="listbox" aria-label="Personnes à mentionner" hidden={!ouverte}>
 	{#each proposees as s, i (s.id)}
 		<!-- Le choix se fait au clavier depuis la zone de texte ; à la souris ou au doigt, sans lui ôter le focus. -->
-		<li id="{id}-suggestion-{i}" role="option" aria-selected={i === active} class:mentions-active={i === active} onpointerdown={(e) => { e.preventDefault(); void choisir(s); }}>
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<li id="{id}-suggestion-{i}" role="option" aria-selected={i === active} class:mentions-active={i === active} onmousedown={(e) => e.preventDefault()} onclick={() => void choisir(s)}>
 			<span class="mentions-nom">@{s.nom}</span>{#if s.sous}<span class="mentions-sous">{s.sous}</span>{/if}
 		</li>
 	{/each}
