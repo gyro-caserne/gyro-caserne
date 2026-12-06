@@ -51,7 +51,9 @@ export function requeteTenues(base: Base, personneId: number | null, aujourdhui:
 			modele: responsabilite.modele,
 			nomme: responsabiliteDroit.droit,
 			// Le rôle reçoit des demandes (demandes.ts).
-			recoit: sql<number>`${responsabilite.demandes} is not null`.as('recoit')
+			recoit: sql<number>`${responsabilite.demandes} is not null`.as('recoit'),
+			// Le rôle donne le droit de mentionner tout le mur (mentions-murs.ts), lu ici comme `nomme` : sans requête de plus.
+			tousDuMur: sql<number>`exists (select 1 from responsabilite_droit d where d.responsabilite_id = ${attribution.responsabiliteId} and d.droit = 'MENTIONNER_TOUS')`.as('tous_du_mur')
 		})
 		.from(attribution)
 		.innerJoin(responsabilite, eq(responsabilite.id, attribution.responsabiliteId))
@@ -292,6 +294,7 @@ const DOMAINES: [Droit, string][][] = [
 		['GERER_FICHES', 'Gérer les engins et les anomalies.']
 	],
 	[['SUIVRE_PLANNING', 'Suivre les activités du planning.']],
+	[['MENTIONNER_TOUS', 'Mentionner tout le mur, une fois par jour.']],
 	[['GERER_STOCK', 'Gérer le stock et la pharmacie.']],
 	[
 		['GERER_RESERVATIONS', 'Gérer les réservations.'],

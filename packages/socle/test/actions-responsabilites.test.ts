@@ -540,3 +540,32 @@ describe('droit de suivi des activités du planning', () => {
 	});
 });
 
+describe('droit de mentionner tout le mur', () => {
+	it('se donne à un rôle créé par le centre, tenu pour le centre ou une équipe', async () => {
+		const { base, chef, droitsDe } = await jeu();
+		const centre = await creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Référent pharmacie bis', droits: ['MENTIONNER_TOUS'] }, aujourdhui);
+		expect(await droitsDe(centre)).toEqual(['MENTIONNER_TOUS']);
+		const equipe = await creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Annonces de l’équipe', portee: 'equipe', droits: [] }, aujourdhui);
+		await modifierResponsabilite(base, chef, equipe, { droits: ['MENTIONNER_TOUS'] }, aujourdhui);
+		expect(await droitsDe(equipe)).toEqual(['MENTIONNER_TOUS']);
+	});
+
+	it('refusé à un rôle système, Chef de garde compris, dans le socle', async () => {
+		const { base, chef, resp, droitsDe } = await jeu();
+		for (const nom of ['Chef de garde', 'Chef de centre adjoint']) {
+			const r = await resp(nom);
+			const avant = await droitsDe(r.id);
+			await expect(modifierResponsabilite(base, chef, r.id, { droits: [...avant, 'MENTIONNER_TOUS'] as never }, aujourdhui)).rejects.toThrow(new DonneeInvalide('Un rôle système ne reçoit pas le droit de mentionner tout le mur'));
+			expect(await droitsDe(r.id)).toEqual(avant);
+		}
+	});
+
+	it('refusé à un rôle tenu pour un comité : le rapporteur mentionne déjà tout son comité', async () => {
+		const { base, chef, droitsDe } = await jeu();
+		const MESSAGE = 'Le droit de mentionner tout le mur se donne pour le centre ou une équipe';
+		await expect(creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Annonces du comité', portee: 'comite', attributeur: { type: 'comite_vise' }, droits: ['MENTIONNER_TOUS'] }, aujourdhui)).rejects.toThrow(new DonneeInvalide(MESSAGE));
+		const tenu = await creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Annonces', droits: ['MENTIONNER_TOUS'] }, aujourdhui);
+		await expect(modifierResponsabilite(base, chef, tenu, { portee: 'comite', attributeur: { type: 'comite_vise' } }, aujourdhui)).rejects.toThrow(new DonneeInvalide(MESSAGE));
+		expect(await droitsDe(tenu)).toEqual(['MENTIONNER_TOUS']);
+	});
+});

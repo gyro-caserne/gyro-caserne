@@ -337,6 +337,13 @@
       "when": 1796554943843,
       "tag": "0047_collegues_choisis",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796561282423,
+      "tag": "0048_droit_mentionner_tous",
+      "breakpoints": true
     }
   ]
 }
