@@ -136,7 +136,7 @@ describe('page d’un rôle', () => {
 	it('passer un rôle à « Un comité » retire les droits des domaines qui disparaissent (suivi, mentions), sans impasse', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
-		await base.insert(responsabiliteDroit).values(['MENTIONNER_TOUS', 'SUIVRE_PLANNING', 'GERER_STOCK'].map((droit) => ({ responsabiliteId: annonces!.id, droit })));
+		await base.insert(responsabiliteDroit).values((['MENTIONNER_TOUS', 'SUIVRE_PLANNING', 'GERER_STOCK'] as const).map((droit) => ({ responsabiliteId: annonces!.id, droit })));
 		const r = await agir('enregistrer', locaux(base, chef), annonces!.id, [...fiche('Annonces', 'comite_vise'), ['portee', 'comite'], ['niveau-mentions', '1'], ['niveau-activites', '1']]);
 		expect(r).toMatchObject({ cible: 'role', succes: expect.any(String) });
 		expect(await droitsDe(annonces!.id)).toEqual(['GERER_STOCK']);
