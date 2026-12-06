@@ -25,7 +25,7 @@ Sur le mur, un événement montre l'heure, le lieu et les convoqués à côté d
 
 Pour commenter, appuyez sur « Commenter » sous la publication, écrivez votre commentaire (@ pour mentionner un collègue, comme dans une publication) et ajoutez au plus 2 photos avec « Ajouter des photos ». Elles sont réduites avant l'envoi et s'affichent en petit sous le commentaire ; appuyez dessus pour les ouvrir en grand. Supprimer le commentaire supprime ses photos.
 
-Chef de centre, adjoint, et rapporteur sur le mur de son comité : @tous prévient tous ceux qui voient le mur.
+Chef de centre, adjoint, et rapporteur sur le mur de son comité : @tous prévient tous ceux qui voient le mur. Un rôle qui a le droit « Mentionner tout le mur » (référent pharmacie, référent technique…) écrit aussi @tous une fois par jour : tenu pour tout le centre, sur les murs où il publie ; tenu pour une équipe, sur le mur de cette équipe, s'il est membre de cette équipe. Ensuite, @tous n'est plus proposé jusqu'au lendemain, et un envoi avec @tous est refusé avec le message « Vous avez déjà prévenu tout le mur aujourd’hui. » Supprimer la publication ou le commentaire ne rend pas ce @tous : tout le mur a déjà été prévenu.
 
 Une mention s'affiche « @Chloé Durand », en gras. La personne mentionnée la reçoit dans sa cloche et sur son téléphone (sauf de 22 h à 7 h : la cloche seule). Si vous ajoutez une mention en modifiant le texte, seule la personne ajoutée est prévenue.
 

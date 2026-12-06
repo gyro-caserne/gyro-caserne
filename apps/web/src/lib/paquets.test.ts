@@ -4,7 +4,7 @@ import { ADMINISTRATION, appliquerNiveaux, DOMAINES, estPersonnalise, niveauxDe 
 
 const CHEF_CENTRE: Droit[] = ['GERER_LISTES', 'GERER_ACCES', 'GERER_COMITES', 'GERER_PLANNING', 'ATTRIBUER_RESPONSABILITE', 'TRAITER_ANOMALIE', 'GERER_FICHES', 'GERER_STOCK', 'MODERER_MESSAGERIE'];
 const AGENT: Droit[] = ['VOIR_PLANNING', 'VOIR_ANNUAIRE', 'VOIR_ENGINS', 'VOIR_ANOMALIES', 'SIGNALER_ANOMALIE', 'SIGNALER_BESOIN_STOCK', 'DEMANDER_REMPLACEMENT', 'DECLARER_DISPONIBILITE', 'UTILISER_MESSAGERIE', 'FAIRE_PRISE_DE_GARDE', 'PRENDRE_EN_CHARGE_ANOMALIE'];
-const RIEN = { planning: 0, activites: 0, engins: 0, stock: 0, reservations: 0, messagerie: 0 };
+const RIEN = { planning: 0, activites: 0, engins: 0, stock: 0, reservations: 0, messagerie: 0, mentions: 0 };
 
 describe('DOMAINES', () => {
 	it('reprend le tableau de la spec, niveaux cumulatifs', () => {
@@ -23,11 +23,14 @@ describe('DOMAINES', () => {
 			['engins', 'Engins et anomalies', [['Rien de plus', []], ['Gérer', ['TRAITER_ANOMALIE', 'GERER_FICHES']]]],
 			['stock', 'Stock et pharmacie', [['Rien de plus', []], ['Gérer', ['GERER_STOCK']]]],
 			['reservations', 'Réservations', [['Rien', []], ['Réserver', ['RESERVER']], ['Gérer', ['RESERVER', 'GERER_RESERVATIONS']]]],
-			['messagerie', 'Messagerie', [['Rien de plus', []], ['Modérer', ['MODERER_MESSAGERIE']]]]
+			['messagerie', 'Messagerie', [['Rien de plus', []], ['Modérer', ['MODERER_MESSAGERIE']]]],
+			['mentions', 'Mentions', [['Rien de plus', []], ['Mentionner tout le mur', ['MENTIONNER_TOUS']]]]
 		]);
 		for (const d of DOMAINES) for (const n of d.niveaux) expect(n.phrase.trim()).not.toBe('');
 		// L'aide du droit de suivi dit que les réponses deviennent visibles nom par nom.
 		expect(DOMAINES.find((d) => d.id === 'activites')!.niveaux[1]!.phrase).toMatch(/nom par nom/);
+		// L'aide du droit de mentionner tout le mur dit qui est prévenu, et où.
+		expect(DOMAINES.find((d) => d.id === 'mentions')!.niveaux[1]!.phrase).toMatch(/« @tous » prévient tous ceux qui voient le mur, sur leur téléphone/);
 	});
 
 	it('met à part les quatre droits de pouvoir, et aucun salon dans les paquets', () => {
@@ -58,7 +61,7 @@ describe('niveauxDe', () => {
 		expect(niveauxDe(['GERER_LISTES', 'GERER_COMITES'])).toEqual(RIEN);
 		expect(niveauxDe(['ATTRIBUER_RESPONSABILITE'])).toEqual(RIEN);
 		expect(niveauxDe([])).toEqual(RIEN);
-		expect(niveauxDe(CHEF_CENTRE)).toEqual({ planning: 'sur_mesure', activites: 0, engins: 1, stock: 1, reservations: 0, messagerie: 1 });
+		expect(niveauxDe(CHEF_CENTRE)).toEqual({ planning: 'sur_mesure', activites: 0, engins: 1, stock: 1, reservations: 0, messagerie: 1, mentions: 0 });
 		expect(niveauxDe(AGENT)).toEqual(RIEN);
 	});
 

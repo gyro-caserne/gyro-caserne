@@ -45,6 +45,13 @@ describe('page d’un rôle', () => {
 		expect(html({ role: role({ systeme: 'chef_equipe', portee: 'equipe' }), raison: 'Ce rôle fait partie du système.' })).not.toContain('name="niveau-activites"');
 	});
 
+	it('« Mentions » : proposé pour un rôle créé tenu pour le centre ou une équipe ; ni pour un comité, ni pour un rôle système', () => {
+		expect(html({})).toContain('name="niveau-mentions"');
+		expect(html({ role: role({ portee: 'equipe', titulaires: 0 }) })).toContain('name="niveau-mentions"');
+		expect(html({ role: role({ portee: 'comite', titulaires: 0 }) })).not.toContain('name="niveau-mentions"');
+		expect(html({ role: role({ systeme: 'chef_equipe', portee: 'equipe' }), raison: 'Ce rôle fait partie du système.' })).not.toContain('name="niveau-mentions"');
+	});
+
 	it('en-tête : nom, pour qui il est tenu, qui nomme, modèle et « Personnalisé »', () => {
 		const page = html({});
 		expect(page).toMatch(/<h1[^>]*>Référent engins<\/h1>/);

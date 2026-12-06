@@ -37,22 +37,35 @@ export function lireMursOuverts(json: string | null): Record<string, NiveauOuver
 
 // Ce qui relie une personne aux murs ce jour-là. `fiche` : faux pour le super administrateur.
 // `ouverts` : pour une personne d'un profil extérieur, les murs que son profil lui ouvre (null pour un agent).
-export type Appartenances = { fiche: boolean; tous: boolean; membreEquipe: Set<number>; chefEquipe: Set<number>; membreComite: Set<number>; rapporteur: Set<number>; ouverts: Map<string, NiveauOuvert> | null };
+// `tousParDroit` : où ses rôles lui donnent le droit de mentionner tout le mur (MENTIONNER_TOUS), tenus pour le centre ou des équipes.
+export type Appartenances = {
+	fiche: boolean;
+	tous: boolean;
+	membreEquipe: Set<number>;
+	chefEquipe: Set<number>;
+	membreComite: Set<number>;
+	rapporteur: Set<number>;
+	ouverts: Map<string, NiveauOuvert> | null;
+	tousParDroit: { centre: boolean; equipes: Set<number> };
+};
+const sansTousParDroit = () => ({ centre: false, equipes: new Set<number>() });
 
 // Règle unique, partagée par mursDe et le suivi des publications : à partir des affectations et des rôles tenus (lignes de requeteTenues).
 // Une personne d'un profil extérieur (`ouverts` donné) ne tient compte ni de ses équipes ni de ses rôles : seulement de ses murs ouverts.
 export function appartenances(
 	affectations: { equipeId: number; debut: string; fin: string | null }[],
-	tenues: { type: string; portee: string; perimetreId: number | null; systeme: string | null; nomme: string | null }[],
+	tenues: { type: string; portee: string; perimetreId: number | null; systeme: string | null; nomme: string | null; tousDuMur?: number | boolean }[],
 	aujourdhui: string,
 	ouverts: Record<string, NiveauOuvert> | null = null
 ): Appartenances {
-	const vide = { fiche: true, tous: false, membreEquipe: new Set<number>(), chefEquipe: new Set<number>(), membreComite: new Set<number>(), rapporteur: new Set<number>() };
+	const vide = { fiche: true, tous: false, membreEquipe: new Set<number>(), chefEquipe: new Set<number>(), membreComite: new Set<number>(), rapporteur: new Set<number>(), tousParDroit: sansTousParDroit() };
 	if (ouverts !== null) return { ...vide, ouverts: new Map(Object.entries(ouverts)) };
 	const valides = tenuesValides(tenues);
 	const a: Appartenances = { ...vide, tous: valides.some((l) => l.systeme === 'chef_centre' || l.systeme === 'chef_centre_adjoint'), ouverts: null };
 	for (const x of affectations) if (enCours(x.debut, x.fin, aujourdhui)) a.membreEquipe.add(x.equipeId);
 	for (const l of valides) {
+		if (l.tousDuMur && l.type === 'centre') a.tousParDroit.centre = true;
+		if (l.tousDuMur && l.type === 'equipe' && l.perimetreId !== null) a.tousParDroit.equipes.add(l.perimetreId);
 		if (l.perimetreId === null) continue;
 		if (l.type === 'equipe' && l.systeme === 'chef_equipe') a.chefEquipe.add(l.perimetreId);
 		if (l.type === 'comite') a.membreComite.add(l.perimetreId);
@@ -61,7 +74,7 @@ export function appartenances(
 	return a;
 }
 
-const SANS_FICHE: Appartenances = { fiche: false, tous: true, membreEquipe: new Set(), chefEquipe: new Set(), membreComite: new Set(), rapporteur: new Set(), ouverts: null };
+const SANS_FICHE: Appartenances = { fiche: false, tous: true, membreEquipe: new Set(), chefEquipe: new Set(), membreComite: new Set(), rapporteur: new Set(), ouverts: null, tousParDroit: sansTousParDroit() };
 
 // Membre naturel d'un mur (attendu dans les suivis) : tout agent pour Le centre et Vie du centre ; membres en cours et chef de garde
 // pour une équipe ; membres en cours (rapporteur compris) pour un comité. Le chef de centre, l'adjoint et le super administrateur qui

@@ -345,6 +345,16 @@ describe('accueilDe', () => {
 		expect(((await accueilDe(base, acteur(id), `role:${suivi!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Suivre les activités du planning.']);
 	});
 
+	it('rôle : le droit de mentionner tout le mur est dit', async () => {
+		const { base, nouvelle, nommer, gerer } = await jeu();
+		const id = await nouvelle('Bruno');
+		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: annonces!.id, droit: 'MENTIONNER_TOUS' });
+		await gerer({ responsabiliteId: annonces!.id });
+		await nommer(id, annonces!.id, { type: 'centre' });
+		expect(((await accueilDe(base, acteur(id), `role:${annonces!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Mentionner tout le mur, une fois par jour.']);
+	});
+
 	it('comité : seulement ses réservations à valider, sans la liste des membres (elle est dans Qui fait quoi)', async () => {
 		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const alice = await nouvelle('Alice');

@@ -17,7 +17,7 @@ import { texteDemande } from './remplacements/tranches.ts';
 import { aRepondrePar, aValiderPar, valideurSql } from './remplacements/compte.ts';
 import { TITRES_AVIS } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
-import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
+import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, mentionTous, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
 
 // Les notifications : le fil de la cloche (publications et commentaires reçus), les appareils abonnés, ce que la personne a coupé,
 // et la file des envois au téléphone. Les destinataires sont ceux qui peuvent lire au moment de l'envoi, jamais l'auteur.
@@ -783,10 +783,10 @@ export async function finirEnvois(base: Base, jeton: string, perimes: number[]):
 	else await base.batch([retires, base.delete(abonnementPush).where(inArray(abonnementPush.id, parmi(perimes)))]);
 }
 
-// Ménage de nuit : notifications et envois restés en file créés avant `avant` (AAAA-MM-JJ).
+// Ménage de nuit : notifications et envois restés en file créés avant `avant` (AAAA-MM-JJ), et les traces des @tous de ces jours-là.
 export async function effacerVieillesNotifications(base: Base, avant: string): Promise<void> {
 	exigerDate(avant);
-	await base.batch([base.delete(notification).where(lt(notification.creeLe, avant)), base.delete(avisReservation).where(lt(avisReservation.creeLe, avant)), base.delete(avisRemplacement).where(lt(avisRemplacement.creeLe, avant)), base.delete(avisEte).where(lt(avisEte.creeLe, avant)), base.delete(avisAnomalie).where(lt(avisAnomalie.creeLe, avant)), base.delete(avisDemandeReferent).where(lt(avisDemandeReferent.creeLe, avant)), base.delete(avisNomination).where(lt(avisNomination.creeLe, avant)), base.delete(avisAnciennete).where(lt(avisAnciennete.creeLe, avant)), base.delete(avisArmement).where(lt(avisArmement.creeLe, avant)), base.delete(envoiPush).where(lt(envoiPush.creeLe, avant))]);
+	await base.batch([base.delete(notification).where(lt(notification.creeLe, avant)), base.delete(avisReservation).where(lt(avisReservation.creeLe, avant)), base.delete(avisRemplacement).where(lt(avisRemplacement.creeLe, avant)), base.delete(avisEte).where(lt(avisEte.creeLe, avant)), base.delete(avisAnomalie).where(lt(avisAnomalie.creeLe, avant)), base.delete(avisDemandeReferent).where(lt(avisDemandeReferent.creeLe, avant)), base.delete(avisNomination).where(lt(avisNomination.creeLe, avant)), base.delete(avisAnciennete).where(lt(avisAnciennete.creeLe, avant)), base.delete(avisArmement).where(lt(avisArmement.creeLe, avant)), base.delete(envoiPush).where(lt(envoiPush.creeLe, avant)), base.delete(mentionTous).where(lt(mentionTous.jour, avant))]);
 }
 
 // Au départ d'une personne : ses appareils, son fil et ses coupures. Écritures à placer dans un batch.

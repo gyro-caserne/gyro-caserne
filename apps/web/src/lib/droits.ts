@@ -24,6 +24,7 @@ export const LIBELLES_DROIT: Record<Droit, string> = {
 	PUBLIER_SALON: 'Publier dans un salon',
 	MODERER_SALON: 'Modérer un salon',
 	EPINGLER_SALON: 'Épingler dans un salon',
+	MENTIONNER_TOUS: 'Mentionner tout le mur',
 	RESERVER: 'Réserver une ressource',
 	GERER_RESERVATIONS: 'Gérer les réservations',
 	MODERER_MESSAGERIE: 'Modérer la messagerie',

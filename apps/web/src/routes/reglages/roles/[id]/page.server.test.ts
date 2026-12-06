@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { attribuer, creerResponsabilite, journal, lireFiche, reglerPrevenir, responsabilite, responsabiliteDroit, typeEngin } from '@gyro-caserne/socle';
+import { attribuer, creerResponsabilite, DonneeInvalide, journal, lireFiche, reglerPrevenir, responsabilite, responsabiliteDroit, typeEngin } from '@gyro-caserne/socle';
 import { charger, envoyer, locaux, preparer } from '../../de-test.ts';
 import { aujourdhuiParis } from '#lib/aujourdhui.ts';
+import { echec } from '#lib/server/formulaire-reglages.ts';
 import { actions, load } from './+page.server';
 
 const agir = (nom: string, locals: unknown, id: number, corps: [string, string][]) => envoyer(actions, nom, locals, corps, { id: String(id) });
@@ -88,6 +89,17 @@ describe('page d’un rôle', () => {
 		expect(avant).not.toContain('SUIVRE_PLANNING');
 	});
 
+	it('le droit de mentionner tout le mur s’attache à un rôle créé, par son domaine ; jamais à un rôle système', async () => {
+		const { base, chef, resp, droitsDe } = await preparer();
+		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
+		expect(await agir('enregistrer', locaux(base, chef), annonces!.id, [...fiche('Annonces'), ['niveau-mentions', '1']])).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(annonces!.id)).toEqual(['MENTIONNER_TOUS']);
+		const chefEq = await resp('Chef de garde');
+		const avant = await droitsDe(chefEq.id);
+		expect(await agir('enregistrer', locaux(base, chef), chefEq.id, [...fiche('Chef de garde'), ['niveau-mentions', '1']])).toMatchObject({ status: 400 });
+		expect(await droitsDe(chefEq.id)).toEqual(avant);
+	});
+
 	it('un domaine « Sur mesure » non touché garde ses droits', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [mesure] = await base.insert(responsabilite).values({ nom: 'Planificateur', nature: 'mission', typePerimetre: 'centre' }).returning();
@@ -119,6 +131,21 @@ describe('page d’un rôle', () => {
 		const engins = await resp('Référent engins');
 		await agir('enregistrer', locaux(base, chef), engins.id, [...fiche('Référent engins'), ['administration', 'oui'], ['admin', 'GERER_COMITES']]);
 		expect(await droitsDe(engins.id)).toEqual(['GERER_COMITES', 'GERER_FICHES', 'TRAITER_ANOMALIE']);
+	});
+
+	it('passer un rôle à « Un comité » retire les droits des domaines qui disparaissent (suivi, mentions), sans impasse', async () => {
+		const { base, chef, droitsDe } = await preparer();
+		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values((['MENTIONNER_TOUS', 'SUIVRE_PLANNING', 'GERER_STOCK'] as const).map((droit) => ({ responsabiliteId: annonces!.id, droit })));
+		const r = await agir('enregistrer', locaux(base, chef), annonces!.id, [...fiche('Annonces', 'comite_vise'), ['portee', 'comite'], ['niveau-mentions', '1'], ['niveau-activites', '1']]);
+		expect(r).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(annonces!.id)).toEqual(['GERER_STOCK']);
+	});
+
+	it('les refus du socle sur ces droits tenus pour un comité se disent en phrase claire', () => {
+		for (const brut of ['Le suivi des activités du planning se donne pour le centre ou une équipe', 'Le droit de mentionner tout le mur se donne pour le centre ou une équipe']) {
+			expect(echec(new DonneeInvalide(brut), 'role')).toMatchObject({ status: 400, data: { message: `${brut}.` } });
+		}
 	});
 
 	it('un droit du centre (gérer les accès…) sur un rôle de comité : refusé avec une phrase claire, rien d’écrit', async () => {

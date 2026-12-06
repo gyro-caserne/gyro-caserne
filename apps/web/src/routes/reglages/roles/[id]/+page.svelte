@@ -230,7 +230,7 @@
 		<h2 class="titre-groupe">Ce qu’il peut faire</h2>
 		<p class="aide">En plus de ce que tout agent fait déjà.</p>
 	</div>
-	<Domaines droits={actuels} modele={data.modele?.droits ?? null} bind:choix {lectureSeule} formRevenir="revenir" niveauTitre={3} sansActivites={role.systeme !== null || portee === 'comite'} />
+	<Domaines droits={actuels} modele={data.modele?.droits ?? null} bind:choix {lectureSeule} formRevenir="revenir" niveauTitre={3} roleDuCentre={role.systeme === null && portee !== 'comite'} />
 
 	<Groupe titre="Administration de l’appli" niveauTitre={3} resume={adminPermis.length === 0 ? 'Aucun pouvoir' : adminPermis.map((d) => ADMINISTRATION.find((a) => a.droit === d)?.libelle).join(', ')}>
 		<fieldset class="admin" aria-describedby={peutAdmin ? undefined : 'admin-aide'}>

@@ -14,7 +14,7 @@ import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
 import { marquerLueLaPublication, marquerLuesDuMur } from '../notifications.ts';
-import { exigerTexteMentions } from '../mentions-murs.ts';
+import { avecLimiteTous, exigerTexteMentions, traceTous } from '../mentions-murs.ts';
 import { texteSimple } from '../mentions.ts';
 
 // D1 lie 100 paramètres au plus par requête : épinglées et page restent sous ce seuil.
@@ -136,7 +136,7 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 	const { mur, appartenances, comites } = await accesMur(base, acteur, cle, aujourdhui, 'publier');
 	const auNomDe = exigerComite(donnees.comiteId, cle, appartenances, comites);
 	if (!(TYPES_PUBLICATION as readonly string[]).includes(donnees.type)) throw new DonneeInvalide('Type inconnu');
-	const corps = await exigerTexteMentions(base, donnees.texte, 'Texte', 4000, cle, appartenances, aujourdhui);
+	const { texte: corps, compte } = await exigerTexteMentions(base, acteur, donnees.texte, 'Texte', 4000, cle, appartenances, aujourdhui);
 	if (donnees.priseDeConnaissance) {
 		if (donnees.type !== 'annonce') throw new DonneeInvalide('Prise de connaissance réservée aux annonces');
 		if (!mur.peutModerer) throw refusMur(cle, 'moderer');
@@ -145,18 +145,21 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 	const sondage = exigerSondage(donnees.sondage, donnees.type === 'evenement' ? donnees.evenement?.debut : undefined, maintenant);
 	const evenement = await exigerEvenement(base, mur, donnees, maintenant);
 
+	// Le @tous compté (droit MENTIONNER_TOUS) : sa trace part avec la publication.
+	const tracee = compte && acteur.type === 'personne' ? acteur.id : null;
 	const ecritures = [
 		base
 			.insert(publication)
 			.values({ mur: cle, auteur: nomActeur(acteur), comiteId: auNomDe?.id ?? null, type: donnees.type, texte: corps, priseDeConnaissance: donnees.priseDeConnaissance ? 1 : 0, creeLe: maintenant, ...evenement, ...sondage })
 			.returning({ id: publication.id }),
 		// Juste après l'insertion, last_insert_rowid() est l'id de la publication. Jamais le texte au journal.
-		ligneJournal(base, { acteur: nomActeur(acteur), action: 'publier', cibleType: 'publication', cibleId: sql`last_insert_rowid()`, details: { mur: cle, type: donnees.type, photos: photos.length, ...(auNomDe && { comite: auNomDe.nom }) } }, maintenant)
+		ligneJournal(base, { acteur: nomActeur(acteur), action: 'publier', cibleType: 'publication', cibleId: sql`last_insert_rowid()`, details: { mur: cle, type: donnees.type, photos: photos.length, ...(auNomDe && { comite: auNomDe.nom }) } }, maintenant),
+		...(tracee !== null ? [traceTous(base, tracee, maintenant)] : [])
 	] as const;
 	// Le batch est une transaction : aucune autre écriture ne s'intercale, et AUTOINCREMENT donne le plus grand id à la publication qui vient d'être insérée.
 	const derniere = sql`(select max(${publication.id}) from ${publication})`;
 	return avecPhotos(basePhotos, photos, maintenant, async (ids) => {
-		const [lignes] = await base.batch(ids.length === 0 ? ecritures : [...ecritures, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: derniere, ordre, type: p.type, photoId: ids[ordre]! })))]);
+		const [lignes] = await avecLimiteTous(base, tracee, maintenant, base.batch(ids.length === 0 ? ecritures : [...ecritures, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: derniere, ordre, type: p.type, photoId: ids[ordre]! })))]));
 		return lignes[0]!.id;
 	});
 }
@@ -201,8 +204,18 @@ export async function modifierPublication(base: Base, acteur: Acteur, id: number
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	const { ligne, cle, droits, appartenances } = await cible(base, acteur, id, aujourdhui);
 	if (!droits.modifier) throw refusMur(cle, 'publier');
-	const corps = await exigerTexteMentions(base, champs.texte, 'Texte', 4000, cle, appartenances, aujourdhui, ligne.texte);
-	await base.batch([base.update(publication).set({ texte: corps, modifieeLe: maintenant }).where(eq(publication.id, id)), journalPublication(base, acteur, 'modifier_publication', id, maintenant)]);
+	const { texte: corps, compte } = await exigerTexteMentions(base, acteur, champs.texte, 'Texte', 4000, cle, appartenances, aujourdhui, ligne.texte);
+	const tracee = compte && acteur.type === 'personne' ? acteur.id : null;
+	await avecLimiteTous(
+		base,
+		tracee,
+		maintenant,
+		base.batch([
+			base.update(publication).set({ texte: corps, modifieeLe: maintenant }).where(eq(publication.id, id)),
+			journalPublication(base, acteur, 'modifier_publication', id, maintenant),
+			...(tracee !== null ? [traceTous(base, tracee, maintenant)] : [])
+		])
+	);
 }
 
 // Photos, commentaires, j'aime, réponses et votes partent avec la publication (suppression en cascade) ; puis les octets des photos, dans leur base.

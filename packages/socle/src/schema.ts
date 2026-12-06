@@ -300,6 +300,19 @@ export const priseConnaissance = sqliteTable(
 	(t) => [primaryKey({ columns: [t.publicationId, t.personneId] })]
 );
 
+// Un « @tous » écrit grâce au droit MENTIONNER_TOUS : un par personne et par jour (heure de Paris). La clé tranche deux envois simultanés.
+export const mentionTous = sqliteTable(
+	'mention_tous',
+	{
+		personneId: integer('personne_id')
+			.notNull()
+			.references(() => personne.id),
+		jour: text('jour').notNull(),
+		le: text('le').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.personneId, t.jour] })]
+);
+
 // Une relance des convoqués sans réponse à un événement, par une personne : une par événement et par jour (heure de Paris).
 // `jeton` : celui de la relance qui a écrit la ligne ; ses notifications ne partent que s'il est le sien (deux clics simultanés).
 export const relanceEvenement = sqliteTable(

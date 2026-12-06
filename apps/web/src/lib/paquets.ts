@@ -1,6 +1,6 @@
 import { estSansEffet, MODELES, type Droit } from '@gyro-caserne/socle';
 
-export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie';
+export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie' | 'mentions';
 export type Niveau = { libelle: string; droits: Droit[]; phrase: string };
 export type Domaine = { id: DomaineId; nom: string; niveaux: Niveau[] };
 
@@ -55,8 +55,22 @@ export const DOMAINES: Domaine[] = [
 			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il utilise la messagerie.' },
 			{ libelle: 'Modérer', droits: ['MODERER_MESSAGERIE'], phrase: 'Modère aussi la messagerie.' }
 		]
+	},
+	{
+		id: 'mentions',
+		nom: 'Mentions',
+		niveaux: [
+			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il mentionne une personne.' },
+			{ libelle: 'Mentionner tout le mur', droits: ['MENTIONNER_TOUS'], phrase: '« @tous » prévient tous ceux qui voient le mur, sur leur téléphone. Une fois par jour, sur les murs où il publie.' }
+		]
 	}
 ];
+
+// Domaines proposés seulement à un rôle créé par le centre, tenu pour le centre ou une équipe : tenus pour un comité, ils ne feraient rien.
+export const DOMAINES_HORS_COMITE: DomaineId[] = ['activites', 'mentions'];
+
+// Les droits sans les domaines ci-dessus : ce qu'un rôle garde quand il passe à « Un comité ».
+export const sansDomainesHorsComite = (droits: Droit[]) => droits.filter((x) => !DOMAINES.some((d) => DOMAINES_HORS_COMITE.includes(d.id) && droitsDuDomaine(d).has(x)));
 
 // Cases à part : seuls le chef de centre, l'adjoint et le super administrateur les changent.
 export const ADMINISTRATION: { droit: Droit; libelle: string }[] = [

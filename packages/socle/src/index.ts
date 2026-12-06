@@ -108,4 +108,4 @@ export { gardesDuMatin } from './gardes/reveil.ts';
 export { deciderRenfort, proposerRenfort, retirerRenfort } from './gardes/renforts.ts';
 export { besoinsDe, requeteBesoins, type Besoin, type RenfortVu } from './gardes/lectures.ts';
 export { encoderMentions, mentionsDe, morceaux, texteSimple, type IdMention, type Morceau as MorceauTexte } from './mentions.ts';
-export { MENTIONS_MAX, personnesDuMur } from './mentions-murs.ts';
+export { DEJA_PREVENU, MENTIONS_MAX, personnesDuMur, TOUS_REFUSE } from './mentions-murs.ts';

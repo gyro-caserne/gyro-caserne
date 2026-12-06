@@ -67,6 +67,8 @@ function exigerPorteeDesDroits(portee: Portee, droits: Droit[]) {
 	if (portee !== 'centre' && droits.some(estDroitDuCentre)) throw new DonneeInvalide('Droit réservé au centre');
 	// Le suivi des manœuvres vaut pour le centre ou une équipe convoquée : tenu pour un comité, il ne ferait rien.
 	if (portee === 'comite' && droits.includes('SUIVRE_PLANNING')) throw new DonneeInvalide('Le suivi des activités du planning se donne pour le centre ou une équipe');
+	// Sur un comité, le rapporteur mentionne déjà tout le mur : ce droit se tient pour le centre ou une équipe.
+	if (portee === 'comite' && droits.includes('MENTIONNER_TOUS')) throw new DonneeInvalide('Le droit de mentionner tout le mur se donne pour le centre ou une équipe');
 }
 
 export function exigerDroits(droits: unknown): Droit[] {
@@ -257,6 +259,7 @@ export async function modifierResponsabilite(
 	const ajoutes = apres.filter((d) => !avant.includes(d));
 	// Les rôles système gardent leurs droits : le suivi nominatif se donne par un rôle créé par le centre (décision 0053).
 	if (ligne.systeme !== null && ajoutes.includes('SUIVRE_PLANNING')) throw new DonneeInvalide('Un rôle système ne reçoit pas le suivi des activités du planning');
+	if (ligne.systeme !== null && ajoutes.includes('MENTIONNER_TOUS')) throw new DonneeInvalide('Un rôle système ne reçoit pas le droit de mentionner tout le mur');
 	if (champs.droits !== undefined) {
 		const retires = actuels.filter((l) => !apres.includes(l.droit));
 		if ([...ajoutes, ...retires.map((l) => l.droit)].some(estDroitPouvoir) && !(await geresLePouvoir(base, acteur, aujourdhui))) {
