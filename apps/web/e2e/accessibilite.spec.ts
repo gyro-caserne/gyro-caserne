@@ -1427,12 +1427,12 @@ test.describe('réglages', () => {
 		const { bouton: boutonStock, groupe: stock } = await domaineOuvert(page, 'Stock et pharmacie');
 		const barre = barreDe(page);
 
-		// Groupe : du domaine Messagerie, Tab mène au bouton « Administration de l'appli » (après les niveaux si le domaine est ouvert).
-		const messagerie = page.getByRole('button', { name: /^Messagerie/ });
+		// Groupe : du domaine Mentions, Tab mène au bouton « Administration de l'appli » (après les niveaux si le domaine est ouvert).
+		const mentions = page.getByRole('button', { name: /^Mentions/ });
 		const admin = page.getByRole('button', { name: /^Administration de l’appli/ });
 		const caseAcces = page.getByRole('checkbox', { name: 'Gérer les accès' });
-		await messagerie.focus();
-		if ((await messagerie.getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Tab');
+		await mentions.focus();
+		if ((await mentions.getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Tab');
 		await page.keyboard.press('Tab');
 		await expect(admin).toBeFocused();
 		await expect(admin).toHaveAttribute('aria-expanded', 'false');
