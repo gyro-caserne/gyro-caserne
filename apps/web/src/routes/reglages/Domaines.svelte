@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Droit } from '@gyro-caserne/socle';
-	import { DOMAINES, niveauxDe, type DomaineId } from '#lib/paquets.ts';
+	import { DOMAINES, DOMAINES_HORS_COMITE, niveauxDe, type DomaineId } from '#lib/paquets.ts';
 	import Groupe from '#lib/ui/Groupe.svelte';
 	import SelecteurNiveaux from '#lib/ui/SelecteurNiveaux.svelte';
 
@@ -32,13 +32,12 @@
 		roleDuCentre?: boolean;
 	} = $props();
 
-	const RESERVES_AUX_ROLES: DomaineId[] = ['activites', 'mentions'];
 	const depart = $derived(niveauxDe(droits));
 	const duModele = $derived(modele ? niveauxDe(modele) : null);
 	const libelle = (d: (typeof DOMAINES)[number], n: number | 'sur_mesure') => (n === 'sur_mesure' ? 'Sur mesure' : d.niveaux[n]!.libelle);
 	// Pour un profil, le premier niveau ne dit pas « comme tout agent ».
 	const niveauxAffiches = (d: (typeof DOMAINES)[number]) => (profil ? d.niveaux.map((n, i) => (i === 0 ? { ...n, phrase: 'Rien dans ce domaine.' } : n)) : d.niveaux).slice(0, exterieur ? 2 : undefined);
-	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => !RESERVES_AUX_ROLES.includes(d.id) || (!profil && roleDuCentre)));
+	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => !DOMAINES_HORS_COMITE.includes(d.id) || (!profil && roleDuCentre)));
 
 	// Une valeur par domaine : un bind sur `undefined` ferait échouer l'hydratation (Groupe a une valeur par défaut).
 	let ouverts = $state<Record<string, boolean>>(Object.fromEntries(DOMAINES.map((d) => [d.id, false])));

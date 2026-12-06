@@ -32,7 +32,7 @@ import {
 	prendreEnvois,
 	toutMarquerLu
 } from '../src/notifications.ts';
-import { abonnementPush, affectationEquipe, attribution, avisAnomalie, comite, avisEte, coupure, demandeRemplacement, envoiPush, equipe, journal, notification, personne, profil, reservation, responsabilite, ressource, signalementMessage } from '../src/schema.ts';
+import { abonnementPush, affectationEquipe, attribution, avisAnomalie, comite, avisEte, coupure, demandeRemplacement, envoiPush, equipe, journal, mentionTous, notification, personne, profil, reservation, responsabilite, ressource, signalementMessage } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const maintenant = '2026-10-31T10:00';
@@ -609,8 +609,14 @@ describe('départ et ménage', () => {
 		const { base, chef, fil } = await jeu();
 		await notifierPublication(base, await publier(base, base.photos, acteur(chef), 'centre', { type: 'message', texte: 'Vieille' }, '2026-09-01T10:00'), '2026-09-01T10:00');
 		await notifierPublication(base, await publier(base, base.photos, acteur(chef), 'centre', { type: 'message', texte: 'Neuve' }, maintenant), maintenant);
+		// Les traces des @tous (un par jour) : celles d'avant la date ne servent plus.
+		await base.insert(mentionTous).values([
+			{ personneId: chef, jour: '2026-09-01', le: '2026-09-01T10:00' },
+			{ personneId: chef, jour: aujourdhui, le: maintenant }
+		]);
 		await effacerVieillesNotifications(base, '2026-10-01');
 		expect(await fil()).toHaveLength(3);
 		expect(await base.select().from(envoiPush)).toHaveLength(3);
+		expect(await base.select({ jour: mentionTous.jour }).from(mentionTous)).toEqual([{ jour: aujourdhui }]);
 	});
 });

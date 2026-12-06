@@ -36,20 +36,23 @@ const traceDuJour = (base: Base, personneId: number, aujourdhui: string) => base
 // La trace d'un @tous compté, à écrire dans le même envoi que le texte. De deux envois simultanés, la clé n'en laisse passer qu'un (avecLimiteTous).
 export const traceTous = (base: Base, personneId: number, maintenant: string) => base.insert(mentionTous).values({ personneId, jour: maintenant.slice(0, 10), le: maintenant });
 
-export async function avecLimiteTous<T>(ecrire: Promise<T>): Promise<T> {
+// L'écriture du texte et de sa trace : si elle échoue alors qu'une trace du jour existe (un autre envoi est passé entre-temps), refus clair.
+// `personneId` : celui dont le @tous est compté, sinon null.
+export async function avecLimiteTous<T>(base: Base, personneId: number | null, maintenant: string, ecrire: Promise<T>): Promise<T> {
 	try {
 		return await ecrire;
 	} catch (erreur) {
-		for (let e: unknown = erreur; e instanceof Error; e = e.cause) if (/UNIQUE constraint failed: mention_tous/.test(e.message)) throw new DonneeInvalide(DEJA_PREVENU);
+		if (personneId !== null && (await traceDuJour(base, personneId, maintenant.slice(0, 10))).length > 0) throw new DonneeInvalide(DEJA_PREVENU);
 		throw erreur;
 	}
 }
 
 const quiVoit = (lus: Parameters<typeof agentsDuJour>[0], cle: string, aujourdhui: string) => agentsDuJour(lus, aujourdhui).filter((x) => voitLeMur(x.a, cle));
 
-const lireQuiVoit = async (base: Base, cle: string, aujourdhui: string) => {
-	const [agents, affectations, tenues] = await base.batch(lecturesAgents(base, aujourdhui, true));
-	return quiVoit([agents, affectations, tenues], cle, aujourdhui);
+// Qui voit le mur, et si `personneId` a déjà écrit un @tous compté aujourd'hui : une seule requête.
+const lireQuiVoit = async (base: Base, cle: string, aujourdhui: string, personneId: number) => {
+	const [agents, affectations, tenues, trace] = await base.batch([...lecturesAgents(base, aujourdhui, true), traceDuJour(base, personneId, aujourdhui)]);
+	return { voient: quiVoit([agents, affectations, tenues], cle, aujourdhui), dejaPrevenu: trace.length > 0 };
 };
 
 const enFrancais = new Intl.Collator('fr');
@@ -62,12 +65,12 @@ export async function personnesDuMur(base: Base, acteur: Acteur, cle: string, au
 	const { appartenances } = await accesMur(base, acteur, cle, aujourdhui, 'lire');
 	if (appartenances.ouverts !== null) throw refusMur(cle, 'lire', 'Suggestions réservées aux agents');
 	const moi = acteur.type === 'personne' ? acteur.id : 0;
-	const [agents, affectations, tenues, trace] = await base.batch([...lecturesAgents(base, aujourdhui, true), traceDuJour(base, moi, aujourdhui)]);
-	const personnes = quiVoit([agents, affectations, tenues], cle, aujourdhui)
+	const { voient, dejaPrevenu } = await lireQuiVoit(base, cle, aujourdhui, moi);
+	const personnes = voient
 		.filter((x) => x.id !== moi)
 		.map((x) => ({ id: x.id, prenom: x.prenom, nom: x.nom }))
 		.sort((a, b) => enFrancais.compare(a.nom, b.nom) || enFrancais.compare(a.prenom, b.prenom));
-	return { personnes, tous: peutMentionnerTous(appartenances, cle) || (mentionneTousParDroit(appartenances, cle) && trace.length === 0) };
+	return { personnes, tous: peutMentionnerTous(appartenances, cle) || (mentionneTousParDroit(appartenances, cle) && !dejaPrevenu) };
 }
 
 // À l'écriture d'un texte (publication, modification, commentaire) : chaque mention vise une personne qui voit le mur, @tous
@@ -86,8 +89,10 @@ export async function exigerMentions(base: Base, acteur: Acteur, texte: string, 
 	if (nouvelles.length === 0 && (!tous || gardees.has('tous'))) return { texte: reecrireMentions(texte, (nom, id) => gardees.get(id) ?? `@[${nom}](${id})`), compte: false };
 	const compte = tous && !gardees.has('tous') && !peutMentionnerTous(appartenances, cle);
 	if (compte && (acteur.type !== 'personne' || !mentionneTousParDroit(appartenances, cle))) throw refusMur(cle, 'moderer', TOUS_REFUSE);
-	if (compte && acteur.type === 'personne' && (await traceDuJour(base, acteur.id, aujourdhui)).length > 0) throw new DonneeInvalide(DEJA_PREVENU);
-	const voient = nouvelles.length === 0 ? [] : await lireQuiVoit(base, cle, aujourdhui);
+	// La trace du jour, si le @tous compte : lue avec qui voit le mur s'il y a des personnes à vérifier, seule sinon.
+	const moi = acteur.type === 'personne' ? acteur.id : 0;
+	const { voient, dejaPrevenu } = nouvelles.length > 0 ? await lireQuiVoit(base, cle, aujourdhui, moi) : { voient: [], dejaPrevenu: compte && (await traceDuJour(base, moi, aujourdhui)).length > 0 };
+	if (compte && dejaPrevenu) throw new DonneeInvalide(DEJA_PREVENU);
 	const ecrit = reecrireMentions(texte, (_, id) => {
 		const deja = gardees.get(id);
 		if (deja) return deja;

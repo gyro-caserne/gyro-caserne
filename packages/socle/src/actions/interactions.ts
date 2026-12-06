@@ -47,15 +47,16 @@ export async function commenter(base: Base, acteur: Acteur, idPublication: numbe
 	const photos = exigerPhotos(options.photos, PHOTOS_COMMENTAIRE_MAX);
 	const ecrire = base.insert(commentaire).values({ publicationId: idPublication, auteur: nomActeur(acteur), texte: corps, creeLe: maintenant }).returning({ id: commentaire.id });
 	// Le @tous compté (droit MENTIONNER_TOUS) : sa trace part avec le commentaire.
-	const trace = compte && acteur.type === 'personne' ? [traceTous(base, acteur.id, maintenant)] : [];
+	const tracee = compte && acteur.type === 'personne' ? acteur.id : null;
+	const trace = tracee !== null ? [traceTous(base, tracee, maintenant)] : [];
 	if (photos.length === 0 || !options.basePhotos) {
-		const [[nouveau]] = await avecLimiteTous(base.batch([ecrire, ...trace]));
+		const [[nouveau]] = await avecLimiteTous(base, tracee, maintenant, base.batch([ecrire, ...trace]));
 		return nouveau!.id;
 	}
 	// Le batch est une transaction : le plus grand id est celui du commentaire qui vient d'être inséré (comme pour publier).
 	const dernier = sql`(select max(${commentaire.id}) from ${commentaire})`;
 	return avecPhotos(options.basePhotos, photos, maintenant, async (ids) => {
-		const [lignes] = await avecLimiteTous(base.batch([ecrire, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: idPublication, commentaireId: dernier, ordre, type: p.type, photoId: ids[ordre]! }))), ...trace]));
+		const [lignes] = await avecLimiteTous(base, tracee, maintenant, base.batch([ecrire, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: idPublication, commentaireId: dernier, ordre, type: p.type, photoId: ids[ordre]! }))), ...trace]));
 		return lignes[0]!.id;
 	});
 }

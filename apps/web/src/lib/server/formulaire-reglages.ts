@@ -99,6 +99,8 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Mur inconnu': { texte: 'Un des murs n’existe plus. Rechargez la page.' },
 	'Niveau inconnu': { texte: 'Choisissez Aucun accès, Lecture ou Écriture pour chaque mur.' },
 	'Un profil ne donne pas de droit de pouvoir': { texte: 'Un profil ne donne pas de droit d’administration.' },
+	'Le suivi des activités du planning se donne pour le centre ou une équipe': { texte: 'Le suivi des activités du planning se donne pour le centre ou une équipe.' },
+	'Le droit de mentionner tout le mur se donne pour le centre ou une équipe': { texte: 'Le droit de mentionner tout le mur se donne pour le centre ou une équipe.' },
 	'Droit réservé au centre': {
 		texte: '« Gérer les accès », « Gérer les comités » et « Gérer les rôles » valent pour tout le centre. Ils ne se donnent qu’à un rôle tenu pour tout le centre. Décochez-les ou choisissez Tout le centre.'
 	}

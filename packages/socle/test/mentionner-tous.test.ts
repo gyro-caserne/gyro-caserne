@@ -4,9 +4,9 @@ import centreExemple from '../../../centres/exemple/centre.ts';
 import type { Acteur } from '../src/droits.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { commenter } from '../src/actions/interactions.ts';
-import { lirePublication, modifierPublication, publier } from '../src/actions/publications.ts';
-import { personnesDuMur } from '../src/mentions-murs.ts';
+import { commenter, supprimerCommentaire } from '../src/actions/interactions.ts';
+import { lirePublication, modifierPublication, publier, supprimerPublication } from '../src/actions/publications.ts';
+import { avecLimiteTous, personnesDuMur } from '../src/mentions-murs.ts';
 import { affectationEquipe, attribution, comite, equipe, mentionTous, personne, profil, responsabilite, responsabiliteDroit } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
@@ -48,8 +48,11 @@ async function jeu() {
 	const lea = await nouvelle('Léa', e2!.id);
 	await nommer(lea, await role('Annonces de l’équipe', 'equipe'), 'equipe', e2!.id);
 	const bruno = await nouvelle('Bruno', e2!.id);
+	// Marc (équipe 1) tient un rôle tenu pour l'équipe 2, dont il n'est pas membre.
+	const marc = await nouvelle('Marc', e1!.id);
+	await nommer(marc, await role('Annonces de l’autre équipe', 'equipe'), 'equipe', e2!.id);
 	const traces = () => base.select({ personneId: mentionTous.personneId, jour: mentionTous.jour }).from(mentionTous);
-	return { base, e1: e1!, e2: e2!, amicale: amicale!, chef, rita, paul, lea, bruno, traces };
+	return { base, e1: e1!, e2: e2!, amicale: amicale!, chef, rita, paul, lea, bruno, marc, traces };
 }
 
 describe('droit « Mentionner tout le mur »', () => {
@@ -142,5 +145,46 @@ describe('droit « Mentionner tout le mur »', () => {
 		expect((await personnesDuMur(base, acteur(paul), `comite:${amicale.id}`, aujourdhui)).tous).toBe(true);
 		expect((await personnesDuMur(base, acteur(paul), 'vie', aujourdhui)).tous).toBe(false);
 		expect(await traces()).toHaveLength(1);
+	});
+
+	it('rôle tenu pour une équipe dont le titulaire n’est pas membre : pas de @tous, ni là ni sur son équipe', async () => {
+		const { base, e1, marc, traces } = await jeu();
+		expect((await personnesDuMur(base, acteur(marc), `equipe:${e1.id}`, aujourdhui)).tous).toBe(false);
+		expect((await personnesDuMur(base, acteur(marc), 'vie', aujourdhui)).tous).toBe(false);
+		await expect(publier(base, base.photos, acteur(marc), `equipe:${e1.id}`, tous(), maintenant)).rejects.toThrow(RefusDroit);
+		expect(await traces()).toEqual([]);
+	});
+
+	it('une publication ou un commentaire supprimé ne rend pas le @tous du jour : les notifications sont parties', async () => {
+		const { base, paul, traces } = await jeu();
+		const id = await publier(base, base.photos, acteur(paul), 'vie', tous(), maintenant);
+		await supprimerPublication(base, base.photos, acteur(paul), id, maintenant);
+		await expect(publier(base, base.photos, acteur(paul), 'vie', tous(), maintenant)).rejects.toThrow(new DonneeInvalide(DEJA));
+		expect(await traces()).toHaveLength(1);
+		const autre = await publier(base, base.photos, acteur(paul), 'vie', { type: 'message', texte: 'Bonjour' }, '2026-12-06T09:00');
+		const vu = await commenter(base, acteur(paul), autre, 'Vu @[tous](tous)', '2026-12-06T09:00');
+		await supprimerCommentaire(base, acteur(paul), vu, '2026-12-06T09:05');
+		await expect(commenter(base, acteur(paul), autre, 'Encore @[tous](tous)', '2026-12-06T09:10')).rejects.toThrow(new DonneeInvalide(DEJA));
+		expect(await traces()).toHaveLength(2);
+	});
+
+	it('à l’écriture, la trace du jour se lit avec les agents : pas de requête de plus pour un @tous', async () => {
+		const { base, paul, bruno } = await jeu();
+		const mention = `@[Bruno Test](${bruno})`;
+		let avant = base.requetes;
+		await publier(base, base.photos, acteur(paul), 'vie', { type: 'message', texte: `Merci ${mention}` }, maintenant);
+		const sans = base.requetes - avant;
+		avant = base.requetes;
+		await publier(base, base.photos, acteur(paul), 'vie', { type: 'message', texte: `Merci ${mention} @[tous](tous)` }, maintenant);
+		expect(base.requetes - avant).toBe(sans);
+	});
+
+	it('limite : un échec d’écriture se dit « déjà prévenu » seulement si la trace du jour existe, quel que soit le texte de l’erreur', async () => {
+		const { base, paul, lea } = await jeu();
+		await base.insert(mentionTous).values({ personneId: paul, jour: aujourdhui, le: maintenant });
+		await expect(avecLimiteTous(base, paul, maintenant, Promise.reject(new Error('D1_ERROR: constraint violation')))).rejects.toThrow(new DonneeInvalide(DEJA));
+		const autre = new Error('Base indisponible');
+		await expect(avecLimiteTous(base, lea, maintenant, Promise.reject(autre))).rejects.toBe(autre);
+		await expect(avecLimiteTous(base, null, maintenant, Promise.reject(autre))).rejects.toBe(autre);
 	});
 });

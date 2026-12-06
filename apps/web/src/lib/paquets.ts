@@ -66,6 +66,12 @@ export const DOMAINES: Domaine[] = [
 	}
 ];
 
+// Domaines proposés seulement à un rôle créé par le centre, tenu pour le centre ou une équipe : tenus pour un comité, ils ne feraient rien.
+export const DOMAINES_HORS_COMITE: DomaineId[] = ['activites', 'mentions'];
+
+// Les droits sans les domaines ci-dessus : ce qu'un rôle garde quand il passe à « Un comité ».
+export const sansDomainesHorsComite = (droits: Droit[]) => droits.filter((x) => !DOMAINES.some((d) => DOMAINES_HORS_COMITE.includes(d.id) && droitsDuDomaine(d).has(x)));
+
 // Cases à part : seuls le chef de centre, l'adjoint et le super administrateur les changent.
 export const ADMINISTRATION: { droit: Droit; libelle: string }[] = [
 	{ droit: 'GERER_ACCES', libelle: 'Gérer les accès' },
