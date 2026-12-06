@@ -4,6 +4,7 @@
 	import ListeCollegues from '#lib/remplacements/ListeCollegues.svelte';
 	import Progression from '#lib/remplacements/Progression.svelte';
 	import { etapes } from '#lib/remplacements/guide.ts';
+	import { phrasesChoisis } from '#lib/remplacements/textes.ts';
 	import { pluriel } from '#lib/pluriel.ts';
 	import Bouton from '#lib/ui/Bouton.svelte';
 	import Champ from '#lib/ui/Champ.svelte';
@@ -18,6 +19,8 @@
 	const index = $derived(liste.findIndex((e) => e.id === data.etape));
 	const precedente = $derived(index > 0 ? liste[index - 1]!.id : null);
 	const nom = (q: { prenom: string; nom: string }) => `${q.prenom} ${q.nom}`;
+	// À qui, tel qu'il va dans l'adresse et le formulaire : « tous », ou les collègues.
+	const pourAdresse = $derived(data.pour === 'tous' ? ['tous'] : data.pour ? [String(data.pour.id)] : data.choisis.map((c) => String(c.id)));
 
 	// L'état du parcours, tel qu'il est dans l'adresse.
 	function lienEtape(etape: string): string {
@@ -25,16 +28,17 @@
 		if (etape !== 'quand') q.set('etape', etape);
 		if (data.debut) q.set('debut', data.debut);
 		if (data.fin) q.set('fin', data.fin);
-		if (data.pour) q.set('pour', data.pour === 'tous' ? 'tous' : String(data.pour.id));
+		for (const x of pourAdresse) q.append('pour', x);
 		return `?${q}`;
 	}
 
 	const texte = $derived(data.creneau ? texteCreneau(data.creneau) : '');
 	const cible = $derived(data.pour && data.pour !== 'tous' ? data.pour : null);
 	const informe = 'Votre chef de garde sera informé dès qu’un collègue accepte.';
-	const personne = $derived(!cible && data.candidats.length === 0);
+	const personne = $derived(!cible && data.choisis.length === 0 && data.candidats.length === 0);
 	const recap = $derived.by(() => {
 		if (cible) return [`Vous demandez à ${nom(cible)} de vous remplacer ${texte}.`, `${cible.prenom} doit accepter.`, cible.manque.length > 0 ? `Il lui manque ${cible.manque.join(', ')}. Votre chef de garde devra valider.` : 'Votre chef de garde sera informé quand il aura accepté.'];
+		if (data.choisis.length > 0) return phrasesChoisis(data.choisis, texte);
 		const n = data.candidats.length;
 		if (n === 0) return [`Vous voulez être remplacé ${texte}.`, 'Aucun collègue n’est libre sur ce créneau pour l’instant. Personne ne recevrait la demande.', 'Prévenez directement votre chef de garde.'];
 		return [`Vous demandez à être remplacé ${texte}.`, `${pluriel(n, 'collègue disponible est prévenu', 'collègues disponibles sont prévenus')}.`, informe];
@@ -53,7 +57,7 @@
 		<input type="hidden" name="debut" value={data.creneau.debut} />
 		<input type="hidden" name="fin" value={data.creneau.fin} />
 	{/if}
-	{#if data.pour && !sauf.includes('pour')}<input type="hidden" name="pour" value={data.pour === 'tous' ? 'tous' : data.pour.id} />{/if}
+	{#if !sauf.includes('pour')}{#each pourAdresse as x (x)}<input type="hidden" name="pour" value={x} />{/each}{/if}
 {/snippet}
 
 {#snippet boutons(suivante: string)}
@@ -86,7 +90,7 @@
 			{#if data.etape === 'qui'}
 				<form method="GET" class="formulaire" data-sveltekit-reset="false">
 					{@render garder(['pour'])}
-					<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" sur="ce créneau" />
+					<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} choisis={data.choisis.map((c) => c.id)} multiple recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" sur="ce créneau" />
 					{@render boutons('verifier')}
 				</form>
 			{:else}
@@ -95,7 +99,7 @@
 				</div>
 				<form method="POST" class="formulaire">
 					{@render garder([])}
-					{#if !data.pour}<input type="hidden" name="pour" value="tous" />{/if}
+					{#if pourAdresse.length === 0}<input type="hidden" name="pour" value="tous" />{/if}
 					{#if !personne}<Champ id="mot" name="mot" libelle="Un mot pour {cible ? 'votre collègue' : 'vos collègues'} (facultatif)" maxlength={200} lignes={2} />{/if}
 					<div class="boutons">
 						{#if !personne}<Bouton type="submit">Envoyer la demande</Bouton>{/if}

@@ -8,7 +8,7 @@ import { publierAnnee, reglerRoulement } from '../src/planning/annee.ts';
 import { enTeteDe } from '../src/notifications.ts';
 import { aNePasManquer } from '../src/a-ne-pas-manquer.ts';
 import { remplacementsDuMoment } from '../src/remplacements/moment.ts';
-import { demandeVue, remplacementsDe } from '../src/remplacements/lectures.ts';
+import { demandeVue, pourDemanderCourt, remplacementsDe } from '../src/remplacements/lectures.ts';
 import { prendrePartie } from '../src/remplacements/partage.ts';
 import { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, ouvrirATous, refuserDemande, refuserValidation } from '../src/remplacements/demandes.ts';
 import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, journal, personne, profil, responsabilite } from '../src/schema.ts';
@@ -262,6 +262,17 @@ describe('plusieurs collègues cochés : quelques heures aujourd’hui', () => {
 		// La nuit, l'avis d'un court sonne quand même.
 		expect((await envoisDe(n.chef)).map((e) => e.titre)).toEqual(['Demande de remplacement']);
 		expect(await accepterDemande(base, chloe, id, '2026-11-09T23:10', reglage)).toBe('conclue');
+	});
+
+	it('l’étape « À qui ? » : les collègues libres sur la plage choisie, s’il est possible', async () => {
+		const { base, alice } = await jeu();
+		const lu = await pourDemanderCourt(base, alice, soir, reglage, { debut: '2026-11-10T02:00', duree: 2 });
+		expect(lu.plage).toEqual({ debut: '2026-11-10T02:00', fin: '2026-11-10T04:00' });
+		// Ceux qui ont ses aptitudes en tête.
+		expect(lu.candidats.map((c) => [c.prenom, c.manque])).toEqual([['Chloe', []], ['Bruno', ['CA1']], ['Chef', ['CA1']]]);
+		for (const faux of [{ debut: '2026-11-10T05:00', duree: 2 }, { debut: '2026-11-09T19:00', duree: 2 }, { debut: '2026-11-10T02:00', duree: 5 }])
+			expect(await pourDemanderCourt(base, alice, soir, reglage, faux)).toMatchObject({ plage: null, candidats: [] });
+		expect(await pourDemanderCourt(base, alice, soir, reglage)).toMatchObject({ plage: null, candidats: [] });
 	});
 
 	it('un seul coché : une demande à ce seul collègue', async () => {

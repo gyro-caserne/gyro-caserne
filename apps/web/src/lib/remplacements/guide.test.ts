@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { etapes, lirePeriodes, phrasePeriodes, plage, raccourcis } from './guide.ts';
+import { etapes, lireDestinataires, lirePeriodes, lirePour, phrasePeriodes, plage, raccourcis } from './guide.ts';
 
 const t = (debut: string, fin: string, etat: 'libre' | 'prise' | 'passee' | 'occupe' = 'libre') => ({ debut, fin, etat });
 // Semaine du vendredi 6 novembre 2026 : nuit du vendredi, 24 h samedi et dimanche, puis les nuits.
@@ -62,5 +62,37 @@ describe('parcours guidé', () => {
 	it('les étapes : trois pour un remplacement, quatre pour un échange', () => {
 		expect(etapes('remplacement').map((e) => e.titre)).toEqual(['Quand ?', 'À qui ?', 'Vérifier et envoyer']);
 		expect(etapes('echange').map((e) => e.titre)).toEqual(['Ma période', 'Le collègue', 'Sa période', 'Vérifier et envoyer']);
+	});
+});
+
+describe('à qui', () => {
+	const bruno = { id: 2, manque: ['CA1'] };
+	const chloe = { id: 3, manque: [] };
+	const david = { id: 4, manque: [] };
+	const candidats = [chloe, david, bruno];
+
+	it('« tous », un collègue, ou plusieurs cochés ; un collègue qui n’est plus libre est oublié', () => {
+		expect(lirePour(['tous'], candidats)).toEqual({ pour: 'tous', choisis: [] });
+		expect(lirePour(['2'], candidats)).toEqual({ pour: bruno, choisis: [] });
+		expect(lirePour(['2', '9'], candidats)).toEqual({ pour: bruno, choisis: [] });
+		expect(lirePour(['2', '3'], candidats)).toEqual({ pour: null, choisis: [chloe, bruno] });
+		// Sans JavaScript, « Tout le monde » reste coché à côté des cases : les cases l'emportent.
+		expect(lirePour(['tous', '2', '3'], candidats)).toEqual({ pour: null, choisis: [chloe, bruno] });
+		expect(lirePour([], candidats)).toEqual({ pour: null, choisis: [] });
+		expect(lirePour(['x'], candidats)).toEqual({ pour: null, choisis: [] });
+	});
+
+	it('« Cocher ceux qui ont mes aptitudes » ajoute ceux à qui rien ne manque', () => {
+		expect(lirePour(['tous'], candidats, true)).toEqual({ pour: null, choisis: [chloe, david] });
+		expect(lirePour(['2'], candidats, true)).toEqual({ pour: null, choisis: [chloe, david, bruno] });
+		expect(lirePour([], [chloe], true)).toEqual({ pour: chloe, choisis: [] });
+	});
+
+	it('l’envoi : des identifiants, tous, ou rien', () => {
+		expect(lireDestinataires(['tous'])).toBeNull();
+		expect(lireDestinataires(['2', '3', '2'])).toEqual([2, 3]);
+		expect(lireDestinataires(['tous', '2'])).toEqual([2]);
+		expect(lireDestinataires([])).toBeUndefined();
+		expect(lireDestinataires(['x'])).toBeUndefined();
 	});
 });

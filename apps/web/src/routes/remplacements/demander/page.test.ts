@@ -21,7 +21,7 @@ const autre = { semaine: '2026-12-04', equipeId: 1, tranches: [t('2026-12-04T18:
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Martin', equipe: { nom: 'Équipe 2', couleur: '#1e6fd9' }, aptitudes: ['COD1'], manque: ['CA1'] };
 const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit', equipe: { nom: 'Équipe 3', couleur: '#2f9e44' }, aptitudes: ['CA1'], manque: [] };
 const nuit = { debut: '2026-11-09T18:00', fin: '2026-11-10T06:00' };
-const base = { choix: false, court: false, manqueMoi: [], mode: 'remplacement', maintenant: '2026-11-07T10:00', etape: 'quand', message: null, semaines: [semaine, autre], semaine: null, choisies: [], candidats: [], echangeables: [], pour: null, avec: null, semainesAvec: [], semaineAvec: null, choisiesAvec: [], recherche: '' };
+const base = { choix: false, court: false, manqueMoi: [], mode: 'remplacement', maintenant: '2026-11-07T10:00', etape: 'quand', message: null, semaines: [semaine, autre], semaine: null, choisies: [], candidats: [], echangeables: [], pour: null, choisis: [], avec: null, semainesAvec: [], semaineAvec: null, choisiesAvec: [], recherche: '' };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const page = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { ...base, ...data }, form } }).body;
 
@@ -101,6 +101,32 @@ describe('Me faire remplacer : parcours guidé', () => {
 		expect(html).toContain('Il lui manque CA1.</strong> Votre chef de garde devra valider.');
 		expect(html).toContain('Chercher un collègue');
 		expect(html).toMatch(/href="\?semaine=2026-11-06&amp;p=[^"]*"[^>]*>Retour</);
+	});
+
+	it('étape 2 : des cases à cocher, le raccourci des aptitudes, le nombre coché annoncé', () => {
+		const html = page({ etape: 'qui', semaine, choisies: [nuit], candidats: [chloe, bruno] });
+		expect(html).toContain('Ou des collègues précis');
+		expect(html).toMatch(/<input type="checkbox" name="pour" value="3"/);
+		expect(html).not.toMatch(/<input type="radio" name="pour" value="3"/);
+		expect(html).toMatch(/<button type="submit" class="secondaire[^"]*" name="cocher" value="aptes">(<!---->)?Cocher ceux qui ont mes aptitudes</);
+		expect(html).toMatch(/aria-live="polite">Tout le monde sera prévenu\.</);
+		const coches = page({ etape: 'qui', semaine, choisies: [nuit], candidats: [chloe, bruno], choisis: [chloe, bruno] });
+		expect(coches).toMatch(/<input type="checkbox" name="pour" value="3" checked/);
+		expect(coches).toMatch(/<input type="checkbox" name="pour" value="2" checked/);
+		expect(coches).not.toMatch(/name="pour" value="tous" checked/);
+		expect(coches).toMatch(/aria-live="polite">2 collègues cochés\.</);
+		// Personne à qui rien ne manque : pas de raccourci.
+		expect(page({ etape: 'qui', semaine, choisies: [nuit], candidats: [bruno] })).not.toContain('Cocher ceux qui ont mes aptitudes');
+	});
+
+	it('étape 3, des collègues cochés : leurs noms, le premier qui accepte, le chef si une aptitude manque ; chacun envoyé', () => {
+		const html = page({ etape: 'verifier', semaine, choisies: [nuit], candidats: [chloe, bruno], choisis: [chloe, bruno] });
+		expect(html).toContain('Vous demandez à 2 collègues de vous remplacer la nuit du lundi 9 novembre (18 h – 6 h).');
+		expect(html).toContain('Chloé Petit et Bruno Martin. Le premier qui accepte vous remplace.');
+		expect(html).toContain('Il manque une de vos aptitudes contrôlées à Bruno Martin. Si l’un d’eux accepte, votre chef de garde devra valider.');
+		expect(html).toMatch(/<form method="POST"[\s\S]*name="pour" value="3"[\s\S]*name="pour" value="2"[\s\S]*Envoyer la demande/);
+		expect(html).not.toContain('name="pour" value="tous"');
+		expect(html).toContain('Un mot pour vos collègues');
 	});
 
 	it('étape 3 : la phrase récapitulative, un mot facultatif, Envoyer (en POST, sans JavaScript)', () => {

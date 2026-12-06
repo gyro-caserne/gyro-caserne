@@ -69,3 +69,20 @@ export function phrasePeriodes(periodes: Periode[]): string {
 	});
 	return textes.length <= 1 ? (textes[0] ?? '') : `${textes.slice(0, -1).join(', ')} et ${textes.at(-1)}`;
 }
+
+// À qui, lu dans l'adresse (`pour` répété) : « tous », un collègue (`pour`), ou plusieurs cochés (`choisis`), gardés s'ils sont encore libres.
+// `aptes` : le raccourci « Cocher ceux qui ont mes aptitudes » ajoute ceux à qui rien ne manque. Des collègues cochés l'emportent sur « tous ».
+export function lirePour<C extends { id: number; manque: string[] }>(valeurs: string[], candidats: C[], aptes = false): { pour: 'tous' | C | null; choisis: C[] } {
+	const ids = new Set(valeurs.filter((v) => /^\d{1,9}$/.test(v)).map(Number));
+	const choisis = candidats.filter((c) => ids.has(c.id) || (aptes && c.manque.length === 0));
+	if (choisis.length === 1) return { pour: choisis[0]!, choisis: [] };
+	if (choisis.length > 1) return { pour: null, choisis };
+	return { pour: valeurs.includes('tous') ? 'tous' : null, choisis: [] };
+}
+
+// À qui, lu dans le formulaire d'envoi : des identifiants (le socle vérifie chacun), « tous » (`null`), ou rien de choisi (`undefined`).
+export function lireDestinataires(valeurs: unknown[]): number[] | null | undefined {
+	const ids = valeurs.filter((v): v is string => typeof v === 'string' && /^\d{1,9}$/.test(v)).map(Number);
+	if (ids.length > 0) return [...new Set(ids)];
+	return valeurs.includes('tous') ? null : undefined;
+}

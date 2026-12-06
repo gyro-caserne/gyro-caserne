@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const id = /^\d{1,9}$/.test(params.id) ? Number(params.id) : 0;
 	try {
 		const lue = await demandeVue(locals.base, acteur, id, maintenantParis(), centre.astreinte);
-		if ('reduite' in lue) return { reduite: lue.reduite, demande: null, disponibles: [], recue: null, valideurs: [], envoyee: false, partie: false };
+		if ('reduite' in lue) return { reduite: lue.reduite, demande: null, disponibles: [], refuses: [], autresLibres: 0, recue: null, valideurs: [], envoyee: false, partie: false };
 		// `?partie` : venu de « Une partie », le choix d'une partie s'ouvre d'emblée.
 		return { reduite: null, ...lue, envoyee: url.searchParams.has('envoyee'), partie: url.searchParams.has('partie') };
 	} catch (erreur) {

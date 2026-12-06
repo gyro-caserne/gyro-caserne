@@ -338,11 +338,15 @@ export async function pourDemander(base: Base, acteur: Acteur, maintenant: strin
 }
 
 // Le remplacement court : les débuts possibles aujourd'hui, au quart d'heure, avec les durées du centre qui y tiennent.
-export async function pourDemanderCourt(base: Base, acteur: Acteur, maintenant: string, reglage: Reglage) {
+// `plage` : un début et une durée choisis ; s'ils sont possibles, les collègues libres sur ces heures (l'étape « À qui ? »).
+export async function pourDemanderCourt(base: Base, acteur: Acteur, maintenant: string, reglage: Reglage, plage: { debut: string; duree: number } | null = null) {
 	exigerDateHeure(maintenant, 'Date');
 	const moi = moiDe(acteur);
 	const ctx = await lireContexte(base, maintenant, reglage, true);
-	return { debuts: debutsCourts(ctx, moi), durees: ctx.durees };
+	const debuts = debutsCourts(ctx, moi);
+	const possible = plage !== null && debuts.some((d) => d.debut === plage.debut && d.durees.includes(plage.duree));
+	const heures = possible ? { debut: plage.debut, fin: new Date(Date.parse(`${plage.debut}:00Z`) + plage.duree * 3_600_000).toISOString().slice(0, 16) } : null;
+	return { debuts, durees: ctx.durees, plage: heures, candidats: heures ? candidats(ctx, moi, [heures]) : [] };
 }
 
 // Le remplacement sur un créneau : le créneau proposé, vérifié (sinon le refus, en clair), et les collègues libres dessus.

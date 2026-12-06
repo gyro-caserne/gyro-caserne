@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import centre from '$centre';
 import { demanderRemplacement, pourDemander, proposerEchange } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
-import { cle, lirePeriodes, type Etape } from '#lib/remplacements/guide.ts';
+import { cle, lireDestinataires, lirePeriodes, lirePour, type Etape } from '#lib/remplacements/guide.ts';
 import { ouRefus } from '#lib/server/planning.ts';
 import { exigerConnecte, refus } from '#lib/server/remplacements.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -11,7 +11,8 @@ const entier = (brut: string | null) => (brut !== null && /^\d{1,9}$/.test(brut)
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Le parcours guidé, une page par étape ; tout l'état est dans l'adresse (marche sans JavaScript, retour possible).
-// ?mode=echange · semaine · jour (pré-sélection) · p (mes périodes) · pour (tous ou un collègue) · avec · semaineAvec · ps (ses périodes) · q · etape.
+// ?mode=echange, semaine, jour (pré-sélection), p (mes périodes), pour (tous, ou des collègues, répété), cocher=aptes (le raccourci),
+// avec, semaineAvec, ps (ses périodes), q, etape.
 // Sans aucun paramètre : le choix (quelques heures, des gardes, un échange) ; ?gardes ouvre le parcours des gardes.
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const acteur = exigerConnecte(locals);
@@ -41,20 +42,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const choisiesAvec = siennes.filter((t) => q.getAll('ps').includes(cle(t))).map(({ debut, fin }) => ({ debut, fin }));
 	const semaineAvec = lu.semainesAvec.find((s) => s.semaine === q.get('semaineAvec')) ?? lu.semainesAvec.find((s) => s.tranches.some((t) => choisiesAvec.some((p) => p.debut === t.debut))) ?? (lu.semainesAvec.length === 1 ? lu.semainesAvec[0] : undefined) ?? null;
 
-	const pourBrut = q.get('pour');
-	const pour = pourBrut === 'tous' ? ('tous' as const) : (lu.candidats.find((c) => c.id === entier(pourBrut)) ?? null);
+	const aptes = mode === 'remplacement' && q.get('cocher') === 'aptes';
+	const { pour, choisis } = mode === 'remplacement' ? lirePour(q.getAll('pour'), lu.candidats, aptes) : { pour: null, choisis: [] };
 
-	// L'étape montrée : celle demandée, si les précédentes sont faites ; sinon la première qui manque.
-	const demandee = q.get('etape') as Etape | null;
+	// L'étape montrée : celle demandée, si les précédentes sont faites ; sinon la première qui manque. Le raccourci reste à « À qui ? ».
+	const demandee = aptes ? 'qui' : (q.get('etape') as Etape | null);
 	const ordre: Etape[] = mode === 'echange' ? ['quand', 'avec', 'sienne', 'verifier'] : ['quand', 'qui', 'verifier'];
-	const faite: Record<Etape, boolean> = { quand: choisies.length > 0, qui: pour !== null, avec: lu.avec !== null, sienne: choisiesAvec.length > 0, verifier: false };
+	const faite: Record<Etape, boolean> = { quand: choisies.length > 0, qui: pour !== null || choisis.length > 0, avec: lu.avec !== null, sienne: choisiesAvec.length > 0, verifier: false };
 	const index = Math.max(0, ordre.indexOf(demandee ?? 'quand'));
 	const manquante = ordre.slice(0, index).find((e) => !faite[e]);
 	const etape = manquante ?? ordre[index]!;
 	// Revenu en arrière faute de choix : on le dit (seulement si l'agent avait demandé à avancer).
 	const message = manquante && q.has('etape') ? MESSAGES[manquante] : null;
 
-	return { choix: [...q.keys()].length === 0, mode, maintenant, etape, message, semaines: lu.semaines, semaine, choisies, candidats: lu.candidats, echangeables: lu.echangeables, pour, avec: lu.avec, semainesAvec: lu.semainesAvec, semaineAvec, choisiesAvec, recherche: q.get('q') ?? '', manqueMoi: lu.manqueMoi, court: lu.court, durees: lu.durees };
+	return { choix: [...q.keys()].length === 0, mode, maintenant, etape, message, semaines: lu.semaines, semaine, choisies, candidats: lu.candidats, echangeables: lu.echangeables, pour, choisis, avec: lu.avec, semainesAvec: lu.semainesAvec, semaineAvec, choisiesAvec, recherche: q.get('q') ?? '', manqueMoi: lu.manqueMoi, court: lu.court, durees: lu.durees };
 };
 
 const MESSAGES: Record<Etape, string> = {
@@ -84,10 +85,9 @@ export const actions: Actions = {
 				if (periodesCible.length === 0) return fail(400, { message: 'Choisissez au moins un jour de son astreinte.' });
 				id = await proposerEchange(locals.base, acteur, { periodes, cibleId: collegue, periodesCible, mot }, maintenant, centre.astreinte);
 			} else {
-				const pour = f.get('pour');
-				const cible = pour === 'tous' ? null : entier(typeof pour === 'string' ? pour : null);
-				if (pour !== 'tous' && cible === null) return fail(400, { message: 'Choisissez « Tout le monde » ou un collègue.' });
-				id = await demanderRemplacement(locals.base, acteur, { periodes, cibleId: cible, mot }, maintenant, centre.astreinte);
+				const choisis = lireDestinataires(f.getAll('pour'));
+				if (choisis === undefined) return fail(400, { message: 'Choisissez « Tout le monde » ou un collègue.' });
+				id = await demanderRemplacement(locals.base, acteur, { periodes, choisis, mot }, maintenant, centre.astreinte);
 			}
 		} catch (erreur) {
 			return refus(erreur);

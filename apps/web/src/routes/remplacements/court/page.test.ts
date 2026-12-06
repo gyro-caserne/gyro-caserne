@@ -51,4 +51,26 @@ describe('Quelques heures', () => {
 		expect(html).toContain('Remplacement de 19 h 15 à 20 h 15, ouvert à tous les disponibles.');
 		expect(page({ debuts: [], durees: [3] })).toContain('Aucune plage de 3 h libre aujourd’hui.');
 	});
+
+	it('« Choisir à qui l’envoyer » : la même plage, en GET, vers l’étape « À qui ? »', () => {
+		const html = page({ debuts, durees: [2, 3] });
+		expect(html).toMatch(/<button type="submit" class="secondaire[^"]*" name="etape" value="qui" formmethod="get">(<!---->)?Choisir à qui l’envoyer</);
+	});
+
+	it('« À qui ? » : la plage rappelée, « Tout le monde » coché d’office, des cases, l’envoi en POST', () => {
+		const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit', equipe: null, aptitudes: ['CA1'], manque: [] };
+		const bruno = { id: 2, prenom: 'Bruno', nom: 'Martin', equipe: null, aptitudes: [], manque: ['CA1'] };
+		const qui = { debuts, durees: [2, 3], etape: 'qui', plage: { debut: '2026-11-09T19:15', fin: '2026-11-09T21:15' }, duree: 2, candidats: [chloe, bruno], pour: 'tous', choisis: [], recherche: '', mot: 'Réunion', message: null };
+		const html = page(qui);
+		expect(html).toContain('Votre plage, <strong>de 19 h 15 à 21 h 15</strong>.');
+		expect(html).toMatch(/name="pour" value="tous" checked/);
+		expect(html).toMatch(/<input type="checkbox" name="pour" value="3"/);
+		expect(html).toContain('Seuls les collègues libres sur ces heures sont proposés.');
+		expect(html).toMatch(/<form method="GET"[\s\S]*name="debut" value="2026-11-09T19:15"[\s\S]*name="duree" value="2"[\s\S]*name="qui" value="1"/);
+		expect(html).toMatch(/<button type="submit" class="principal[^"]*" formmethod="post">(<!---->)?Envoyer la demande</);
+		expect(html).toContain('Réunion</textarea>');
+		const coches = page({ ...qui, pour: null, choisis: [chloe, bruno] });
+		expect(coches).toContain('Si l’un d’eux accepte, votre chef de garde est prévenu et peut refuser jusqu’au début.');
+		expect(coches).not.toMatch(/name="pour" value="tous" checked/);
+	});
 });

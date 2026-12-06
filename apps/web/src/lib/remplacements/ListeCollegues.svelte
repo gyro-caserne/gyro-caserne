@@ -1,17 +1,22 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { plat } from '../messagerie/recherche.ts';
 	import { pluriel } from '../pluriel.ts';
+	import Bouton from '../ui/Bouton.svelte';
 	import Visage from '../ui/Visage.svelte';
 	import { DESSINS } from '../ui/icones-roles.ts';
 
 	type Collegue = { id: number; prenom: string; nom: string; equipe: { nom: string; couleur: string } | null; aptitudes: string[]; manque: string[] };
 
-	// Les collègues libres, en boutons radio, avec une recherche (envoyée au serveur sans JavaScript, filtrée en direct avec).
+	// Les collègues libres, en boutons radio (un seul) ou en cases à cocher (`multiple`, autant que voulu), avec une recherche
+	// (envoyée au serveur sans JavaScript, filtrée en direct avec).
 	// `tous` : le nombre de disponibles prévenus si l'agent choisit « Tout le monde » (remplacement seulement).
 	let {
 		collegues,
 		name,
 		choisi,
+		choisis = [],
+		multiple = false,
 		recherche,
 		etape,
 		tous = null,
@@ -21,6 +26,9 @@
 		collegues: Collegue[];
 		name: string;
 		choisi: number | 'tous' | null;
+		// Les collègues déjà cochés (`multiple`).
+		choisis?: number[];
+		multiple?: boolean;
 		recherche: string;
 		etape: string;
 		tous?: number | null;
@@ -31,29 +39,56 @@
 
 	// svelte-ignore state_referenced_locally
 	let filtre = $state(recherche);
-	// Le choix en cours reste affiché même si la recherche ne le trouve plus.
+	// Le choix en cours reste affiché même si la recherche ne le trouve plus. Avec des cases, `coche` est « tous » ou vide,
+	// et `ids` les collègues cochés ; « Tout le monde » est coché d'office tant qu'aucun collègue ne l'est.
 	// svelte-ignore state_referenced_locally
-	let coche = $state<string>(choisi === null ? (tous !== null ? 'tous' : '') : String(choisi));
-	const visibles = $derived(collegues.filter((c) => !plat(filtre) || plat(`${c.prenom} ${c.nom}`).includes(plat(filtre)) || String(c.id) === coche));
+	let ids = $state<number[]>(multiple ? (choisi !== null && choisi !== 'tous' ? [choisi, ...choisis] : choisis) : []);
+	// svelte-ignore state_referenced_locally
+	let coche = $state<string>(choisi === null || (multiple && choisi !== 'tous') ? (tous !== null && ids.length === 0 ? 'tous' : '') : String(choisi));
+	const estCoche = (c: Collegue) => (multiple ? ids.includes(c.id) : String(c.id) === coche);
+	const visibles = $derived(collegues.filter((c) => !plat(filtre) || plat(`${c.prenom} ${c.nom}`).includes(plat(filtre)) || estCoche(c)));
+	// Ceux à qui rien ne manque : le raccourci les coche d'un geste.
+	const aptes = $derived(collegues.filter((c) => c.manque.length === 0).map((c) => c.id));
 	const sous = (c: Collegue) => {
 		const aptitudes = c.aptitudes.length ? c.aptitudes.join(', ') : 'pas d’aptitude inscrite';
 		return c.equipe ? `${c.equipe.nom} (${aptitudes})` : aptitudes.charAt(0).toUpperCase() + aptitudes.slice(1);
 	};
+	function basculer(c: Collegue, oui: boolean) {
+		if (!multiple) {
+			coche = String(c.id);
+			return;
+		}
+		ids = oui ? [...ids.filter((x) => x !== c.id), c.id] : ids.filter((x) => x !== c.id);
+		if (oui) coche = '';
+	}
+	function cocherAptes() {
+		ids = [...ids, ...aptes.filter((x) => !ids.includes(x))];
+		if (ids.length > 0) coche = '';
+	}
+	// Sans JavaScript, le raccourci recharge l'étape avec les cases cochées ; avec, il coche sur place.
+	let monte = $state(false);
+	onMount(() => (monte = true));
+	const annonce = $derived(ids.length > 0 ? `${pluriel(ids.length, 'collègue coché', 'collègues cochés')}.` : coche === 'tous' ? 'Tout le monde sera prévenu.' : 'Aucun collègue coché.');
 </script>
 
 <fieldset class="choix">
 	<legend>{legende}</legend>
 	{#if tous !== null}
 		<label class="rangee">
-			<input type="radio" {name} value="tous" checked={coche === 'tous'} onchange={() => (coche = 'tous')} />
+			<input type="radio" {name} value="tous" checked={coche === 'tous'} onchange={() => ((coche = 'tous'), (ids = []))} />
 			<span class="corps">
 				<span class="titre">Tout le monde</span>
 				<span class="sous">{tous > 0 ? `${pluriel(tous, 'collègue disponible prévenu', 'collègues disponibles prévenus')} en même temps. Le premier qui accepte vous remplace.` : `Aucun collègue n’est libre sur ${sur} pour l’instant.`}</span>
 			</span>
 		</label>
-		<p class="ou">Ou un collègue précis</p>
+		<p class="ou">{multiple ? 'Ou des collègues précis' : 'Ou un collègue précis'}</p>
 	{/if}
-	<p class="aide" id="{name}-aide">Seuls les collègues libres sur {sur} sont proposés.</p>
+	<p class="aide" id="{name}-aide">Seuls les collègues libres sur {sur} sont proposés.{multiple ? ' Cochez-en autant que vous voulez. Le premier qui accepte vous remplace.' : ''}</p>
+	{#if multiple && aptes.length > 0}
+		<div class="raccourci-aptes">
+			<Bouton type={monte ? 'button' : 'submit'} variante="secondaire" name="cocher" value="aptes" onclick={monte ? cocherAptes : undefined}>Cocher ceux qui ont mes aptitudes</Bouton>
+		</div>
+	{/if}
 	{#if collegues.length > 0}
 		<div class="recherche">
 			<label for="{name}-q" class="masque">Chercher un collègue</label>
@@ -63,11 +98,16 @@
 			>
 		</div>
 	{/if}
+	{#if multiple}<p class="aide nombre-coches" aria-live="polite">{annonce}</p>{/if}
 	<ul role="list">
 		{#each visibles as c (c.id)}
 			<li>
 				<label class="rangee">
-					<input type="radio" {name} value={c.id} checked={coche === String(c.id) || (tous === null && visibles.length === 1)} onchange={() => (coche = String(c.id))} />
+					{#if multiple}
+						<input type="checkbox" {name} value={c.id} checked={ids.includes(c.id)} onchange={(e) => basculer(c, e.currentTarget.checked)} />
+					{:else}
+						<input type="radio" {name} value={c.id} checked={coche === String(c.id) || (tous === null && visibles.length === 1)} onchange={() => basculer(c, true)} />
+					{/if}
 					<Visage prenom={c.prenom} nom={c.nom} couleur={c.equipe?.couleur ?? null} taille={40} />
 					<span class="corps">
 						<span class="titre">{c.prenom} {c.nom}</span>
@@ -99,6 +139,9 @@
 	}
 	p {
 		margin: 0;
+		clear: both;
+	}
+	.raccourci-aptes {
 		clear: both;
 	}
 	.ou {
@@ -143,7 +186,6 @@
 		width: 22px;
 		height: 22px;
 		margin: 0;
-		accent-color: var(--encre);
 	}
 	.corps {
 		display: flex;

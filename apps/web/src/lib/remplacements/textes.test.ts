@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { VueDemande } from '@gyro-caserne/socle';
-import { frise, majuscule, pastilleRemplacements, sousRemplacements, suite } from './textes.ts';
+import { frise, majuscule, noms, pastilleRemplacements, phrasesChoisis, sousRemplacements, suite, titreDemande } from './textes.ts';
 
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Test' };
-const v = (o: Partial<VueDemande>) => ({ genre: 'remplacement', etat: 'attente', cible: null, remplacant: null, manque: [], gestes: { ouvrir: false }, ...o }) as VueDemande;
+const v = (o: Partial<VueDemande>) => ({ genre: 'remplacement', etat: 'attente', cible: null, choisis: [], remplacant: null, manque: [], gestes: { ouvrir: false }, ...o }) as VueDemande;
 const lire = (d: VueDemande) => frise(d).map((p) => `${p.libelle} (${p.etat})`);
 
 describe('textes des remplacements', () => {
@@ -29,6 +29,27 @@ describe('textes des remplacements', () => {
 		expect(lire(v({ court: true, etat: 'annulee', remplacant: bruno, motif: 'Refusé par le chef de garde' }))).toEqual(['Envoyée (fait)', 'Acceptée par Bruno Test (fait)', 'Refusé par le chef de garde (arret)']);
 		expect(suite(v({ court: true, etat: 'conclue', remplacant: bruno, manque: ['CA1'], gestes: { refuserApresCoup: true } as VueDemande['gestes'] }))).toBe('Il manque CA1 au remplaçant. Le chef de garde peut refuser jusqu’au début.');
 		expect(suite(v({ court: true, etat: 'conclue', remplacant: bruno, manque: ['CA1'], gestes: { refuserApresCoup: false } as VueDemande['gestes'] }))).toBeNull();
+	});
+});
+
+describe('plusieurs collègues cochés', () => {
+	const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit' };
+	const marc = { id: 4, prenom: 'Marc', nom: 'Roux' };
+	it('les noms, la phrase récapitulative, avec ou sans aptitude manquante', () => {
+		expect(noms([bruno])).toBe('Bruno Test');
+		expect(noms([bruno, chloe, marc])).toBe('Bruno Test, Chloé Petit et Marc Roux');
+		expect(phrasesChoisis([{ ...chloe, manque: [] }, { ...bruno, manque: [] }], 'la nuit du lundi 9 novembre')).toEqual([
+			'Vous demandez à 2 collègues de vous remplacer la nuit du lundi 9 novembre.',
+			'Chloé Petit et Bruno Test. Le premier qui accepte vous remplace.',
+			'Votre chef de garde sera informé dès qu’un collègue accepte.'
+		]);
+		expect(phrasesChoisis([{ ...chloe, manque: [] }, { ...bruno, manque: ['CA1'] }], 'ce soir')[2]).toBe('Il manque une de vos aptitudes contrôlées à Bruno Test. Si l’un d’eux accepte, votre chef de garde devra valider.');
+		expect(phrasesChoisis([{ ...chloe, manque: [] }, { ...bruno, manque: ['CA1'] }], 'ce soir', true)[2]).toBe('Il manque une de vos aptitudes contrôlées à Bruno Test. Si l’un d’eux accepte, votre chef de garde est prévenu et peut refuser jusqu’au début.');
+	});
+
+	it('le titre pour le demandeur, la frise d’un refus de tous les cochés', () => {
+		expect(titreDemande(v({ moi: 'demandeur', choisis: [bruno, chloe] }))).toBe('Demandé à 2 collègues');
+		expect(lire(v({ etat: 'refusee', choisis: [bruno, chloe], gestes: { ouvrir: true } as VueDemande['gestes'] }))).toEqual(['Envoyée (fait)', 'Refusée par les collègues choisis. Vous pouvez l’ouvrir à tous (en-cours)']);
 	});
 });
 
