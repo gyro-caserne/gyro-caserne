@@ -21,8 +21,8 @@ export function peutMentionnerTous(a: Appartenances, cle: string): boolean {
 	return a.tous || (comite !== undefined && a.rapporteur.has(Number(comite)));
 }
 
-// @tous par le droit MENTIONNER_TOUS, un par jour : sur les murs où l'on publie (Le centre : le chef et l'adjoint seulement),
-// tous pour un rôle tenu pour le centre, celui de l'équipe pour un rôle tenu pour une équipe.
+// @tous par le droit MENTIONNER_TOUS, un par jour, sur un mur où l'on publie (Le centre est au chef et à l'adjoint seuls) :
+// tous ces murs pour un rôle tenu pour le centre, celui de l'équipe pour un rôle tenu pour une équipe.
 export function mentionneTousParDroit(a: Appartenances, cle: string): boolean {
 	if (!a.fiche || a.ouverts !== null || !estMembre(a, cle) || (cle === 'centre' && !a.tous)) return false;
 	const equipe = /^equipe:(\d+)$/.exec(cle)?.[1];
@@ -33,7 +33,7 @@ export const DEJA_PREVENU = 'Tout le mur déjà prévenu aujourd’hui';
 
 const traceDuJour = (base: Base, personneId: number, aujourdhui: string) => base.select({ jour: mentionTous.jour }).from(mentionTous).where(and(eq(mentionTous.personneId, personneId), eq(mentionTous.jour, aujourdhui)));
 
-// La trace d'un @tous compté, à écrire dans le même envoi que le texte. Deux envois simultanés : la clé en refuse un (avecLimiteTous).
+// La trace d'un @tous compté, à écrire dans le même envoi que le texte. De deux envois simultanés, la clé n'en laisse passer qu'un (avecLimiteTous).
 export const traceTous = (base: Base, personneId: number, maintenant: string) => base.insert(mentionTous).values({ personneId, jour: maintenant.slice(0, 10), le: maintenant });
 
 export async function avecLimiteTous<T>(ecrire: Promise<T>): Promise<T> {
