@@ -718,7 +718,9 @@ export const demandeRemplacement = sqliteTable(
 		// Une partie prise d'une demande (décision 0055) : la demande d'origine, qui ne garde dans `periodes` que le reste.
 		origineId: integer('origine_id').references((): AnySQLiteColumn => demandeRemplacement.id),
 		// Sur la demande d'origine, dès la première partie prise : ses périodes telles que demandées (JSON).
-		periodesDemandees: text('periodes_demandees')
+		periodesDemandees: text('periodes_demandees'),
+		// Envoyée à plusieurs collègues cochés (décision 0057) : leurs identifiants (JSON). Vide pour tous ou un seul collègue.
+		choisis: text('choisis')
 	},
 	(t) => [
 		check('demande_remplacement_genre', checkDans('genre', GENRES_DEMANDE)),

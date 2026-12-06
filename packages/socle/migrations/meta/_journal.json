@@ -330,6 +330,13 @@
       "when": 1796485376176,
       "tag": "0046_mentions_et_photos_des_commentaires",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796554943843,
+      "tag": "0047_collegues_choisis",
+      "breakpoints": true
     }
   ]
 }
