@@ -88,6 +88,17 @@ describe('page d’un rôle', () => {
 		expect(avant).not.toContain('SUIVRE_PLANNING');
 	});
 
+	it('le droit de mentionner tout le mur s’attache à un rôle créé, par son domaine ; jamais à un rôle système', async () => {
+		const { base, chef, resp, droitsDe } = await preparer();
+		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
+		expect(await agir('enregistrer', locaux(base, chef), annonces!.id, [...fiche('Annonces'), ['niveau-mentions', '1']])).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(annonces!.id)).toEqual(['MENTIONNER_TOUS']);
+		const chefEq = await resp('Chef de garde');
+		const avant = await droitsDe(chefEq.id);
+		expect(await agir('enregistrer', locaux(base, chef), chefEq.id, [...fiche('Chef de garde'), ['niveau-mentions', '1']])).toMatchObject({ status: 400 });
+		expect(await droitsDe(chefEq.id)).toEqual(avant);
+	});
+
 	it('un domaine « Sur mesure » non touché garde ses droits', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [mesure] = await base.insert(responsabilite).values({ nom: 'Planificateur', nature: 'mission', typePerimetre: 'centre' }).returning();

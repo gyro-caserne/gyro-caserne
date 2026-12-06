@@ -1,6 +1,6 @@
 import { estSansEffet, MODELES, type Droit } from '@gyro-caserne/socle';
 
-export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie';
+export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie' | 'mentions';
 export type Niveau = { libelle: string; droits: Droit[]; phrase: string };
 export type Domaine = { id: DomaineId; nom: string; niveaux: Niveau[] };
 
@@ -54,6 +54,14 @@ export const DOMAINES: Domaine[] = [
 		niveaux: [
 			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il utilise la messagerie.' },
 			{ libelle: 'Modérer', droits: ['MODERER_MESSAGERIE'], phrase: 'Modère aussi la messagerie.' }
+		]
+	},
+	{
+		id: 'mentions',
+		nom: 'Mentions',
+		niveaux: [
+			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il mentionne une personne.' },
+			{ libelle: 'Mentionner tout le mur', droits: ['MENTIONNER_TOUS'], phrase: '« @tous » prévient tous ceux qui voient le mur, sur leur téléphone. Une fois par jour, sur les murs où il publie.' }
 		]
 	}
 ];

@@ -16,7 +16,7 @@
 		exterieur = false,
 		formRevenir,
 		niveauTitre = 2,
-		sansActivites = false
+		roleDuCentre = false
 	}: {
 		droits: Droit[];
 		modele?: Droit[] | null;
@@ -27,16 +27,18 @@
 		exterieur?: boolean;
 		formRevenir?: string;
 		niveauTitre?: 2 | 3;
-		// Le suivi des activités du planning ne se donne ni par un profil, ni à un rôle système ou tenu pour un comité (décision 0053).
-		sansActivites?: boolean;
+		// Faux pour un rôle système ou tenu pour un comité : ni le suivi des activités du planning (décision 0053), ni le droit de
+		// mentionner tout le mur (décision 0056). Un profil ne les donne pas non plus.
+		roleDuCentre?: boolean;
 	} = $props();
 
+	const RESERVES_AUX_ROLES: DomaineId[] = ['activites', 'mentions'];
 	const depart = $derived(niveauxDe(droits));
 	const duModele = $derived(modele ? niveauxDe(modele) : null);
 	const libelle = (d: (typeof DOMAINES)[number], n: number | 'sur_mesure') => (n === 'sur_mesure' ? 'Sur mesure' : d.niveaux[n]!.libelle);
 	// Pour un profil, le premier niveau ne dit pas « comme tout agent ».
 	const niveauxAffiches = (d: (typeof DOMAINES)[number]) => (profil ? d.niveaux.map((n, i) => (i === 0 ? { ...n, phrase: 'Rien dans ce domaine.' } : n)) : d.niveaux).slice(0, exterieur ? 2 : undefined);
-	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => d.id !== 'activites' || !(profil || sansActivites)));
+	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => !RESERVES_AUX_ROLES.includes(d.id) || (!profil && roleDuCentre)));
 
 	// Une valeur par domaine : un bind sur `undefined` ferait échouer l'hydratation (Groupe a une valeur par défaut).
 	let ouverts = $state<Record<string, boolean>>(Object.fromEntries(DOMAINES.map((d) => [d.id, false])));

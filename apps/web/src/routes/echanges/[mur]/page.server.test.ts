@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { aujourdhuiParis, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
-import { commentaire, commenter, fermerCommentaires, jaime, journal, personne, photoPublication, priseConnaissance, publication, publier, remplissagePhotos, reponseEvenement, voteSondage } from '@gyro-caserne/socle';
+import { attribution, commentaire, commenter, fermerCommentaires, jaime, journal, personne, photoPublication, priseConnaissance, publication, publier, remplissagePhotos, reponseEvenement, responsabilite, responsabiliteDroit, voteSondage } from '@gyro-caserne/socle';
 import { envoyer, jpeg, locaux, preparer, requeteFormulaire } from '../de-test.ts';
 import { actions, load } from './+page.server';
 
@@ -115,10 +115,17 @@ describe('interactions', () => {
 		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Chef Test'], ['mentions', JSON.stringify([{ id: chef.id, nom: 'Chef Test' }])]])).toMatchObject({ succes: 'Commentaire publié.' });
 		expect((await base.select().from(commentaire))[0]!.texte).toBe(`Vu @[Chef Test](${chef.id})`);
 		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Bruno Test'], ['mentions', JSON.stringify([{ id: bruno.id, nom: 'Bruno Test' }])]])).toMatchObject({ status: 400, data: { message: 'Une personne mentionnée ne voit pas ce mur.' } });
-		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @tous'], ['mentions', JSON.stringify([{ id: 'tous', nom: 'tous' }])]])).toMatchObject({ status: 403, data: { message: 'Seuls le chef de centre, son adjoint et le rapporteur du comité mentionnent tout le mur.' } });
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @tous'], ['mentions', JSON.stringify([{ id: 'tous', nom: 'tous' }])]])).toMatchObject({ status: 403, data: { message: 'Vous ne pouvez pas mentionner tout ce mur.' } });
+		// Avec le droit « Mentionner tout le mur » : une fois par jour, puis un refus clair.
+		const [annonces] = await base.insert(responsabilite).values({ nom: 'Annonces', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: annonces!.id, droit: 'MENTIONNER_TOUS' });
+		await base.insert(attribution).values({ personneId: alice.id, responsabiliteId: annonces!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
+		const tous: [string, string][] = [['id', id], ['texte', 'Vu @tous'], ['mentions', JSON.stringify([{ id: 'tous', nom: 'tous' }])]];
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, tous)).toMatchObject({ succes: 'Commentaire publié.' });
+		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, tous)).toMatchObject({ status: 400, data: { message: 'Vous avez déjà prévenu tout le mur aujourd’hui.' } });
 		// Un champ « mentions » illisible est ignoré : le texte reste tel quel.
 		expect(await agir('commenter', locaux(base, alice), `equipe:${e1.id}`, [['id', id], ['texte', 'Vu @Chef Test'], ['mentions', '{pas du json']])).toMatchObject({ succes: 'Commentaire publié.' });
-		expect((await base.select().from(commentaire))[1]!.texte).toBe('Vu @Chef Test');
+		expect((await base.select().from(commentaire))[2]!.texte).toBe('Vu @Chef Test');
 	});
 
 	it('supprimer un commentaire : son auteur ou un modérateur, pas un autre agent ; jamais celui d’une autre publication', async () => {

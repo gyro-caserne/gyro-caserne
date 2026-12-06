@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PHOTO_MAX, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
+import { DEJA_PREVENU, DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PHOTO_MAX, TOUS_REFUSE, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
 
 // 4 photos de 200 Ko et 0,1 Mo pour le texte et les autres champs.
 const ENVOI_MAX = 4 * TAILLE_PHOTO_MAX + 100 * 1024;
@@ -92,6 +92,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Texte trop long': { champ: 'texte', texte: 'Le texte ne peut pas dépasser 4 000 caractères.' },
 	'Mention invalide': { champ: 'texte', texte: 'Une personne mentionnée ne voit pas ce mur.' },
 	[`${MENTIONS_MAX} mentions au plus`]: { champ: 'texte', texte: `${MENTIONS_MAX} personnes mentionnées au plus.` },
+	[DEJA_PREVENU]: { champ: 'texte', texte: 'Vous avez déjà prévenu tout le mur aujourd’hui.' },
 	'Type inconnu': { champ: 'type', texte: 'Choisissez le type de publication.' },
 	'Prise de connaissance réservée aux annonces': { champ: 'type', texte: 'La prise de connaissance ne se demande que pour une annonce.' },
 	'4 photos au plus': { champ: 'photos', texte: '4 photos au plus.' },
@@ -138,7 +139,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 };
 
 // Refus du socle dont la raison est à dire telle quelle.
-const TOUS = 'Seuls le chef de centre, son adjoint et le rapporteur du comité mentionnent tout le mur';
+const TOUS = TOUS_REFUSE;
 const RAISONS = ['Vous n’êtes pas convoqué à cet événement', 'Seul le rapporteur du comité publie en son nom', TOUS];
 
 // Traduit un refus du socle en réponse du formulaire visé ; toute autre erreur remonte.
