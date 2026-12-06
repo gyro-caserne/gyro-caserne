@@ -9,6 +9,7 @@ Un agent qui ne peut pas tenir son astreinte trouve un remplaçant dans l'appli,
 - **Période** : une tranche de son astreinte, prise dans le planning. Une **nuit** en semaine (18 h – 6 h), une **garde de 24 h** le week-end ou un férié (6 h – 6 h), la nuit du vendredi de relève ; des raccourcis (« Ce soir », « Le week-end », « Toute la semaine ») les choisissent d'un geste. Pas d'heure à saisir.
 - **Remplacement** : céder une ou plusieurs périodes. Celui qui accepte prend **tout**, ou **une partie** (voir « Remplacement partagé »).
   - **Ciblé** : à un seul collègue, lui seul la reçoit et doit accepter. S'il refuse, le demandeur l'**ouvre à tous** d'un geste.
+  - **À des collègues choisis** (décision 0057) : plusieurs collègues cochés, libres sur toute la période, 50 au plus ; eux seuls la reçoivent. Voir « Plusieurs collègues choisis ».
   - **Ouvert** : envoyé à tous les **disponibles** (opérationnels seulement : ni stagiaires ni inaptes temporaires ; ni d'astreinte, ni en vacances d'été, ni engagés dans une autre demande à ce moment-là). Le **premier** qui accepte l'emporte, jamais deux.
 - **Échange de périodes** : « je prends ton week-end, tu prends le mien », en même temps. Pas de dette à rendre plus tard.
 - **Échange de manœuvre** : un agent convoqué à une manœuvre échange sa place avec un collègue convoqué à une autre. Chacun est convoqué à la place de l'autre (la publication de la manœuvre et l'agenda suivent ; chacun est noté présent à sa nouvelle manœuvre). Pas pour une manœuvre de tout le centre. Pas de validation : le collègue accepte, le chef de garde est informé.
@@ -34,18 +35,33 @@ Les liens précis vont droit au parcours : une semaine ou un jour de la vue Sema
 
 ## Le déroulé
 
-1. « Une ou plusieurs gardes » (ou une semaine, un jour de la vue Semaine) ouvre un parcours en 3 étapes : **Quand ?** (une de ses semaines d'astreinte des douze à venir, puis ses jours en bande, les périodes passées ou déjà demandées visibles mais inactives), **À qui ?** (« Tout le monde », avec le nombre de prévenus, ou un collègue libre, avec l'aptitude qui lui manque), **Vérifier et envoyer** (une phrase récapitulative, un mot facultatif, « Envoyer la demande »). Si aucun collègue n'est libre, l'appli le dit et conseille de prévenir directement son chef de garde. L'échange (« Échanger avec un collègue ») suit le même parcours en 4 étapes (ma période, le collègue, sa période, vérifier), jusqu'à « Proposer l'échange ».
+1. « Une ou plusieurs gardes » (ou une semaine, un jour de la vue Semaine) ouvre un parcours en 3 étapes : **Quand ?** (une de ses semaines d'astreinte des douze à venir, puis ses jours en bande, les périodes passées ou déjà demandées visibles mais inactives), **À qui ?** (« Tout le monde », avec le nombre de prévenus, ou un ou plusieurs collègues libres cochés, avec l'aptitude qui leur manque), **Vérifier et envoyer** (une phrase récapitulative, un mot facultatif, « Envoyer la demande »). Si aucun collègue n'est libre, l'appli le dit et conseille de prévenir directement son chef de garde. L'échange (« Échanger avec un collègue ») suit le même parcours en 4 étapes (ma période, le collègue, sa période, vérifier), jusqu'à « Proposer l'échange ».
 2. Le ou les collègues reçoivent la demande (cloche, téléphone, « À ne pas manquer » de l'accueil).
 3. Un collègue accepte. S'il lui manque une aptitude **contrôlée** que le demandeur a (valable ce jour-là), l'appli le dit avant qu'il accepte, et le remplacement passe **à valider** par le chef de garde. Sinon c'est conclu, et le chef de garde est **informé**.
    Une aptitude ne manque pas si le remplaçant en a une plus haute dans la chaîne réglée dans Réglages, Armement (décision 0051) : CA2 couvre CA1, CE et équipier ; CA1 couvre CE et équipier ; CE couvre équipier ; COD2 couvre COD1. Exemple : INC est contrôlée et reliée au niveau équipier ; Julie, équipier (INC), est remplacée par Marc, CE sans INC dans sa fiche, et c'est conclu sans validation. Une aptitude reliée à aucun niveau se compare telle quelle. La même règle vaut pour la liste des disponibles et son ordre, le remplacement court, le créneau et l'échange.
 4. Conclu : le planning montre « X remplace Y » sur la période, l'agenda des deux agents suit, et les deux sont invités à **mettre à jour leur disponibilité dans l'appli du SDIS**, qui fait foi pour l'alerte.
+
+## Plusieurs collègues choisis
+
+Un chef d'agrès qui se fait remplacer n'a pas besoin de prévenir tout le centre, seulement ceux qui ont les mêmes aptitudes. Exemple : Julie, CA1, coche Marc et Paul, CA1 eux aussi ; Marc refuse, Paul accepte.
+
+- À l'étape **À qui ?** des gardes, d'un créneau et de « Quelques heures aujourd'hui » : « Tout le monde » reste le premier choix (coché d'office). Sinon des cases à cocher, dans la liste des seuls collègues libres sur toute la période, ceux qui ont ses aptitudes contrôlées en tête. Le nombre coché est annoncé (« 3 collègues cochés. »).
+- **« Cocher ceux qui ont mes aptitudes »**, en tête de liste, coche d'un geste les collègues libres à qui rien ne manque (même règle que la validation, chaîne d'aptitudes comprise).
+- « Quelques heures aujourd'hui » s'envoie à tous d'un geste, comme avant ; « Choisir à qui l'envoyer » ouvre l'étape **À qui ?**, « Tout le monde » coché d'office.
+- **Un seul collègue coché** : c'est la demande ciblée d'avant, en tout point.
+- **Plusieurs** : seuls les cochés sont prévenus (même notification, même règle de nuit) et la voient dans « Pour moi » et le compteur « à traiter ». Le premier qui accepte remplace. Un coché qui refuse laisse la demande aux autres. Quand le dernier coché refuse, elle passe **Refusée** et le demandeur en est prévenu (« Les collègues choisis ont tous refusé »), comme pour un collègue précis.
+- **« Ouvrir à tous »** reste offert au demandeur tant que personne n'a accepté, avant ou après les refus. Sur la page de la demande : les collègues choisis, qui a refusé, et combien d'autres sont libres (« Personne d'autre ne la voit. 4 autres collègues sont libres. »). Les autres disponibles sont prévenus ; ceux qui avaient refusé ne la revoient pas.
+- **Partage** : un coché peut prendre une partie ; le reste va aux autres cochés seulement.
+- **Désistement, refus du chef** : la demande repart aux cochés encore là ; s'il n'en reste aucun, elle passe **Refusée** (le demandeur peut l'ouvrir à tous).
+- Relance la veille, expiration au début, armement et départ : comme une demande ouverte.
+- L'**échange** reste avec un seul collègue.
 
 ## Remplacement court (quelques heures)
 
 Pour être remplacé **2 ou 3 h** (les durées du centre) pendant son astreinte du jour, pour une raison personnelle. Exemple : Julie est d'astreinte de 18 h à 6 h et a besoin de quelqu'un de 20 h à 22 h.
 
 - « Me faire remplacer » → « Quelques heures aujourd'hui » (proposé seulement le jour de l'astreinte). L'heure de début au quart d'heure, dans la liste du téléphone, puis la durée, parmi celles du centre qui tiennent avant la fin de la tranche. La plage tient dans une seule tranche de son astreinte du jour ; elle peut commencer alors que l'astreinte a commencé, mais pas dans le passé.
-- Toujours **ouverte à tous les disponibles**, comme une demande ouverte (ceux qui ont ses aptitudes contrôlées en tête). Pas de collègue ciblé, pas d'échange.
+- **Ouverte à tous les disponibles** d'un geste, comme une demande ouverte (ceux qui ont ses aptitudes contrôlées en tête) ; ou à des collègues choisis (voir plus haut). Pas d'échange.
 - **Conclu dès qu'un collègue accepte** ; le premier l'emporte. Pas de validation avant.
 - S'il manque au remplaçant une aptitude contrôlée du demandeur, le chef de garde reçoit une **urgence** (« Marc Petit remplace Julie Martin lundi 9 novembre, de 20 h à 22 h, il lui manque CA1 ») et peut refuser. Sinon, il est simplement informé.
 - **Refuser ce remplaçant** : le demandeur, ou le chef de garde si une aptitude manque, **jusqu'au début** de la plage, avec confirmation. Le titulaire reste d'astreinte ; le remplaçant (et le demandeur, si c'est le chef) le savent par une urgence. La demande est close (« Annulée », motif « Refusé par… ») et ne repart pas d'elle-même.
@@ -61,7 +77,7 @@ Pour être remplacé **2 ou 3 h** (les durées du centre) pendant son astreinte 
 
 Pour être remplacé quelques heures d'une astreinte **à venir**, que l'on connaît à l'avance. Exemple : Julie sait qu'elle a une réunion mardi prochain de 20 h 10 à 22 h 40, pendant sa nuit d'astreinte.
 
-- « Me faire remplacer » → « Un créneau ». Trois étapes, comme les gardes : **Quand ?** (le début et la fin, date et heure, au sélecteur du téléphone), **À qui ?** (« Tout le monde » ou un collègue libre sur ce créneau), **Vérifier et envoyer**.
+- « Me faire remplacer » → « Un créneau ». Trois étapes, comme les gardes : **Quand ?** (le début et la fin, date et heure, au sélecteur du téléphone), **À qui ?** (« Tout le monde », ou des collègues libres sur ce créneau, cochés), **Vérifier et envoyer**.
 - Le créneau est **dans ses astreintes**. Il peut courir sur deux astreintes qui se suivent (la nuit du vendredi et la garde de 24 h du samedi), jamais sur un trou. **Au moins 1 h**, une semaine au plus, demandé **au moins 1 h avant son début**, dans les douze semaines à venir, sur des heures qui ne sont pas déjà dans une demande. La durée et le « 1 h avant » se comptent en heure réelle : la nuit du passage à l'heure d'été, de 1 h 30 à 3 h 15 ne fait que 45 min. Chaque refus dit pourquoi, sous les champs Début et Fin : « Un créneau dure au moins 1 h. », « Le créneau doit finir mardi 10 novembre à 6 h au plus tard. », « Période déjà dans une demande. ».
 - Ensuite, **les règles de la garde entière** : s'il manque au remplaçant une aptitude contrôlée, le chef de garde valide **avant** ; annulation tant que personne n'a accepté ; si le collègue visé refuse, « Ouvrir à tous » ; désistement ; relance la veille à 8 h ; expiration à son début.
 - Un collègue est **libre** s'il n'est ni d'astreinte, ni en vacances, ni engagé dans une demande sur une partie du créneau. Ses vacances se voient au jour de chaque tranche touchée (un créneau du vendredi 21 h au samedi 7 h touche aussi le samedi).
