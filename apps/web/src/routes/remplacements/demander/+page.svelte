@@ -5,6 +5,7 @@
 	import ListeCollegues from '#lib/remplacements/ListeCollegues.svelte';
 	import Progression from '#lib/remplacements/Progression.svelte';
 	import { cle, etapes, phrasePeriodes, type Etape, type Periode } from '#lib/remplacements/guide.ts';
+	import { phrasesChoisis } from '#lib/remplacements/textes.ts';
 	import { pluriel } from '#lib/pluriel.ts';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import ListeRangees from '#lib/ui/ListeRangees.svelte';
@@ -26,11 +27,11 @@
 	const nom = (q: { prenom: string; nom: string }) => `${q.prenom} ${q.nom}`;
 
 	// L'état du parcours, tel qu'il est dans l'adresse ; `changer` en remplace une partie.
-	type Etat = { etape?: Etape; semaine?: string | null; p?: Periode[]; pour?: string | null; avec?: number | null; semaineAvec?: string | null; ps?: Periode[] };
+	type Etat = { etape?: Etape; semaine?: string | null; p?: Periode[]; pour?: string[]; avec?: number | null; semaineAvec?: string | null; ps?: Periode[] };
 	const etat = $derived<Etat>({
 		semaine: data.semaine?.semaine ?? null,
 		p: data.choisies,
-		pour: data.pour === 'tous' ? 'tous' : data.pour ? String(data.pour.id) : null,
+		pour: data.pour === 'tous' ? ['tous'] : data.pour ? [String(data.pour.id)] : data.choisis.map((c) => String(c.id)),
 		avec: data.avec?.id ?? null,
 		semaineAvec: data.semaineAvec?.semaine ?? null,
 		ps: data.choisiesAvec
@@ -42,7 +43,7 @@
 		if (e.etape && e.etape !== 'quand') q.set('etape', e.etape);
 		if (e.semaine) q.set('semaine', e.semaine);
 		for (const p of e.p ?? []) q.append('p', cle(p));
-		if (!echange && e.pour) q.set('pour', e.pour);
+		if (!echange) for (const x of e.pour ?? []) q.append('pour', x);
 		if (echange && e.avec) q.set('avec', String(e.avec));
 		if (echange && e.semaineAvec) q.set('semaineAvec', e.semaineAvec);
 		for (const p of e.ps ?? []) q.append('ps', cle(p));
@@ -62,11 +63,12 @@
 	);
 	const phraseChef = $derived(chef ? `${chef.charAt(0).toUpperCase()}${chef.slice(1)}. Votre chef de garde devra valider.` : echange || cible ? 'Votre chef de garde sera informé quand il aura accepté.' : informe);
 	// Ouverte à tous sans aucun collègue libre : personne ne la recevrait.
-	const personne = $derived(!echange && !cible && data.candidats.length === 0);
+	const personne = $derived(!echange && !cible && data.choisis.length === 0 && data.candidats.length === 0);
 	const recap = $derived.by(() => {
 		const miennes = phrasePeriodes(data.choisies);
 		if (echange && data.avec) return [`Vous proposez à ${nom(data.avec)} d’échanger. Vous lui donnez ${miennes}, et ${data.avec.prenom} vous donne ${phrasePeriodes(data.choisiesAvec)}.`, `${data.avec.prenom} doit accepter.`, phraseChef];
 		if (cible) return [`Vous demandez à ${nom(cible)} de vous remplacer ${miennes}.`, `${cible.prenom} doit accepter.`, phraseChef];
+		if (data.choisis.length > 0) return phrasesChoisis(data.choisis, miennes);
 		const n = data.candidats.length;
 		if (n === 0) return [`Vous voulez être remplacé ${miennes}.`, 'Aucun collègue n’est libre sur ces périodes pour l’instant. Personne ne recevrait la demande.', 'Prévenez directement votre chef de garde.'];
 		return [`Vous demandez à être remplacé ${miennes}.`, `${pluriel(n, 'collègue disponible est prévenu', 'collègues disponibles sont prévenus')}.`, informe];
@@ -86,7 +88,7 @@
 	{#if echange}<input type="hidden" name="mode" value="echange" />{/if}
 	{#if data.semaine && !sauf.includes('p')}<input type="hidden" name="semaine" value={data.semaine.semaine} />{/if}
 	{#if !sauf.includes('p')}{#each data.choisies as p (p.debut)}<input type="hidden" name="p" value={cle(p)} />{/each}{/if}
-	{#if !echange && etat.pour && !sauf.includes('pour')}<input type="hidden" name="pour" value={etat.pour} />{/if}
+	{#if !echange && !sauf.includes('pour')}{#each etat.pour ?? [] as x (x)}<input type="hidden" name="pour" value={x} />{/each}{/if}
 	{#if echange && data.avec && !sauf.includes('avec')}<input type="hidden" name="avec" value={data.avec.id} />{/if}
 	{#if echange && data.semaineAvec && !sauf.includes('ps')}<input type="hidden" name="semaineAvec" value={data.semaineAvec.semaine} />{/if}
 	{#if !sauf.includes('ps')}{#each data.choisiesAvec as p (p.debut)}<input type="hidden" name="ps" value={cle(p)} />{/each}{/if}
@@ -161,7 +163,7 @@
 					{@render resume()}
 					<form method="GET" class="formulaire" data-sveltekit-reset="false">
 						{@render garder(['pour'])}
-						<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" />
+						<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} choisis={data.choisis.map((c) => c.id)} multiple recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" />
 						{@render boutons('Continuer')}
 					</form>
 				{:else if data.etape === 'avec'}
@@ -200,7 +202,7 @@
 							<input type="hidden" name="avec" value={data.avec.id} />
 							{#each data.choisiesAvec as p (p.debut)}<input type="hidden" name="periodeCible" value={cle(p)} />{/each}
 						{:else}
-							<input type="hidden" name="pour" value={etat.pour ?? 'tous'} />
+							{#each etat.pour?.length ? etat.pour : ['tous'] as x (x)}<input type="hidden" name="pour" value={x} />{/each}
 						{/if}
 						{#if !personne}
 							<label for="mot" class="libelle">Un mot pour {echange || cible ? 'votre collègue' : 'vos collègues'} (facultatif)</label>

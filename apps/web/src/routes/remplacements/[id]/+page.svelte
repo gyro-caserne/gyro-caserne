@@ -99,6 +99,18 @@
 			{#if data.recue !== null}<p class="doux">Demande envoyée à {pluriel(data.recue, 'collègue')}, prévenus en même temps.</p>{/if}
 		{/if}
 
+		{#if v.moi === 'demandeur' && v.choisis.length > 0 && v.gestes.ouvrir}
+			<section class="carte choisis" aria-labelledby="titre-choisis">
+				<h2 id="titre-choisis" class="rubrique">Collègues choisis <span class="compte">{v.choisis.length}</span></h2>
+				<ul role="list">
+					{#each v.choisis as a (a.id)}
+						<li><Visage prenom={a.prenom} nom={a.nom} couleur={null} taille={30} /><span>{nom(a)}{#if data.refuses.includes(a.id)}<span class="doux">{' '}a refusé</span>{/if}</span></li>
+					{/each}
+				</ul>
+				<p class="doux">{data.autresLibres > 0 ? `Personne d’autre ne la voit. ${pluriel(data.autresLibres, 'autre collègue est libre', 'autres collègues sont libres')}. « Ouvrir à tous » les prévient en même temps.` : 'Personne d’autre ne la voit. Aucun autre collègue n’est libre pour l’instant.'}</p>
+			</section>
+		{/if}
+
 		{#if data.valideurs.length > 0 && v.genre !== 'manoeuvre'}
 			<p class="doux">{v.etat === 'a_valider' ? 'Valide' : 'Informé'} : {data.valideurs.map(nom).join(', ')}.</p>
 		{/if}
@@ -136,7 +148,8 @@
 	}
 	.disponibles,
 	.groupe,
-	.partage {
+	.partage,
+	.choisis {
 		display: flex;
 		flex-direction: column;
 		gap: var(--espace-12);

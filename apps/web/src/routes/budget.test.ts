@@ -935,7 +935,28 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 			await expect((actionsCreneau as any).default({ locals: deLAgent, request: new Request('http://x', { method: 'POST', body: new URLSearchParams([...creneau, ['pour', 'tous']]) }) })).rejects.toMatchObject({ status: 303 });
 		});
 		expect(envoyerCreneau, 'demander un créneau').toBeLessThanOrEqual(BUDGET);
+		// Une troisième nuit, à 30 collègues cochés : pas une requête de plus que « Tout le monde », ni à l'envoi ni à l'étape « À qui ? ».
+		const troisieme = (await pourDemander(base, deLAgent.acteur, maintenantParis(), centre.astreinte)).semaines.flatMap((s) => s.tranches).filter((t) => t.etat === 'libre')[2]!;
+		const p3 = `${troisieme.debut}|${troisieme.fin}`;
+		const { candidats } = await pourDemander(base, deLAgent.acteur, maintenantParis(), centre.astreinte, { periodes: [troisieme] });
+		const coches = candidats.slice(0, 30).map((c) => ['pour', String(c.id)] as [string, string]);
+		expect(coches).toHaveLength(30);
+		const aQui = (suite: string) =>
+			compter(async () => {
+				await (racine as any)({ depends: () => {}, locals: deLAgent });
+				await (pageDemander as any)({ locals: deLAgent, url: new URL(`http://localhost/remplacements/demander?p=${encodeURIComponent(p3)}&etape=qui${suite}`) });
+			});
+		// Mesurée à chaud : le premier appel remplit ce que l'appli garde en mémoire d'une requête à l'autre.
+		await aQui('');
+		const sansCoche = await aQui('');
+		expect(await aQui(`&${new URLSearchParams(coches)}`), 'à qui ?, 30 cochés').toBe(sansCoche);
+		expect(await aQui('&cocher=aptes'), 'à qui ?, le raccourci').toBe(sansCoche);
+		const demanderCoches = await compter(async () => {
+			await expect((actionsDemander as any).default({ locals: deLAgent, request: new Request('http://x', { method: 'POST', body: new URLSearchParams([['periode', p3], ...coches]) }) })).rejects.toMatchObject({ status: 303 });
+		});
+		expect(demanderCoches, 'demander à des collègues cochés').toBeLessThanOrEqual(demander);
 		for (const [nom, page, l, url] of [
+			['quelques heures, à qui ?', pageCourt, deLAgent, '/remplacements/court?debut=2026-11-09T20:00&duree=2&etape=qui'],
 			['demander, le choix', pageDemander, deLAgent, '/remplacements/demander'],
 			['demander, des gardes', pageDemander, deLAgent, '/remplacements/demander?gardes'],
 			['demander, à qui ?', pageDemander, deLAgent, `/remplacements/demander?p=${encodeURIComponent(`${nuit.debut}|${nuit.fin}`)}&etape=qui`],

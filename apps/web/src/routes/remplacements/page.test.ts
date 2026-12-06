@@ -16,6 +16,7 @@ const demande = (v: Partial<VueDemande> = {}): VueDemande => ({
 	etat: 'attente',
 	demandeur: { id: 1, prenom: 'Alice', nom: 'Test' },
 	cible: null,
+	choisis: [],
 	remplacant: null,
 	periodes: [{ debut: '2026-11-09T18:00', fin: '2026-11-10T06:00' }],
 	periodesCible: [],

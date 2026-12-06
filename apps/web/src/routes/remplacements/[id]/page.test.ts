@@ -15,6 +15,7 @@ const demande = (v: Partial<VueDemande> = {}) =>
 		etat: 'attente',
 		demandeur: { id: 1, prenom: 'Alice', nom: 'Test' },
 		cible: null,
+		choisis: [],
 		remplacant: null,
 		periodes: [{ debut: '2026-11-09T18:00', fin: '2026-11-10T06:00' }],
 		periodesCible: [],
@@ -43,6 +44,23 @@ const ordonne = (html: string, ...morceaux: string[]) => {
 const page = (data: Record<string, unknown>) => render(Page as any, { props: { data: { disponibles: [], recue: 3, valideurs: [], envoyee: false, ...data }, form: null } }).body;
 
 describe('page d’une demande', () => {
+	it('à des collègues cochés : le demandeur les voit, qui a refusé, et « Ouvrir à tous » bien en vue', () => {
+		const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit' };
+		const v = demande({ ouverte: false, choisis: [bruno, chloe], gestes: { ...gestes, ouvrir: true } });
+		const html = page({ demande: v, refuses: [2], autresLibres: 4 });
+		expect(html).toContain('Demandé à 2 collègues');
+		expect(html).toMatch(/<button type="submit" class="bouton principal[^"]*">Ouvrir à tous/);
+		expect(html).toMatch(/Collègues choisis <span class="compte[^"]*">2<\/span>/);
+		expect(html).toMatch(/Bruno Test(<!--[^>]*-->)*<span class="doux[^"]*"> a refusé<\/span>/);
+		expect(html).not.toMatch(/Chloé Petit(<!--[^>]*-->)*<span class="doux/);
+		expect(html).toContain('Personne d’autre ne la voit. 4 autres collègues sont libres. « Ouvrir à tous » les prévient en même temps.');
+		expect(html).not.toContain('Disponibles');
+		ordonne(html, 'Ouvrir à tous', 'Collègues choisis');
+		// Ouverte à tous ensuite : plus de liste des cochés.
+		expect(page({ demande: demande({ choisis: [bruno, chloe] }), refuses: [], autresLibres: 0 })).not.toContain('Collègues choisis');
+	});
+
+
 	it('partagée : la barre et le texte disent qui prend quoi et ce qui reste ; pour un destinataire, prendre une partie', () => {
 		const partage = {
 			demandees: [{ debut: '2026-11-09T18:00', fin: '2026-11-10T06:00' }],

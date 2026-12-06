@@ -23,6 +23,8 @@ import { texteDurees } from './court.ts';
 
 const MOT_MAX = 200;
 const PERIODES_MAX = 21;
+// Au-delà, autant prévenir tout le monde.
+const CHOISIS_MAX = 50;
 const parmi = (ids: number[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
 const derniere = sql<number>`(select max(${demandeRemplacement.id}) from ${demandeRemplacement})`;
 
@@ -75,37 +77,56 @@ export async function exigerDemander(base: Base, acteur: Acteur, maintenant: str
 
 export const URL_POUR_MOI = '/remplacements?onglet=pour-moi';
 
-// Une demande de remplacement : ciblée (un collègue disponible) ou ouverte (tous les disponibles la reçoivent).
-export async function demanderRemplacement(base: Base, acteur: Acteur, d: { periodes: Periode[]; cibleId: number | null; mot?: string | null }, maintenant: string, reglage: Reglage): Promise<number> {
+// À qui : `cibleId` (un collègue), `choisis` (des collègues cochés), ou aucun des deux (tous les disponibles).
+type Pour = { cibleId?: number | null; choisis?: number[] | null };
+
+// Une demande de remplacement : ciblée (un collègue disponible), à des collègues cochés, ou ouverte (tous les disponibles la reçoivent).
+export async function demanderRemplacement(base: Base, acteur: Acteur, d: { periodes: Periode[]; mot?: string | null } & Pour, maintenant: string, reglage: Reglage): Promise<number> {
 	const moi = await exigerDemander(base, acteur, maintenant);
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const periodes = exigerTranches(ctx, moi, d.periodes);
-	return envoyerRemplacement(base, ctx, moi, { periodes, cibleId: d.cibleId, mot: d.mot, creneau: false }, maintenant);
+	return envoyerRemplacement(base, ctx, moi, { periodes, pour: d, mot: d.mot, creneau: false }, maintenant);
 }
 
 // Un remplacement sur un créneau : début et fin libres dans ses astreintes (exigerCreneau), puis le circuit de la garde entière.
-export async function demanderCreneau(base: Base, acteur: Acteur, d: { debut: string; fin: string; cibleId: number | null; mot?: string | null }, maintenant: string, reglage: Reglage): Promise<number> {
+export async function demanderCreneau(base: Base, acteur: Acteur, d: { debut: string; fin: string; mot?: string | null } & Pour, maintenant: string, reglage: Reglage): Promise<number> {
 	const moi = await exigerDemander(base, acteur, maintenant);
 	const ctx = await lireContexte(base, maintenant, reglage);
 	const creneau = exigerCreneau(ctx, moi, d);
-	return envoyerRemplacement(base, ctx, moi, { periodes: [creneau], cibleId: d.cibleId, mot: d.mot, creneau: true }, maintenant);
+	return envoyerRemplacement(base, ctx, moi, { periodes: [creneau], pour: d, mot: d.mot, creneau: true }, maintenant);
 }
 
-// L'envoi d'une demande de gardes ou d'un créneau : ciblée sur un collègue libre, ou ouverte à tous les disponibles.
-async function envoyerRemplacement(base: Base, ctx: Contexte, moi: number, d: { periodes: Periode[]; cibleId: number | null; mot?: string | null; creneau: boolean }, maintenant: string): Promise<number> {
+// Les collègues visés, vérifiés : chacun opérationnel et libre sur toutes les heures (`libres`), ni soi ni deux fois.
+// Un seul coché : c'est le collègue précis (`cibleId`). Rien : tous les disponibles (`null`).
+function exigerPour(ctx: Contexte, moi: number, pour: Pour, libres: Periode[], indisponible: DonneeInvalide): { cibleId: number | null; choisis: number[] | null } {
+	const cible = pour.cibleId ?? null;
+	const choisis = pour.choisis ?? null;
+	if (cible !== null && choisis !== null) throw new DonneeInvalide('Choisissez tout le monde, un collègue ou des collègues');
+	const ids = cible !== null ? [cible] : choisis;
+	if (ids === null) return { cibleId: null, choisis: null };
+	if (!Array.isArray(ids) || ids.length === 0) throw new DonneeInvalide('Choisissez au moins un collègue');
+	if (ids.length > CHOISIS_MAX) throw new DonneeInvalide('Trop de collègues choisis');
+	if (new Set(ids).size !== ids.length) throw new DonneeInvalide('Collègue choisi deux fois');
+	for (const id of ids) {
+		if (!Number.isInteger(id) || id === moi) throw indisponible;
+		exigerRemplacants(ctx, id);
+		if (!disponible(ctx, id, libres)) throw indisponible;
+	}
+	return ids.length === 1 ? { cibleId: ids[0]!, choisis: null } : { cibleId: null, choisis: ids };
+}
+
+// L'envoi d'une demande de gardes ou d'un créneau : ciblée sur un collègue libre, à des collègues libres cochés, ou ouverte à tous les disponibles.
+async function envoyerRemplacement(base: Base, ctx: Contexte, moi: number, d: { periodes: Periode[]; pour: Pour; mot?: string | null; creneau: boolean }, maintenant: string): Promise<number> {
 	const { periodes } = d;
 	const mot = motDe(d.mot);
 	const libres = d.creneau ? morceaux(ctx, periodes) : periodes;
-	const indisponible = new DonneeInvalide(d.creneau ? 'Collègue indisponible sur ce créneau' : 'Collègue indisponible sur ces périodes');
+	const { cibleId, choisis } = exigerPour(ctx, moi, d.pour, libres, new DonneeInvalide(d.creneau ? 'Collègue indisponible sur ce créneau' : 'Collègue indisponible sur ces périodes'));
 	let destinataires: number[];
 	// Ouverte : aussi ceux qui ne sont libres que sur une partie, avec ces heures-là (décision 0055).
 	let enPartie: { id: number; libres: Periode[] }[] = [];
-	if (d.cibleId !== null) {
-		if (!Number.isInteger(d.cibleId) || d.cibleId === moi) throw indisponible;
-		exigerRemplacants(ctx, d.cibleId);
-		if (!disponible(ctx, d.cibleId, libres)) throw indisponible;
-		destinataires = [d.cibleId];
-	} else {
+	if (cibleId !== null) destinataires = [cibleId];
+	else if (choisis !== null) destinataires = choisis;
+	else {
 		destinataires = disponibles(ctx, moi, libres).map((a) => a.id);
 		enPartie = libresEnPartie(ctx, moi, periodes);
 	}
@@ -113,10 +134,10 @@ async function envoyerRemplacement(base: Base, ctx: Contexte, moi: number, d: { 
 	const [lignes] = await base.batch([
 		base
 			.insert(demandeRemplacement)
-			.values({ genre: 'remplacement', creneau: d.creneau ? 1 : null, demandeurId: moi, cibleId: d.cibleId, periodes: JSON.stringify(periodes), equipeId: equipeDe(ctx, moi, periodes[0]!), debut: periodes[0]!.debut, mot, etat: 'attente', creeLe: maintenant })
+			.values({ genre: 'remplacement', creneau: d.creneau ? 1 : null, demandeurId: moi, cibleId, choisis: choisis && JSON.stringify(choisis), periodes: JSON.stringify(periodes), equipeId: equipeDe(ctx, moi, periodes[0]!), debut: periodes[0]!.debut, mot, etat: 'attente', creeLe: maintenant })
 			.returning({ id: demandeRemplacement.id }),
 		ecrireDestinataires(base, derniere, [...destinataires, ...enPartie.map((x) => x.id)]),
-		journalDemande(base, moi, d.creneau ? 'demander_creneau' : 'demander_remplacement', derniere, { periodes: periodes.length, ciblee: d.cibleId !== null, destinataires: destinataires.length + enPartie.length }, maintenant),
+		journalDemande(base, moi, d.creneau ? 'demander_creneau' : 'demander_remplacement', derniere, { periodes: periodes.length, ciblee: cibleId !== null, ...(choisis ? { choisis: choisis.length } : {}), destinataires: destinataires.length + enPartie.length }, maintenant),
 		...avis(base, destinataires, derniere, 'recue', texte, URL_POUR_MOI, maintenant),
 		...avisEnPartie(base, enPartie, derniere, texte, maintenant)
 	]);
@@ -124,8 +145,8 @@ async function envoyerRemplacement(base: Base, ctx: Contexte, moi: number, d: { 
 }
 
 // Un remplacement court : une des durées du centre (2 ou 3 h par défaut) dans une tranche de son astreinte du jour, début au quart d'heure,
-// à venir. Toujours ouvert à tous les disponibles.
-export async function demanderRemplacementCourt(base: Base, acteur: Acteur, d: { debut: string; duree: number; mot?: string | null }, maintenant: string, reglage: Reglage): Promise<number> {
+// à venir. Ouvert à tous les disponibles, ou à des collègues libres choisis.
+export async function demanderRemplacementCourt(base: Base, acteur: Acteur, d: { debut: string; duree: number; mot?: string | null } & Pour, maintenant: string, reglage: Reglage): Promise<number> {
 	const moi = await exigerDemander(base, acteur, maintenant);
 	if (typeof d.debut !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45)$/.test(d.debut) || Number.isNaN(Date.parse(`${d.debut}:00Z`))) throw new DonneeInvalide('Début au quart d’heure');
 	if (d.debut <= maintenant.slice(0, 16)) throw new DonneeInvalide('Début déjà passé');
@@ -138,14 +159,15 @@ export async function demanderRemplacementCourt(base: Base, acteur: Acteur, d: {
 	if (plage.fin > tranche.fin) throw new DonneeInvalide(`La plage doit finir à ${heure(tranche.fin)} au plus tard`);
 	if (!sansEngagement(ctx, moi, [plage])) throw new DonneeInvalide('Période déjà dans une demande');
 	const mot = motDe(d.mot);
-	const destinataires = disponibles(ctx, moi, [plage]).map((a) => a.id);
+	const { cibleId, choisis } = exigerPour(ctx, moi, d, [plage], new DonneeInvalide('Collègue indisponible sur ces heures'));
+	const destinataires = cibleId !== null ? [cibleId] : (choisis ?? disponibles(ctx, moi, [plage]).map((a) => a.id));
 	const [lignes] = await base.batch([
 		base
 			.insert(demandeRemplacement)
-			.values({ genre: 'remplacement', court: 1, demandeurId: moi, cibleId: null, periodes: JSON.stringify([plage]), equipeId: equipeDe(ctx, moi, plage), debut: plage.debut, mot, etat: 'attente', creeLe: maintenant })
+			.values({ genre: 'remplacement', court: 1, demandeurId: moi, cibleId, choisis: choisis && JSON.stringify(choisis), periodes: JSON.stringify([plage]), equipeId: equipeDe(ctx, moi, plage), debut: plage.debut, mot, etat: 'attente', creeLe: maintenant })
 			.returning({ id: demandeRemplacement.id }),
 		ecrireDestinataires(base, derniere, destinataires),
-		journalDemande(base, moi, 'demander_remplacement_court', derniere, { duree: d.duree, destinataires: destinataires.length }, maintenant),
+		journalDemande(base, moi, 'demander_remplacement_court', derniere, { duree: d.duree, ...(cibleId !== null || choisis ? { choisis: destinataires.length } : {}), destinataires: destinataires.length }, maintenant),
 		...avis(base, destinataires, derniere, 'recue', `${nomDe(ctx, moi)}, ${texteDemande([plage])}`, URL_POUR_MOI, maintenant, undefined, 'remplacements', true)
 	]);
 	return lignes[0]!.id;
@@ -455,6 +477,7 @@ async function accepterCourt(base: Base, d: LigneDemande, moi: number, ctx: Cont
 }
 
 // Refuser : une demande ciblée passe « refusée » (le demandeur peut l'ouvrir à tous) ; une demande ouverte disparaît pour soi.
+// Envoyée à des collègues cochés : elle disparaît pour soi ; le dernier coché qui refuse la fait passer « refusée », comme une ciblée.
 export async function refuserDemande(base: Base, acteur: Acteur, id: number, maintenant: string, reglage: Reglage): Promise<void> {
 	const moi = moiDe(acteur);
 	exigerDateHeure(maintenant, 'Date');
@@ -464,6 +487,23 @@ export async function refuserDemande(base: Base, acteur: Acteur, id: number, mai
 		.update(destinataireRemplacement)
 		.set({ refuseLe: maintenant })
 		.where(and(eq(destinataireRemplacement.demandeId, id), eq(destinataireRemplacement.personneId, moi)));
+	if (d.choisis !== null && d.etat === 'attente') {
+		// Vérifié à l'écriture : deux refus à la même minute, un seul la fait passer « refusée ». Une partie en cours la garde ouverte :
+		// ses heures doivent pouvoir revenir au reste si elle se libère (partage.ts).
+		const plusPersonne = sql`not exists (select 1 from ${destinataireRemplacement} where ${destinataireRemplacement.demandeId} = ${id} and ${destinataireRemplacement.refuseLe} is null)
+			and not exists (select 1 from demande_remplacement c where c.origine_id = ${id} and c.etat in ('a_valider', 'conclue'))`;
+		const si = decidee(id, 'refusee', maintenant, moi);
+		await base.batch([
+			ecarter,
+			base
+				.update(demandeRemplacement)
+				.set({ etat: 'refusee', trancheePar: `personne:${moi}`, trancheeLe: maintenant })
+				.where(and(eq(demandeRemplacement.id, id), eq(demandeRemplacement.etat, 'attente'), isNotNull(demandeRemplacement.choisis), plusPersonne)),
+			journalDemandeSi(base, moi, 'refuser_remplacement', id, { choisis: true }, maintenant, si),
+			...avis(base, [d.demandeurId], id, 'refusee', `Les collègues choisis ont tous refusé, ${texteDe(ctx, d)}`, url(id), maintenant, si)
+		]);
+		return;
+	}
 	if (d.cibleId !== moi) {
 		await base.batch([ecarter]);
 		return;
@@ -480,30 +520,31 @@ export async function refuserDemande(base: Base, acteur: Acteur, id: number, mai
 	]);
 }
 
-// Le demandeur ouvre à tous une demande ciblée refusée (ou encore en attente) : les disponibles la reçoivent.
+// Le demandeur ouvre à tous une demande ciblée ou à des collègues cochés, refusée ou encore en attente : les disponibles la reçoivent.
 export async function ouvrirATous(base: Base, acteur: Acteur, id: number, maintenant: string, reglage: Reglage): Promise<void> {
 	const moi = moiDe(acteur);
 	exigerDateHeure(maintenant, 'Date');
 	const { d, destinataires, ctx } = await lireDemande(base, id, maintenant, reglage);
 	if (d.demandeurId !== moi) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Ce n’est pas votre demande');
-	if (d.genre !== 'remplacement' || d.cibleId === null || !['attente', 'refusee'].includes(d.etat)) throw dejaTraitee();
+	if (d.genre !== 'remplacement' || (d.cibleId === null && d.choisis === null) || !['attente', 'refusee'].includes(d.etat)) throw dejaTraitee();
 	if (commencee(d, maintenant)) throw new DonneeInvalide('Période déjà commencée');
 	const deja = new Set(destinataires.map((x) => x.personneId));
 	// Rien n'est envoyé si la cible a accepté entre-temps.
-	const ouverteATous = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${id} and ${demandeRemplacement.etat} = 'attente' and ${demandeRemplacement.cibleId} is null)`;
+	const ouverteATous = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${id} and ${demandeRemplacement.etat} = 'attente' and ${demandeRemplacement.cibleId} is null and ${demandeRemplacement.choisis} is null)`;
 	const nouveaux = disponibles(ctx, moi, aCouvrir(ctx, d), id)
 		.map((a) => a.id)
 		.filter((x) => !deja.has(x));
-	const enPartie = libresEnPartie(ctx, moi, periodesDe(d.periodes), id).filter((x) => !deja.has(x.id));
+	// Un court ne se partage pas : seuls les disponibles sur toute la plage.
+	const enPartie = d.court === 1 ? [] : libresEnPartie(ctx, moi, periodesDe(d.periodes), id).filter((x) => !deja.has(x.id));
 	const texte = `${nomDe(ctx, moi)}, ${texteDe(ctx, d)}`;
 	await base.batch([
 		base
 			.update(demandeRemplacement)
-			.set({ etat: 'attente', cibleId: null, trancheePar: null, trancheeLe: null })
+			.set({ etat: 'attente', cibleId: null, choisis: null, trancheePar: null, trancheeLe: null })
 			.where(and(eq(demandeRemplacement.id, id), inArray(demandeRemplacement.etat, ['attente', 'refusee']))),
 		ecrireDestinataires(base, id, [...nouveaux, ...enPartie.map((x) => x.id)], ouverteATous),
 		journalDemande(base, moi, 'ouvrir_remplacement', id, { destinataires: nouveaux.length + enPartie.length }, maintenant),
-		...avis(base, nouveaux, id, 'recue', texte, URL_POUR_MOI, maintenant, ouverteATous),
+		...avis(base, nouveaux, id, 'recue', texte, URL_POUR_MOI, maintenant, ouverteATous, 'remplacements', d.court === 1),
 		...avisEnPartie(base, enPartie, id, texte, maintenant, ouverteATous)
 	]);
 }
@@ -512,26 +553,34 @@ export async function ouvrirATous(base: Base, acteur: Acteur, id: number, mainte
 // une demande ciblée ou un échange passe « refusé ».
 // Une demande ouverte est renvoyée à ses destinataires encore disponibles (sauf l'ancien remplaçant).
 // `depuis` : les états d'où la demande repart (un refus du chef : seulement « à valider », pas une validation passée avant lui).
+// Envoyée à des collègues cochés dont aucun ne reste : « refusée », comme une ciblée (le demandeur peut l'ouvrir à tous).
 function rouvrir(base: Base, ctx: Contexte, d: LigneDemande, destinataires: { personneId: number; refuseLe: string | null }[], qui: number, motif: string | null, maintenant: string, depuis: EtatDemande[] = ['a_valider', 'conclue']) {
-	const ouverte = d.genre === 'remplacement' && d.cibleId === null;
-	const periodes = aCouvrir(ctx, d);
-	// Aussi ceux qui ne sont libres que sur une partie (décision 0055).
-	const encore = ouverte ? destinataires.filter((x) => x.refuseLe === null && x.personneId !== d.remplacantId && (disponible(ctx, x.personneId, periodes, d.id) || libresSur(ctx, x.personneId, periodesDe(d.periodes), d.id).length > 0)).map((x) => x.personneId) : [];
+	const { etat, encore } = repart(ctx, d, destinataires);
 	return [
 		base
 			.update(demandeRemplacement)
-			.set({ etat: ouverte ? 'attente' : 'refusee', remplacantId: null, manque: null, accepteeLe: null, motif, trancheePar: `personne:${qui}`, trancheeLe: maintenant })
+			.set({ etat, remplacantId: null, manque: null, accepteeLe: null, motif, trancheePar: `personne:${qui}`, trancheeLe: maintenant })
 			.where(and(eq(demandeRemplacement.id, d.id), inArray(demandeRemplacement.etat, depuis))),
 		base
 			.update(destinataireRemplacement)
 			.set({ refuseLe: maintenant })
 			.where(and(eq(destinataireRemplacement.demandeId, d.id), eq(destinataireRemplacement.personneId, d.remplacantId ?? 0))),
-		...avis(base, encore, d.id, 'recue', `${nomDe(ctx, d.demandeurId)} est de nouveau sans remplaçant, ${texteDe(ctx, d)}`, URL_POUR_MOI, maintenant, rouverte(d, maintenant, qui))
+		...avis(base, encore, d.id, 'recue', `${nomDe(ctx, d.demandeurId)} est de nouveau sans remplaçant, ${texteDe(ctx, d)}`, URL_POUR_MOI, maintenant, rouverte(d, etat, maintenant, qui))
 	] as const;
 }
 
+// Où repart une demande sans remplaçant, et qui la reçoit de nouveau : ses destinataires encore libres, sauf l'ancien remplaçant
+// (aussi ceux qui ne sont libres que sur une partie, décision 0055).
+function repart(ctx: Contexte, d: LigneDemande, destinataires: { personneId: number; refuseLe: string | null }[]): { etat: EtatDemande; encore: number[] } {
+	if (d.origineId !== null) return { etat: 'annulee', encore: [] };
+	if (d.genre !== 'remplacement' || d.cibleId !== null) return { etat: 'refusee', encore: [] };
+	const periodes = aCouvrir(ctx, d);
+	const encore = destinataires.filter((x) => x.refuseLe === null && x.personneId !== d.remplacantId && (disponible(ctx, x.personneId, periodes, d.id) || libresSur(ctx, x.personneId, periodesDe(d.periodes), d.id).length > 0)).map((x) => x.personneId);
+	return { etat: d.choisis !== null && !destinataires.some((x) => x.refuseLe === null && x.personneId !== d.remplacantId) ? 'refusee' : 'attente', encore };
+}
+
 // Une partie prise qui se libère passe « annulée » ; ses heures retournent à la demande d'origine (partage.ts).
-const rouverte = (d: LigneDemande, maintenant: string, par?: number) => decidee(d.id, d.origineId !== null ? 'annulee' : d.genre === 'remplacement' && d.cibleId === null ? 'attente' : 'refusee', maintenant, par);
+const rouverte = (d: LigneDemande, etat: EtatDemande, maintenant: string, par?: number) => decidee(d.id, etat, maintenant, par);
 
 // Le remplaçant se désiste avant le début : le titulaire redevient responsable, il est prévenu, et la demande repart.
 export async function desister(base: Base, acteur: Acteur, id: number, maintenant: string, reglage: Reglage): Promise<void> {
@@ -542,13 +591,14 @@ export async function desister(base: Base, acteur: Acteur, id: number, maintenan
 	if (d.genre === 'manoeuvre') throw new DonneeInvalide('Un échange de manœuvre ne se défait pas');
 	if (commencee(d, maintenant)) throw new DonneeInvalide('Période déjà commencée');
 	const texte = `${nomDe(ctx, moi)}, ${texteDe(ctx, d)}. Vous redevenez responsable.`;
+	const { etat } = repart(ctx, d, destinataires);
 	await base.batch([
 		...(origine ? libererPartie(base, ctx, d, origine, destinatairesOrigine, moi, 'Désistement', maintenant, ['a_valider', 'conclue'], false) : rouvrir(base, ctx, d, destinataires, moi, 'Désistement', maintenant)),
 		journalDemande(base, moi, 'desister_remplacement', id, {}, maintenant),
 		// Un court commence dans peu de temps : le titulaire le sait en urgence.
-		...avis(base, [d.demandeurId], id, 'desistement', texte, url(id), maintenant, rouverte(d, maintenant), d.court === 1 ? 'urgences' : 'remplacements'),
-		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId), id, 'desistement', `${nomDe(ctx, moi)} ne remplace plus ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, rouverte(d, maintenant)),
-		...(d.etat === 'conclue' ? gardesApresDemande(base, ctx, origine ? { ...d, etat: 'annulee' } : { ...d, etat: 'attente', remplacantId: null }, maintenant, rouverte(d, maintenant)) : [])
+		...avis(base, [d.demandeurId], id, 'desistement', texte, url(id), maintenant, rouverte(d, etat, maintenant), d.court === 1 ? 'urgences' : 'remplacements'),
+		...avis(base, valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId), id, 'desistement', `${nomDe(ctx, moi)} ne remplace plus ${nomDe(ctx, d.demandeurId)}, ${texteDe(ctx, d)}`, url(id), maintenant, rouverte(d, etat, maintenant)),
+		...(d.etat === 'conclue' ? gardesApresDemande(base, ctx, origine ? { ...d, etat: 'annulee' } : { ...d, etat: 'attente', remplacantId: null }, maintenant, rouverte(d, etat, maintenant)) : [])
 	]);
 	if (origine) await exigerTranchee(base, ctx, id, moi, maintenant, true);
 }
@@ -588,14 +638,15 @@ export async function refuserValidation(base: Base, acteur: Acteur, id: number, 
 	if (commencee(d, maintenant)) throw new DonneeInvalide('Période déjà commencée');
 	const propre = motDe(motif);
 	const texte = [`${nomDe(ctx, d.remplacantId)} ne remplacera pas ${nomDe(ctx, d.demandeurId)}`, texteDe(ctx, d), ...(propre ? [propre] : [])].join(', ');
+	const si = rouverte(d, repart(ctx, d, destinataires).etat, maintenant, moi);
 	await base.batch([
 		...(origine
 			? libererPartie(base, ctx, d, origine, destinatairesOrigine, moi, propre ?? 'Refusé par le chef de garde', maintenant, ['a_valider'], true)
 			: rouvrir(base, ctx, d, destinataires, moi, propre ?? 'Refusé par le chef de garde', maintenant, ['a_valider'])),
-		journalDemandeSi(base, moi, 'refuser_validation', id, {}, maintenant, rouverte(d, maintenant, moi)),
-		...avis(base, [d.demandeurId], id, 'refus_chef', texte, url(id), maintenant, rouverte(d, maintenant, moi)),
+		journalDemandeSi(base, moi, 'refuser_validation', id, {}, maintenant, si),
+		...avis(base, [d.demandeurId], id, 'refus_chef', texte, url(id), maintenant, si),
 		// Le remplaçant écarté ne voit plus la demande : son avis mène à « Pour moi ».
-		...avis(base, [d.remplacantId!], id, 'refus_chef', texte, URL_POUR_MOI, maintenant, rouverte(d, maintenant, moi))
+		...avis(base, [d.remplacantId!], id, 'refus_chef', texte, URL_POUR_MOI, maintenant, si)
 	]);
 	await exigerTranchee(base, ctx, id, moi, maintenant, origine !== null);
 }

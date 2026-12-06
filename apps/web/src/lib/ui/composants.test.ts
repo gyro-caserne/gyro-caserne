@@ -541,6 +541,7 @@ describe('CarteDemande', () => {
 		texte: 'nuit du 18 nov.',
 		remplacant: null,
 		cible: null,
+		choisis: [],
 		manque: [],
 		manquePourMoi: [],
 		gestes: { accepter: true }

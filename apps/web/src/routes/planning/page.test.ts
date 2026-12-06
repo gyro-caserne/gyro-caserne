@@ -79,7 +79,7 @@ describe('onglet Planning', () => {
 	});
 
 	describe('haut de page', () => {
-		const demande = { id: 7, genre: 'remplacement', etat: 'attente', demandeur: { id: 2, prenom: 'Bruno', nom: 'Petit' }, cible: null, remplacant: null, texte: 'nuit du lundi 9 novembre', moi: 'destinataire', gestes: {} };
+		const demande = { id: 7, genre: 'remplacement', etat: 'attente', demandeur: { id: 2, prenom: 'Bruno', nom: 'Petit' }, cible: null, choisis: [], remplacant: null, texte: 'nuit du lundi 9 novembre', moi: 'destinataire', gestes: {} };
 		const CALENDRIER = { semaine: 'id="titre-semaine"', mois: 'id="titre-mois"', annee: 'id="titre-annee"', equipes: 'id="titre-annee"' };
 		const ordonne = (html: string, ...reperes: string[]) => {
 			const places = reperes.map((r) => html.indexOf(r));
@@ -166,7 +166,7 @@ describe('onglet Planning', () => {
 	});
 
 	it('À venir : la manœuvre avec ma réponse sur place, les remplacements', () => {
-		const demande = { id: 7, genre: 'remplacement', etat: 'attente', demandeur: { id: 2, prenom: 'Bruno', nom: 'Petit' }, cible: null, remplacant: null, texte: 'nuit du lundi 9 novembre', moi: 'destinataire', gestes: {} };
+		const demande = { id: 7, genre: 'remplacement', etat: 'attente', demandeur: { id: 2, prenom: 'Bruno', nom: 'Petit' }, cible: null, choisis: [], remplacant: null, texte: 'nuit du lundi 9 novembre', moi: 'destinataire', gestes: {} };
 		const html = page({ remplacements: { ...vides, pourMoi: [demande] } });
 		expect(html).toMatch(/<h2[^>]*>À venir/);
 		expect(html).toContain('Sport + SAP');

@@ -28,6 +28,8 @@ export type VueDemande = {
 	etat: EtatDemande;
 	demandeur: Qui;
 	cible: Qui | null;
+	// Envoyée à plusieurs collègues cochés (décision 0057) : eux. Vide sinon.
+	choisis: Qui[];
 	remplacant: Qui | null;
 	periodes: Periode[];
 	periodesCible: Periode[];
@@ -50,6 +52,7 @@ export type VueDemande = {
 };
 
 const HISTORIQUE_MAX = 20;
+const idsChoisis = (d: LigneDemande) => (d.choisis ? (JSON.parse(d.choisis) as number[]) : []);
 const inconnu = (id: number): Qui => ({ id, prenom: '', nom: 'Agent parti' });
 
 // La fin : la dernière période, ou le début d'une manœuvre.
@@ -110,6 +113,8 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 		etat: d.etat,
 		demandeur: qui(d.demandeurId)!,
 		cible: qui(d.cibleId),
+		// Les noms des cochés : au demandeur et aux chefs qui valident, pas aux cochés entre eux.
+		choisis: d.demandeurId === moi || estValideur ? idsChoisis(d).map((id) => qui(id)!) : [],
 		remplacant: qui(d.remplacantId),
 		periodes,
 		periodesCible,
@@ -122,7 +127,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 		creeLe: d.creeLe,
 		debut: d.debut,
 		fin: finDe(d),
-		ouverte: d.genre === 'remplacement' && d.cibleId === null,
+		ouverte: d.genre === 'remplacement' && d.cibleId === null && d.choisis === null,
 		moi: d.demandeurId === moi ? 'demandeur' : d.remplacantId === moi ? 'remplacant' : recue || d.cibleId === moi ? 'destinataire' : estValideur ? 'valideur' : null,
 		manquePourMoi,
 		origineId: d.origineId,
@@ -131,7 +136,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 			accepter: pourMoi && toutPourMoi,
 			prendrePartie: partageable,
 			refuser: pourMoi,
-			ouvrir: avenir && d.demandeurId === moi && d.genre === 'remplacement' && d.cibleId !== null && ['attente', 'refusee'].includes(d.etat),
+			ouvrir: avenir && d.demandeurId === moi && d.genre === 'remplacement' && (d.cibleId !== null || d.choisis !== null) && ['attente', 'refusee'].includes(d.etat),
 			annuler: avenir && enCours && !pleine && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
 			desister: avenir && d.remplacantId === moi && d.genre !== 'manoeuvre' && ['a_valider', 'conclue'].includes(d.etat),
 			valider: avenir && estValideur && d.etat === 'a_valider',
@@ -209,7 +214,8 @@ function reduite(d: LigneDemande, personnes: Qui[]): VueReduite {
 	return { id: d.id, issue, demandeur: parLeDemandeur ? (personnes.find((p) => p.id === d.demandeurId) ?? inconnu(d.demandeurId)) : null, texte: texteDemande(periodesDe(d.periodes), parHeures(d)) };
 }
 
-// Le détail d'une demande, pour qui y a part. Le demandeur d'une demande ouverte voit les disponibles, ceux qui ont ses aptitudes d'abord.
+// Le détail d'une demande, pour qui y a part. Le demandeur d'une demande ouverte voit les disponibles, ceux qui ont ses aptitudes d'abord ;
+// d'une demande à des collègues cochés, ceux qui ont refusé et combien d'autres sont libres (pour l'ouvrir à tous).
 export async function demandeVue(base: Base, acteur: Acteur, id: number, maintenant: string, reglage: Reglage) {
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	const moi = moiDe(acteur);
@@ -233,9 +239,13 @@ export async function demandeVue(base: Base, acteur: Acteur, id: number, mainten
 	if (!partie && (destinataire?.refuseLe !== null || d.etat !== 'attente')) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Cette demande ne vous concerne pas.');
 	const v = vue(d, moi, { personnes, manoeuvres, destinataires }, ctx.chefs, ctx, maintenant.slice(0, 16), true);
 	const voitDisponibles = v.moi === 'demandeur' && d.genre === 'remplacement' && d.etat === 'attente' && d.debut > maintenant.slice(0, 16);
+	const choisie = v.moi === 'demandeur' && v.gestes.ouvrir && d.choisis !== null;
+	const deja = new Set(destinataires.map((x) => x.personneId));
 	return {
 		demande: v,
-		disponibles: voitDisponibles && d.cibleId === null ? disponibles(ctx, d.demandeurId, aCouvrir(ctx, d), d.id) : [],
+		disponibles: voitDisponibles && v.ouverte ? disponibles(ctx, d.demandeurId, aCouvrir(ctx, d), d.id) : [],
+		refuses: choisie ? destinataires.filter((x) => x.refuseLe !== null).map((x) => x.personneId) : [],
+		autresLibres: choisie ? disponibles(ctx, d.demandeurId, aCouvrir(ctx, d), d.id).filter((a) => !deja.has(a.id)).length : 0,
 		recue: d.cibleId === null ? destinataires.filter((x) => x.refuseLe === null).length : null,
 		valideurs: valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).map((x) => personnes.find((p) => p.id === x) ?? inconnu(x))
 	};
@@ -329,11 +339,15 @@ export async function pourDemander(base: Base, acteur: Acteur, maintenant: strin
 }
 
 // Le remplacement court : les débuts possibles aujourd'hui, au quart d'heure, avec les durées du centre qui y tiennent.
-export async function pourDemanderCourt(base: Base, acteur: Acteur, maintenant: string, reglage: Reglage) {
+// `plage` : un début et une durée choisis ; s'ils sont possibles, les collègues libres sur ces heures (l'étape « À qui ? »).
+export async function pourDemanderCourt(base: Base, acteur: Acteur, maintenant: string, reglage: Reglage, plage: { debut: string; duree: number } | null = null) {
 	exigerDateHeure(maintenant, 'Date');
 	const moi = moiDe(acteur);
 	const ctx = await lireContexte(base, maintenant, reglage, true);
-	return { debuts: debutsCourts(ctx, moi), durees: ctx.durees };
+	const debuts = debutsCourts(ctx, moi);
+	const possible = plage !== null && debuts.some((d) => d.debut === plage.debut && d.durees.includes(plage.duree));
+	const heures = possible ? { debut: plage.debut, fin: new Date(Date.parse(`${plage.debut}:00Z`) + plage.duree * 3_600_000).toISOString().slice(0, 16) } : null;
+	return { debuts, durees: ctx.durees, plage: heures, candidats: heures ? candidats(ctx, moi, [heures]) : [] };
 }
 
 // Le remplacement sur un créneau : le créneau proposé, vérifié (sinon le refus, en clair), et les collègues libres dessus.

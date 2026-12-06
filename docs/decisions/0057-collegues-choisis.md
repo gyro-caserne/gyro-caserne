@@ -1,0 +1,7 @@
+# 0057, Remplacement : choisir plusieurs collègues
+
+- **Contexte** : l'étape « À qui ? » ne proposait que « Tout le monde » ou un seul collègue. Un chef d'agrès veut prévenir seulement ceux qui ont ses aptitudes. Spec : `docs/superpowers/specs/2026-12-06-destinataires-choisis-design.md`.
+- **Options** : (A) une demande ouverte dont les destinataires sont les seuls cochés, notés dans une colonne `choisis` ; (B) une demande ciblée par collègue coché ; (C) une table des collègues choisis.
+- **Choix** : A. Migration 0047, un ajout seul : `demande_remplacement.choisis` (JSON, les cochés). Un seul coché garde `cible_id` : la demande ciblée d'avant, sans changement. Plusieurs : `cible_id` vide, `choisis` rempli, les seuls cochés en destinataires. Contrôles du socle : opérationnels, libres sur toute la période, ni soi ni deux fois, 50 au plus.
+- **Pourquoi** : « Pour moi », le compteur de l'en-tête, l'acceptation, le partage, la relance, l'expiration, l'armement et le départ lisent déjà les destinataires d'une demande ouverte : rien à changer, aucune requête de plus. `choisis` ne sert qu'à trois choses : offrir « Ouvrir à tous », ne pas élargir le reste d'une partie prise, et faire passer la demande « refusée » quand plus aucun coché ne reste (dernier refus, désistement ou refus du chef), comme une ciblée. B multiplierait les demandes et les « premier qui accepte » ; C ajouterait une table pour ce que les destinataires disent déjà.
+- **Validé par** : le porteur, le 06/12/2026 (spec) ; les choix de construction dans la PR.

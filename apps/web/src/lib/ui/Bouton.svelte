@@ -9,6 +9,7 @@
 		name,
 		value,
 		formaction,
+		formmethod,
 		etendu,
 		controle,
 		decrit,
@@ -21,6 +22,7 @@
 		name?: string;
 		value?: string;
 		formaction?: string;
+		formmethod?: 'get' | 'post';
 		etendu?: boolean;
 		controle?: string;
 		decrit?: string;
@@ -28,7 +30,8 @@
 	} = $props();
 </script>
 
-<!-- `name` et `value` : le bouton d'envoi appuyé dit son geste au serveur, sans JavaScript ; `formaction` : il l'envoie à une autre action.
+<!-- `name` et `value` : le bouton d'envoi appuyé dit son geste au serveur, sans JavaScript ; `formaction` : il l'envoie à une autre action ;
+     `formmethod` : il change la méthode du formulaire (une étape suivante en GET, l'envoi en POST).
      `etendu` et `controle` : un bouton qui déplie une zone de la page (aria-expanded, aria-controls). `decrit` : l'id d'une phrase qui l'explique. -->
 <button
 	{type}
@@ -38,6 +41,7 @@
 	{name}
 	{value}
 	{formaction}
+	{formmethod}
 	formnovalidate={formaction ? true : undefined}
 	aria-expanded={etendu === undefined ? undefined : etendu ? 'true' : 'false'}
 	aria-controls={controle}

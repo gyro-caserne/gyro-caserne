@@ -5,7 +5,7 @@ import Page from './+page.svelte';
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Martin', equipe: { nom: 'Équipe 2', couleur: '#1e6fd9' }, aptitudes: ['COD1'], manque: ['CA1'] };
 const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit', equipe: { nom: 'Équipe 3', couleur: '#2f9e44' }, aptitudes: ['CA1'], manque: [] };
 const creneau = { debut: '2026-12-01T20:10', fin: '2026-12-01T22:40' };
-const base = { maintenant: '2026-11-28T10:00', etape: 'quand', message: null, debut: '', fin: '', creneau: null, candidats: [], pour: null, recherche: '' };
+const base = { maintenant: '2026-11-28T10:00', etape: 'quand', message: null, debut: '', fin: '', creneau: null, candidats: [], pour: null, choisis: [], recherche: '' };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const page = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { ...base, ...data }, form } }).body;
 
@@ -61,6 +61,14 @@ describe('Un créneau', () => {
 		expect(cible).toContain('Vous demandez à Bruno Martin de vous remplacer mardi 1er décembre, de 20 h 10 à 22 h 40.');
 		expect(cible).toContain('Il lui manque CA1. Votre chef de garde devra valider.');
 		expect(cible).toContain('<input type="hidden" name="pour" value="2"');
+	});
+
+	it('à des collègues cochés : des cases, puis leurs noms et chacun envoyé', () => {
+		expect(page({ etape: 'qui', creneau, debut: creneau.debut, fin: creneau.fin, candidats: [chloe, bruno] })).toMatch(/<input type="checkbox" name="pour" value="2"/);
+		const html = page({ etape: 'verifier', creneau, choisis: [chloe, bruno], candidats: [chloe, bruno] });
+		expect(html).toContain('Vous demandez à 2 collègues de vous remplacer mardi 1er décembre, de 20 h 10 à 22 h 40.');
+		expect(html).toMatch(/<form method="POST"[\s\S]*name="pour" value="3"[\s\S]*name="pour" value="2"[\s\S]*Envoyer la demande/);
+		expect(html).not.toContain('name="pour" value="tous"');
 	});
 
 	it('personne de libre : rien à envoyer, le chef de garde à prévenir', () => {

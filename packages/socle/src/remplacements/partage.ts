@@ -111,6 +111,8 @@ export function libererPartie(base: Base, ctx: Contexte, d: LigneDemande, origin
 	const inchangee = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${origine.id} and ${demandeRemplacement.etat} = ${origine.etat} and ${demandeRemplacement.periodes} = ${origine.periodes})`;
 	const liberee = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${d.id} and ${demandeRemplacement.etat} = 'annulee' and ${demandeRemplacement.trancheeLe} = ${maintenant} and ${demandeRemplacement.trancheePar} = ${`personne:${qui}`})`;
 	const encore = repart ? destinataires.filter((x) => x.refuseLe === null && x.personneId !== d.remplacantId && x.personneId !== d.demandeurId && libresSur(ctx, x.personneId, rendues, d.id).length > 0).map((x) => x.personneId) : [];
+	// Envoyée à des collègues cochés dont aucun ne reste, sans autre partie en cours : « refusée », comme après un refus (demandes.ts).
+	const etat = origine.choisis !== null && !destinataires.some((x) => x.refuseLe === null && x.personneId !== d.remplacantId) && partiesDe(ctx, origine.id).every((x) => x.id === d.id) ? 'refusee' : 'attente';
 	return [
 		base
 			.update(demandeRemplacement)
@@ -120,7 +122,7 @@ export function libererPartie(base: Base, ctx: Contexte, d: LigneDemande, origin
 			? [
 					base
 						.update(demandeRemplacement)
-						.set({ periodes: JSON.stringify(reste), debut: reste[0]!.debut, etat: 'attente' })
+						.set({ periodes: JSON.stringify(reste), debut: reste[0]!.debut, etat })
 						.where(and(eq(demandeRemplacement.id, origine.id), eq(demandeRemplacement.etat, origine.etat), eq(demandeRemplacement.periodes, origine.periodes), liberee))
 				]
 			: []),

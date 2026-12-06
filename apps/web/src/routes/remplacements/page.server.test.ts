@@ -80,6 +80,44 @@ describe('/remplacements', () => {
 		expect((await charger(detail, locaux(jeu.base, jeu.chef), `/remplacements/${id}`, { id })).demande.etat).toBe('annulee');
 	});
 
+	it('des collègues cochés : gardés dans l’adresse, le raccourci des aptitudes reste à « À qui ? », l’envoi va aux seuls cochés', async () => {
+		const jeu = await preparer();
+		const nuit = await premiereNuit(jeu);
+		const p = encodeURIComponent(`${nuit.debut}|${nuit.fin}`);
+		const l = locaux(jeu.base, jeu.alice);
+		const qui = await charger(demander, l, `/remplacements/demander?p=${p}&etape=qui`);
+		const ids = qui.candidats.map((c: { id: number }) => c.id);
+		expect(ids.length).toBeGreaterThanOrEqual(2);
+		const deux = await charger(demander, l, `/remplacements/demander?p=${p}&pour=${ids[0]}&pour=${ids[1]}&etape=verifier`);
+		expect(deux).toMatchObject({ etape: 'verifier', pour: null, message: null });
+		expect(deux.choisis.map((c: { id: number }) => c.id)).toEqual(ids.slice(0, 2));
+		// Le raccourci : ceux à qui rien ne manque (ici, personne n'a d'aptitude contrôlée), l'étape « À qui ? » gardée.
+		const aptes = await charger(demander, l, `/remplacements/demander?p=${p}&pour=tous&cocher=aptes&etape=verifier`);
+		expect(aptes).toMatchObject({ etape: 'qui', pour: null });
+		expect(aptes.choisis.map((c: { id: number }) => c.id)).toEqual(ids);
+		const envoi = await envoyer(actionsDemander, 'default', l, [['periode', `${nuit.debut}|${nuit.fin}`], ['pour', String(ids[0])], ['pour', String(ids[1])]]).catch((r: { location: string }) => r);
+		const id = Number(/\/remplacements\/(\d+)/.exec(envoi.location)![1]);
+		const vue = await charger(detail, l, `/remplacements/${id}`, { id: String(id) });
+		expect(vue.demande).toMatchObject({ ouverte: false, cible: null, gestes: { ouvrir: true } });
+		expect(vue.demande.choisis.map((c: { id: number }) => c.id)).toEqual(ids.slice(0, 2));
+		expect(vue).toMatchObject({ refuses: [], disponibles: [] });
+		expect(await envoyer(actionsDetail, 'ouvrir', l, [['id', String(id)]], { id: String(id) })).toEqual({ succes: 'Demande ouverte à tous les disponibles.' });
+	});
+
+	it('créneau, à des collègues cochés ; un collègue fabriqué est refusé', async () => {
+		const jeu = await preparer();
+		const nuit = await premiereNuit(jeu);
+		const decale = (m: string, h: number) => new Date(Date.parse(`${m}:00Z`) + h * 3_600_000).toISOString().slice(0, 16);
+		const [debut, fin] = [decale(nuit.debut, 1), decale(nuit.debut, 3)];
+		const l = locaux(jeu.base, jeu.alice);
+		const qui = await charger(creneau, l, `/remplacements/creneau?debut=${debut}&fin=${fin}&etape=qui`);
+		const ids = qui.candidats.map((c: { id: number }) => String(c.id));
+		const verifier = await charger(creneau, l, `/remplacements/creneau?debut=${debut}&fin=${fin}&pour=${ids[0]}&pour=${ids[1]}&etape=verifier`);
+		expect(verifier).toMatchObject({ etape: 'verifier', pour: null });
+		expect(await envoyer(actionsCreneau, 'default', l, [['debut', debut], ['fin', fin], ['pour', ids[0]], ['pour', String(jeu.alice.id)]])).toMatchObject({ status: 400, data: { message: 'Collègue indisponible sur ce créneau.' } });
+		await expect(envoyer(actionsCreneau, 'default', l, [['debut', debut], ['fin', fin], ['pour', ids[0]], ['pour', ids[1]]])).rejects.toMatchObject({ status: 303 });
+	});
+
 	it('rien de coché : un message ; destinataire non choisi : un message', async () => {
 		const jeu = await preparer();
 		const nuit = await premiereNuit(jeu);
@@ -199,5 +237,13 @@ describe('/remplacements/court', () => {
 		expect(await envoyer(actionsCourt, 'default', locaux(jeu.base, jeu.alice), [['duree', '2']])).toMatchObject({ status: 400, data: { message: 'Choisissez l’heure de début.' } });
 		expect(await envoyer(actionsCourt, 'default', locaux(jeu.base, jeu.alice), [['debut', '2026-11-09T20:10'], ['duree', '2']])).toMatchObject({ status: 400, data: { message: 'Début au quart d’heure.' } });
 		await expect(charger(court, locaux(jeu.base, jeu.chef), '/remplacements/court')).resolves.toBeDefined();
+	});
+
+	it('« À qui ? » : un début qui n’est plus possible le dit ; envoyé depuis cette étape sans aucun choix, un message', async () => {
+		const jeu = await preparer();
+		const l = locaux(jeu.base, jeu.alice);
+		expect(await charger(court, l, '/remplacements/court?debut=2000-01-01T10:00&duree=2&etape=qui')).toMatchObject({ etape: 'plage', plage: null, candidats: [], message: 'Ce début n’est plus possible. Choisissez de nouveau.' });
+		expect(await charger(court, l, '/remplacements/court')).toMatchObject({ etape: 'plage', message: null });
+		expect(await envoyer(actionsCourt, 'default', l, [['debut', '2026-11-09T20:00'], ['duree', '2'], ['qui', '1']])).toMatchObject({ status: 400, data: { message: 'Choisissez « Tout le monde » ou des collègues.' } });
 	});
 });

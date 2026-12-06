@@ -28,7 +28,7 @@ export function titreDemande(v: VueDemande): string {
 	if (v.genre === 'echange') return v.moi === 'demandeur' ? `Échange avec ${nom(v.cible)}` : `${nom(v.demandeur)} propose un échange`;
 	// Partagée entre plusieurs collègues (décision 0055).
 	if (v.moi === 'demandeur' && v.partage && v.partage.parties.length > 0) return v.partage.reste.length > 0 ? 'En partie pourvue' : 'Entièrement pourvue';
-	if (v.moi === 'demandeur') return v.remplacant ? `Remplacé par ${nom(v.remplacant)}` : v.cible ? `Demandé à ${nom(v.cible)}` : 'Ouverte à tous les disponibles';
+	if (v.moi === 'demandeur') return v.remplacant ? `Remplacé par ${nom(v.remplacant)}` : v.cible ? `Demandé à ${nom(v.cible)}` : v.choisis.length > 0 ? `Demandé à ${pluriel(v.choisis.length, 'collègue')}` : 'Ouverte à tous les disponibles';
 	if (v.moi === 'remplacant') return `Je remplace ${nom(v.demandeur)}`;
 	return v.remplacant ? `${nom(v.remplacant)} remplace ${nom(v.demandeur)}` : `${nom(v.demandeur)} cherche un remplaçant`;
 }
@@ -56,7 +56,7 @@ export function frise(v: VueDemande): Pas[] {
 	const acceptee = v.remplacant !== null && !['attente', 'refusee'].includes(v.etat);
 	// Refusée par le collègue visé : le demandeur peut encore l'ouvrir à tous, elle n'est pas finie.
 	if (v.etat === 'refusee') {
-		const par = qui ? `Refusée par ${nom(qui)}` : 'Refusée';
+		const par = qui ? `Refusée par ${nom(qui)}` : v.choisis.length > 0 ? 'Refusée par les collègues choisis' : 'Refusée';
 		return [...pas, v.gestes.ouvrir ? { libelle: `${par}. Vous pouvez l’ouvrir à tous`, etat: 'en-cours' } : { libelle: par, etat: 'arret' }];
 	}
 	pas.push(acceptee ? { libelle: `Acceptée par ${nom(v.remplacant)}`, etat: 'fait' } : { libelle: qui && v.cible ? `En attente de ${nom(qui)}` : 'En attente d’un collègue', etat: v.etat === 'attente' ? 'en-cours' : 'a-venir' });
@@ -85,3 +85,25 @@ export function sousRemplacements(c: Compte): string {
 }
 // La pastille du bouton du Planning : « 4 à traiter », rien quand rien n'attend.
 export const pastilleRemplacements = (c: Compte) => (c.aRepondre + c.aValider > 0 ? `${c.aRepondre + c.aValider} à traiter` : null);
+
+// « Chloé Petit », « Chloé Petit et Bruno Martin », « Chloé Petit, Bruno Martin et Marc Roux ».
+export const noms = (liste: { prenom: string; nom: string }[]) => {
+	const n = liste.map(nom);
+	return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n.at(-1)}` : (n[0] ?? '');
+};
+
+// Le récapitulatif d'une demande à des collègues cochés, avant l'envoi. `quand` : ses périodes, dites en phrase.
+// `court` : quelques heures, conclu dès l'acceptation (le chef peut refuser jusqu'au début).
+// Un seul : la phrase d'un collègue précis.
+export function phrasesChoisis(choisis: { prenom: string; nom: string; manque: string[] }[], quand: string, court = false): string[] {
+	const sansAptitude = choisis.filter((c) => c.manque.length > 0);
+	const chef = court ? 'est prévenu et peut refuser jusqu’au début' : 'devra valider';
+	const [seul] = choisis;
+	if (choisis.length === 1 && seul)
+		return [`Vous demandez à ${nom(seul)} de vous remplacer ${quand}.`, `${seul.prenom} doit accepter.`, seul.manque.length > 0 ? `Il lui manque ${seul.manque.join(', ')}. Votre chef de garde ${chef}.` : 'Votre chef de garde sera informé quand il aura accepté.'];
+	return [
+		`Vous demandez à ${pluriel(choisis.length, 'collègue')} de vous remplacer ${quand}.`,
+		`${noms(choisis)}. Le premier qui accepte vous remplace.`,
+		sansAptitude.length > 0 ? `Il manque une de vos aptitudes contrôlées à ${noms(sansAptitude)}. Si l’un d’eux accepte, votre chef de garde ${chef}.` : 'Votre chef de garde sera informé dès qu’un collègue accepte.'
+	];
+}
