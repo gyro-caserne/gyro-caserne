@@ -52,7 +52,9 @@ Un chef d'agrès qui se fait remplacer n'a pas besoin de prévenir tout le centr
 - **Plusieurs** : seuls les cochés sont prévenus (même notification, même règle de nuit) et la voient dans « Pour moi » et le compteur « à traiter ». Le premier qui accepte remplace. Un coché qui refuse laisse la demande aux autres. Quand le dernier coché refuse, elle passe **Refusée** et le demandeur en est prévenu (« Les collègues choisis ont tous refusé »), comme pour un collègue précis.
 - **« Ouvrir à tous »** reste offert au demandeur tant que personne n'a accepté, avant ou après les refus. Sur la page de la demande : les collègues choisis, qui a refusé, et combien d'autres sont libres (« Personne d'autre ne la voit. 4 autres collègues sont libres. »). Les autres disponibles sont prévenus ; ceux qui avaient refusé ne la revoient pas.
 - **Partage** : un coché peut prendre une partie ; le reste va aux autres cochés seulement.
-- **Désistement, refus du chef** : la demande repart aux cochés encore là ; s'il n'en reste aucun, elle passe **Refusée** (le demandeur peut l'ouvrir à tous).
+- **Désistement, refus du chef, départ du remplaçant, partie libérée** : la demande repart aux cochés encore là ; s'il n'en reste aucun, elle passe **Refusée** (le demandeur peut l'ouvrir à tous). Tant qu'une partie est prise, elle reste ouverte même si tous les cochés ont refusé le reste : si la partie se libère, ses heures y reviennent.
+- Les noms des cochés ne sont montrés qu'au demandeur et aux chefs qui valident. 50 cochés au plus, dit dès que le plafond est atteint.
+- Sans JavaScript, une case cochée l'emporte sur « Tout le monde », et l'écran le dit.
 - Relance la veille, expiration au début, armement et départ : comme une demande ouverte.
 - L'**échange** reste avec un seul collègue.
 

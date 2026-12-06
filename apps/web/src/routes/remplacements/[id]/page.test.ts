@@ -51,7 +51,7 @@ describe('page d’une demande', () => {
 		expect(html).toContain('Demandé à 2 collègues');
 		expect(html).toMatch(/<button type="submit" class="bouton principal[^"]*">Ouvrir à tous/);
 		expect(html).toMatch(/Collègues choisis <span class="compte[^"]*">2<\/span>/);
-		expect(html).toMatch(/Bruno Test(<!--[^>]*-->)*<span class="doux[^"]*">, a refusé<\/span>/);
+		expect(html).toMatch(/Bruno Test(<!--[^>]*-->)*<span class="doux[^"]*"> a refusé<\/span>/);
 		expect(html).not.toMatch(/Chloé Petit(<!--[^>]*-->)*<span class="doux/);
 		expect(html).toContain('Personne d’autre ne la voit. 4 autres collègues sont libres. « Ouvrir à tous » les prévient en même temps.');
 		expect(html).not.toContain('Disponibles');

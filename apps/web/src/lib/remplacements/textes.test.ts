@@ -47,6 +47,11 @@ describe('plusieurs collègues cochés', () => {
 		expect(phrasesChoisis([{ ...chloe, manque: [] }, { ...bruno, manque: ['CA1'] }], 'ce soir', true)[2]).toBe('Il manque une de vos aptitudes contrôlées à Bruno Test. Si l’un d’eux accepte, votre chef de garde est prévenu et peut refuser jusqu’au début.');
 	});
 
+	it('un seul coché : la phrase d’un collègue précis', () => {
+		expect(phrasesChoisis([{ ...bruno, manque: ['CA1'] }], 'ce soir', true)).toEqual(['Vous demandez à Bruno Test de vous remplacer ce soir.', 'Bruno doit accepter.', 'Il lui manque CA1. Votre chef de garde est prévenu et peut refuser jusqu’au début.']);
+		expect(phrasesChoisis([{ ...chloe, manque: [] }], 'ce soir')[2]).toBe('Votre chef de garde sera informé quand il aura accepté.');
+	});
+
 	it('le titre pour le demandeur, la frise d’un refus de tous les cochés', () => {
 		expect(titreDemande(v({ moi: 'demandeur', choisis: [bruno, chloe] }))).toBe('Demandé à 2 collègues');
 		expect(lire(v({ etat: 'refusee', choisis: [bruno, chloe], gestes: { ouvrir: true } as VueDemande['gestes'] }))).toEqual(['Envoyée (fait)', 'Refusée par les collègues choisis. Vous pouvez l’ouvrir à tous (en-cours)']);

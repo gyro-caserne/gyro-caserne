@@ -21,7 +21,9 @@
 		etape,
 		tous = null,
 		legende,
-		sur = 'ces périodes'
+		sur = 'ces périodes',
+		court = false,
+		selection = $bindable([])
 	}: {
 		collegues: Collegue[];
 		name: string;
@@ -35,7 +37,13 @@
 		legende: string;
 		// Ce que les collègues prendraient : « ces périodes », « ce créneau ».
 		sur?: string;
+		// Quelques heures : conclu dès l'acceptation, le chef de garde peut refuser jusqu'au début.
+		court?: boolean;
+		// Les collègues cochés, suivis par l'écran (son récapitulatif).
+		selection?: number[];
 	} = $props();
+	// Au-delà, autant prévenir tout le monde (le socle refuse plus).
+	const MAX = 50;
 
 	// svelte-ignore state_referenced_locally
 	let filtre = $state(recherche);
@@ -58,17 +66,20 @@
 			coche = String(c.id);
 			return;
 		}
-		ids = oui ? [...ids.filter((x) => x !== c.id), c.id] : ids.filter((x) => x !== c.id);
+		ids = oui ? [...ids.filter((x) => x !== c.id), c.id].slice(0, MAX) : ids.filter((x) => x !== c.id);
 		if (oui) coche = '';
 	}
 	function cocherAptes() {
-		ids = [...ids, ...aptes.filter((x) => !ids.includes(x))];
+		ids = [...ids, ...aptes.filter((x) => !ids.includes(x))].slice(0, MAX);
 		if (ids.length > 0) coche = '';
 	}
+	$effect(() => {
+		selection = ids;
+	});
 	// Sans JavaScript, le raccourci recharge l'étape avec les cases cochées ; avec, il coche sur place.
 	let monte = $state(false);
 	onMount(() => (monte = true));
-	const annonce = $derived(ids.length > 0 ? `${pluriel(ids.length, 'collègue coché', 'collègues cochés')}.` : coche === 'tous' ? 'Tout le monde sera prévenu.' : 'Aucun collègue coché.');
+	const annonce = $derived(ids.length >= MAX ? `${MAX} collègues cochés, le plus possible. Pour en prévenir davantage, choisissez « Tout le monde ».` : ids.length > 0 ? `${pluriel(ids.length, 'collègue coché', 'collègues cochés')}.` : coche === 'tous' ? 'Tout le monde sera prévenu.' : 'Aucun collègue coché.');
 </script>
 
 <fieldset class="choix">
@@ -84,11 +95,6 @@
 		<p class="ou">{multiple ? 'Ou des collègues précis' : 'Ou un collègue précis'}</p>
 	{/if}
 	<p class="aide" id="{name}-aide">Seuls les collègues libres sur {sur} sont proposés.{multiple ? ' Cochez-en autant que vous voulez. Le premier qui accepte vous remplace.' : ''}</p>
-	{#if multiple && aptes.length > 0}
-		<div class="raccourci-aptes">
-			<Bouton type={monte ? 'button' : 'submit'} variante="secondaire" name="cocher" value="aptes" onclick={monte ? cocherAptes : undefined}>Cocher ceux qui ont mes aptitudes</Bouton>
-		</div>
-	{/if}
 	{#if collegues.length > 0}
 		<div class="recherche">
 			<label for="{name}-q" class="masque">Chercher un collègue</label>
@@ -98,6 +104,13 @@
 			>
 		</div>
 	{/if}
+	<!-- Après la recherche : sans JavaScript, Entrée dans la recherche envoie la loupe, premier bouton du formulaire. -->
+	{#if multiple && aptes.length > 0}
+		<div class="raccourci-aptes">
+			<Bouton type={monte ? 'button' : 'submit'} variante="secondaire" name="cocher" value="aptes" onclick={monte ? cocherAptes : undefined}>Cocher ceux qui ont mes aptitudes</Bouton>
+		</div>
+	{/if}
+	{#if multiple && tous !== null && !monte}<p class="aide">Pour prévenir tout le monde, décochez les collègues. Une case cochée l’emporte.</p>{/if}
 	{#if multiple}<p class="aide nombre-coches" aria-live="polite">{annonce}</p>{/if}
 	<ul role="list">
 		{#each visibles as c (c.id)}
@@ -112,7 +125,7 @@
 					<span class="corps">
 						<span class="titre">{c.prenom} {c.nom}</span>
 						<span class="sous">{sous(c)}</span>
-						{#if c.manque.length > 0}<span class="manque"><strong>Il lui manque {c.manque.join(', ')}.</strong> Votre chef de garde devra valider.</span>{/if}
+						{#if c.manque.length > 0}<span class="manque"><strong>Il lui manque {c.manque.join(', ')}.</strong> {court ? 'Votre chef de garde sera prévenu et pourra refuser jusqu’au début.' : 'Votre chef de garde devra valider.'}</span>{/if}
 					</span>
 				</label>
 			</li>

@@ -18,10 +18,11 @@
 	const libelle = (d: string) => (d.slice(0, 10) === jour ? heure(d) : `${heure(d)}, ${jourLong(d)}`);
 	const options = $derived(data.debuts.map((d) => ({ valeur: d.debut, libelle: libelle(d.debut) })));
 	// Le premier début proposé, choisi d'office ; ensuite, celui de l'agent.
-	let debut = $state(untrack(() => data.debuts[0]?.debut ?? ''));
+	// Revenu de « À qui ? » (Retour, Modifier) : la plage choisie est gardée.
+	let debut = $state(untrack(() => (data.debuts.some((d) => d.debut === data.debut) ? data.debut : (data.debuts[0]?.debut ?? ''))));
 	// Les durées du centre qui tiennent à ce début ; la plus courte d'office.
 	const possibles = $derived(data.debuts.find((d) => d.debut === debut)?.durees ?? data.durees.slice(0, 1));
-	let duree = $state(untrack(() => String(data.debuts[0]?.durees[0] ?? data.durees[0] ?? 2)));
+	let duree = $state(untrack(() => String(data.duree || data.debuts[0]?.durees[0] || data.durees[0] || 2)));
 	// Une durée qui ne tient plus à ce début : on revient à la plus courte.
 	$effect(() => {
 		if (!possibles.includes(Number(duree))) duree = String(possibles[0] ?? data.durees[0]);
@@ -33,6 +34,11 @@
 	// L'étape « À qui ? » : la plage choisie, dite en phrase.
 	const plage = $derived(data.plage ? `${dePlage(data.plage)}${data.plage.debut.slice(0, 10) === jour ? '' : `, ${jourLong(data.plage.debut)}`}` : '');
 	const message = $derived(form?.message ?? data.message ?? '');
+	// Les collègues cochés, suivis en direct (cases, raccourci) : le récapitulatif les dit.
+	let selection = $state<number[]>(untrack(() => (data.pour && data.pour !== 'tous' ? [data.pour] : (data.choisis ?? [])).map((c) => c.id)));
+	const coches = $derived((data.candidats ?? []).filter((c) => selection.includes(c.id)));
+	// Retour vers la plage : le début, la durée et le mot gardés.
+	const versPlage = $derived(`/remplacements/court?${new URLSearchParams({ debut: data.plage?.debut ?? '', duree: String(data.duree ?? ''), mot: data.mot ?? '' })}`);
 </script>
 
 <svelte:head>
@@ -46,22 +52,22 @@
 		<p class="erreur" class:masque={!message} role="alert">{message}</p>
 		<p class="resume">
 			<span>Votre plage, <strong>{plage}</strong>.</span>
-			<a href="/remplacements/court">Modifier<span class="masque">{' la plage'}</span></a>
+			<a href={versPlage}>Modifier<span class="masque">{' la plage'}</span></a>
 		</p>
 		<form method="GET" class="carte" data-sveltekit-reset="false">
 			<input type="hidden" name="debut" value={data.plage.debut} />
 			<input type="hidden" name="duree" value={data.duree} />
 			<input type="hidden" name="qui" value="1" />
-			<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} choisis={data.choisis.map((c) => c.id)} multiple recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" sur="ces heures" />
-			{#if data.choisis.length > 0}
-				<div class="recap-choisis">
-					{#each phrasesChoisis(data.choisis, plage, true) as phrase, i (i)}<p class:fort={i === 0}>{phrase}</p>{/each}
+			<ListeCollegues collegues={data.candidats} name="pour" choisi={data.pour === 'tous' ? 'tous' : (data.pour?.id ?? null)} choisis={data.choisis.map((c) => c.id)} multiple recherche={data.recherche} etape="qui" tous={data.candidats.length} legende="Qui prévenir ?" sur="ces heures" court bind:selection />
+			{#if coches.length > 0}
+				<div class="recap-choisis" aria-live="polite">
+					{#each phrasesChoisis(coches, plage, true) as phrase, i (i)}<p class:fort={i === 0}>{phrase}</p>{/each}
 				</div>
 			{/if}
 			<Champ id="mot" name="mot" libelle="Un mot pour vos collègues (facultatif)" maxlength={200} lignes={2} valeur={data.mot} />
 			<div class="boutons">
 				<Bouton type="submit" formmethod="post">Envoyer la demande</Bouton>
-				<a class="bouton-lien" href="/remplacements/court">Retour</a>
+				<a class="bouton-lien" href={versPlage}>Retour</a>
 			</div>
 		</form>
 	{:else if data.debuts.length === 0}
@@ -72,7 +78,7 @@
 			<Choix id="debut" libelle="Début" name="debut" {options} bind:valeur={debut} requis />
 			<ChoixRadio id="duree" legende="Durée" name="duree" options={durees} bind:valeur={duree} />
 			<p class="recap" aria-live="polite">{recap}</p>
-			<Champ id="mot" name="mot" libelle="Un mot pour vos collègues (facultatif)" maxlength={200} lignes={2} />
+			<Champ id="mot" name="mot" libelle="Un mot pour vos collègues (facultatif)" maxlength={200} lignes={2} valeur={data.mot ?? ''} />
 			<div class="boutons">
 				<Bouton type="submit">Envoyer la demande</Bouton>
 				<Bouton type="submit" variante="secondaire" formmethod="get" name="etape" value="qui">Choisir à qui l’envoyer</Bouton>

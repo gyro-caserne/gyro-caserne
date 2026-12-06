@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const qui = (q.get('etape') === 'qui' || aptes) && MOMENT.test(debut);
 	const lu = await ouRefus(pourDemanderCourt(locals.base, acteur, maintenantParis().slice(0, 16), centre.astreinte, qui ? { debut, duree: duree(q.get('duree')) } : null), 'Réservé aux agents du centre.');
 	const { pour, choisis } = lirePour(q.getAll('pour'), lu.candidats, aptes);
-	return { ...lu, etape: lu.plage ? ('qui' as const) : ('plage' as const), duree: duree(q.get('duree')), pour: pour ?? (choisis.length > 0 ? null : 'tous'), choisis, recherche: q.get('q') ?? '', mot: q.get('mot') ?? '', message: qui && !lu.plage ? 'Ce début n’est plus possible. Choisissez de nouveau.' : null };
+	return { ...lu, debut, etape: lu.plage ? ('qui' as const) : ('plage' as const), duree: duree(q.get('duree')), pour: pour ?? (choisis.length > 0 ? null : 'tous'), choisis, recherche: q.get('q') ?? '', mot: q.get('mot') ?? '', message: qui && !lu.plage ? 'Ce début n’est plus possible. Choisissez de nouveau.' : null };
 };
 
 export const actions: Actions = {

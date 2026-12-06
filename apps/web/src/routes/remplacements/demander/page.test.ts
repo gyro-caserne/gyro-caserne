@@ -115,6 +115,12 @@ describe('Me faire remplacer : parcours guidé', () => {
 		expect(coches).toMatch(/<input type="checkbox" name="pour" value="2" checked/);
 		expect(coches).not.toMatch(/name="pour" value="tous" checked/);
 		expect(coches).toMatch(/aria-live="polite">2 collègues cochés\.</);
+		// Sans JavaScript, Entrée dans la recherche envoie la loupe : elle vient avant le raccourci.
+		expect(html.indexOf('class="loupe')).toBeLessThan(html.indexOf('value="aptes"'));
+		expect(html).toContain('Pour prévenir tout le monde, décochez les collègues. Une case cochée l’emporte.');
+		// Le plafond, dit dès qu'il est atteint.
+		const cinquante = Array.from({ length: 50 }, (_, i) => ({ ...chloe, id: 100 + i }));
+		expect(page({ etape: 'qui', semaine, choisies: [nuit], candidats: cinquante, choisis: cinquante })).toContain('50 collègues cochés, le plus possible. Pour en prévenir davantage, choisissez « Tout le monde ».');
 		// Personne à qui rien ne manque : pas de raccourci.
 		expect(page({ etape: 'qui', semaine, choisies: [nuit], candidats: [bruno] })).not.toContain('Cocher ceux qui ont mes aptitudes');
 	});

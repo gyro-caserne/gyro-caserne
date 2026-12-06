@@ -94,11 +94,16 @@ export const noms = (liste: { prenom: string; nom: string }[]) => {
 
 // Le récapitulatif d'une demande à des collègues cochés, avant l'envoi. `quand` : ses périodes, dites en phrase.
 // `court` : quelques heures, conclu dès l'acceptation (le chef peut refuser jusqu'au début).
+// Un seul : la phrase d'un collègue précis.
 export function phrasesChoisis(choisis: { prenom: string; nom: string; manque: string[] }[], quand: string, court = false): string[] {
 	const sansAptitude = choisis.filter((c) => c.manque.length > 0);
+	const chef = court ? 'est prévenu et peut refuser jusqu’au début' : 'devra valider';
+	const [seul] = choisis;
+	if (choisis.length === 1 && seul)
+		return [`Vous demandez à ${nom(seul)} de vous remplacer ${quand}.`, `${seul.prenom} doit accepter.`, seul.manque.length > 0 ? `Il lui manque ${seul.manque.join(', ')}. Votre chef de garde ${chef}.` : 'Votre chef de garde sera informé quand il aura accepté.'];
 	return [
 		`Vous demandez à ${pluriel(choisis.length, 'collègue')} de vous remplacer ${quand}.`,
 		`${noms(choisis)}. Le premier qui accepte vous remplace.`,
-		sansAptitude.length > 0 ? `Il manque une de vos aptitudes contrôlées à ${noms(sansAptitude)}. Si l’un d’eux accepte, votre chef de garde ${court ? 'est prévenu et peut refuser jusqu’au début' : 'devra valider'}.` : 'Votre chef de garde sera informé dès qu’un collègue accepte.'
+		sansAptitude.length > 0 ? `Il manque une de vos aptitudes contrôlées à ${noms(sansAptitude)}. Si l’un d’eux accepte, votre chef de garde ${chef}.` : 'Votre chef de garde sera informé dès qu’un collègue accepte.'
 	];
 }
