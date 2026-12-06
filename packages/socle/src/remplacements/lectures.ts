@@ -113,7 +113,8 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 		etat: d.etat,
 		demandeur: qui(d.demandeurId)!,
 		cible: qui(d.cibleId),
-		choisis: idsChoisis(d).map((id) => qui(id)!),
+		// Les noms des cochés : au demandeur et aux chefs qui valident, pas aux cochés entre eux.
+		choisis: d.demandeurId === moi || estValideur ? idsChoisis(d).map((id) => qui(id)!) : [],
 		remplacant: qui(d.remplacantId),
 		periodes,
 		periodesCible,

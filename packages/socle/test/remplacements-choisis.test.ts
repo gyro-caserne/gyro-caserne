@@ -11,7 +11,9 @@ import { remplacementsDuMoment } from '../src/remplacements/moment.ts';
 import { demandeVue, pourDemanderCourt, remplacementsDe } from '../src/remplacements/lectures.ts';
 import { prendrePartie } from '../src/remplacements/partage.ts';
 import { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, ouvrirATous, refuserDemande, refuserValidation } from '../src/remplacements/demandes.ts';
-import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, journal, personne, profil, responsabilite } from '../src/schema.ts';
+import { abonnementPush, affectationEquipe, aptitude, aptitudeAgent, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, envoiPush, equipe, gardeArmement, journal, personne, profil, responsabilite } from '../src/schema.ts';
+import { remplacementsAuDepart } from '../src/remplacements/depart.ts';
+import { enregistrerFete } from '../src/planning/fetes.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const reglage = centreExemple.astreinte;
@@ -229,6 +231,71 @@ describe('plusieurs collègues cochés : ensuite', () => {
 	});
 });
 
+describe('plusieurs collègues cochés : parties, départ, fête, armement (review)', () => {
+	const parties = async (base: Awaited<ReturnType<typeof jeu>>['base'], id: number) => (await base.select().from(demandeRemplacement)).filter((x) => x.origineId === id);
+
+	it('une partie en cours : le refus des derniers cochés ne la fait pas passer « refusée » ; la partie rendue revient au reste, puis refusée', async () => {
+		const { base, n, chloe, bruno, aBrunoEtChloe, demande, avisDe } = await jeu();
+		const id = await aBrunoEtChloe();
+		await prendrePartie(base, chloe, id, { debut: '2026-11-09T18:00', fin: '2026-11-09T22:00' }, maintenant, reglage);
+		await refuserDemande(base, bruno, id, maintenant, reglage);
+		await refuserDemande(base, chloe, id, maintenant, reglage);
+		expect(await demande(id)).toMatchObject({ etat: 'attente', periodes: JSON.stringify([{ debut: '2026-11-09T22:00', fin: '2026-11-10T06:00' }]) });
+		expect(await avisDe(n.alice)).not.toContain('refusee');
+		const [partie] = await parties(base, id);
+		await desister(base, chloe, partie!.id, maintenant, reglage);
+		// Les heures rendues reviennent au reste ; plus aucun coché ni partie : refusée, le demandeur peut l'ouvrir à tous.
+		expect(await demande(id)).toMatchObject({ etat: 'refusee', periodes: JSON.stringify([nuitLundi9]) });
+		expect((await demande(partie!.id)).etat).toBe('annulee');
+	});
+
+	it('une partie rendue alors que d’autres cochés restent : la demande repart en attente', async () => {
+		const { base, chloe, aBrunoEtChloe, demande } = await jeu();
+		const id = await aBrunoEtChloe();
+		await prendrePartie(base, chloe, id, { debut: '2026-11-09T18:00', fin: '2026-11-09T22:00' }, maintenant, reglage);
+		const [partie] = await parties(base, id);
+		await desister(base, chloe, partie!.id, maintenant, reglage);
+		expect((await demande(id)).etat).toBe('attente');
+	});
+
+	it('départ du remplaçant, dernier coché : refusée ; départ du demandeur : annulée', async () => {
+		const { base, n, chloe, bruno, aBrunoEtChloe, demande } = await jeu();
+		const id = await aBrunoEtChloe();
+		await refuserDemande(base, bruno, id, maintenant, reglage);
+		await accepterDemande(base, chloe, id, maintenant, reglage);
+		await base.batch((await remplacementsAuDepart(base, n.chloe, maintenant)) as never);
+		expect(await demande(id)).toMatchObject({ etat: 'refusee', remplacantId: null });
+		// Un autre coché reste : elle repart en attente.
+		const deux = await aBrunoEtChloe([nuitMardi10]);
+		await accepterDemande(base, bruno, deux, maintenant, reglage);
+		await base.batch((await remplacementsAuDepart(base, n.bruno, maintenant)) as never);
+		expect((await demande(deux)).etat).toBe('attente');
+		const trois = await aBrunoEtChloe([{ debut: '2026-11-12T18:00', fin: '2026-11-13T06:00' }]);
+		await base.batch((await remplacementsAuDepart(base, n.alice, maintenant)) as never);
+		expect((await demande(trois)).etat).toBe('annulee');
+	});
+
+	it('une fête du centre qui ôte l’astreinte : la demande à des cochés est annulée', async () => {
+		const { base, chef, aBrunoEtChloe, demande } = await jeu();
+		const id = await aBrunoEtChloe();
+		const equipe2 = (await base.select().from(equipe).orderBy(equipe.ordreRotation))[1]!.id;
+		await enregistrerFete(base, chef, { nom: 'Loto', debut: '2026-11-09T18:00', fin: '2026-11-10T06:00', equipeId: equipe2 }, maintenant, reglage, true);
+		expect(await demande(id)).toMatchObject({ etat: 'annulee', motif: 'Fête du centre' });
+	});
+
+	it('armement : recalculé quand un coché prend une partie, puis se désiste', async () => {
+		const { base, alice, chloe, n } = await jeu();
+		const quand = '2026-11-05T10:00';
+		const id = await demanderRemplacement(base, alice, { periodes: [nuitLundi9], choisis: [n.bruno, n.chloe] }, quand, reglage);
+		const morceaux = async () => (await base.select().from(gardeArmement).where(eq(gardeArmement.tranche, nuitLundi9.debut))).map((x) => x.debut).sort();
+		await prendrePartie(base, chloe, id, { debut: '2026-11-09T22:00', fin: '2026-11-10T02:00' }, quand, reglage);
+		expect(await morceaux()).toEqual(['2026-11-09T18:00', '2026-11-09T22:00', '2026-11-10T02:00']);
+		const [partie] = await parties(base, id);
+		await desister(base, chloe, partie!.id, quand, reglage);
+		expect(await morceaux()).toEqual(['2026-11-09T18:00']);
+	});
+});
+
 describe('plusieurs collègues cochés : la page de la demande', () => {
 	it('le demandeur voit les cochés, ceux qui ont refusé, et combien d’autres sont libres', async () => {
 		const { base, n, alice, bruno, aBrunoEtChloe } = await jeu();
@@ -244,6 +311,10 @@ describe('plusieurs collègues cochés : la page de la demande', () => {
 		// Un coché ne voit ni les autres refus ni les autres libres.
 		const deChloe = await demandeVue(base, { type: 'personne', id: n.chloe }, id, maintenant, reglage);
 		expect('demande' in deChloe && [deChloe.refuses, deChloe.autresLibres]).toEqual([[], 0]);
+		// Ni les noms des autres cochés ; le chef de garde, lui, les voit.
+		expect('demande' in deChloe && deChloe.demande?.choisis).toEqual([]);
+		const deLElodie = await demandeVue(base, { type: 'personne', id: n.elodie }, id, maintenant, reglage);
+		expect('demande' in deLElodie && deLElodie.demande?.choisis.map((q) => q.prenom)).toEqual(['Bruno', 'Chloe']);
 	});
 });
 
@@ -276,9 +347,18 @@ describe('plusieurs collègues cochés : quelques heures aujourd’hui', () => {
 	});
 
 	it('un seul coché : une demande à ce seul collègue', async () => {
-		const { base, n, alice, demande, destinataires } = await jeu();
+		const { base, n, alice, demande, destinataires, avisDe } = await jeu();
 		const id = await demanderRemplacementCourt(base, alice, { debut: '2026-11-09T20:00', duree: 2, choisis: [n.chloe] }, soir, reglage);
 		expect(await demande(id)).toMatchObject({ cibleId: n.chloe, choisis: null });
 		expect(await destinataires(id)).toEqual([n.chloe]);
+		// Il refuse : refusée, le demandeur prévenu, il peut l'ouvrir à tous.
+		await refuserDemande(base, { type: 'personne', id: n.chloe }, id, soir, reglage);
+		expect((await demande(id)).etat).toBe('refusee');
+		expect(await avisDe(n.alice)).toEqual(['refusee']);
+		const vue = await demandeVue(base, alice, id, soir, reglage);
+		expect('demande' in vue && vue.demande?.gestes.ouvrir).toBe(true);
+		await ouvrirATous(base, alice, id, soir, reglage);
+		expect(await demande(id)).toMatchObject({ etat: 'attente', cibleId: null });
+		expect(await destinataires(id)).toEqual([n.chef, n.bruno, n.chloe].sort());
 	});
 });

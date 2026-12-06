@@ -45,7 +45,10 @@ export async function remplacementsAuDepart(base: Base, personneId: number, main
 			.update(demandeRemplacement)
 			.set({
 				// Une partie que la demande d'origine n'a pas pu reprendre (elle a changé entre-temps, ou elle est annulée) : annulée, son remplaçant gardé.
-				etat: sql`case when ${demandeRemplacement.origineId} is not null then 'annulee' when ${demandeRemplacement.genre} = 'remplacement' and ${demandeRemplacement.cibleId} is null then 'attente' else 'refusee' end`,
+				// Envoyée à des collègues cochés dont aucun autre ne reste : « refusée », comme après un refus (demandes.ts).
+				etat: sql`case when ${demandeRemplacement.origineId} is not null then 'annulee'
+					when ${demandeRemplacement.choisis} is not null and not exists (select 1 from destinataire_remplacement x where x.demande_id = ${demandeRemplacement.id} and x.refuse_le is null and x.personne_id <> ${personneId}) then 'refusee'
+					when ${demandeRemplacement.genre} = 'remplacement' and ${demandeRemplacement.cibleId} is null then 'attente' else 'refusee' end`,
 				remplacantId: sql`case when ${demandeRemplacement.origineId} is not null then ${demandeRemplacement.remplacantId} end`,
 				manque: null,
 				accepteeLe: null,

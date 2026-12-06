@@ -488,8 +488,10 @@ export async function refuserDemande(base: Base, acteur: Acteur, id: number, mai
 		.set({ refuseLe: maintenant })
 		.where(and(eq(destinataireRemplacement.demandeId, id), eq(destinataireRemplacement.personneId, moi)));
 	if (d.choisis !== null && d.etat === 'attente') {
-		// Vérifié à l'écriture : deux refus à la même minute, un seul la fait passer « refusée ».
-		const plusPersonne = sql`not exists (select 1 from ${destinataireRemplacement} where ${destinataireRemplacement.demandeId} = ${id} and ${destinataireRemplacement.refuseLe} is null)`;
+		// Vérifié à l'écriture : deux refus à la même minute, un seul la fait passer « refusée ». Une partie en cours la garde ouverte :
+		// ses heures doivent pouvoir revenir au reste si elle se libère (partage.ts).
+		const plusPersonne = sql`not exists (select 1 from ${destinataireRemplacement} where ${destinataireRemplacement.demandeId} = ${id} and ${destinataireRemplacement.refuseLe} is null)
+			and not exists (select 1 from demande_remplacement c where c.origine_id = ${id} and c.etat in ('a_valider', 'conclue'))`;
 		const si = decidee(id, 'refusee', maintenant, moi);
 		await base.batch([
 			ecarter,
