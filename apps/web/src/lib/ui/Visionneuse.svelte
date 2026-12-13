@@ -2,13 +2,16 @@
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { glisserPermis, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+	import { ouvrirPdf, pagesAGarder, type DocumentPdf } from '#lib/murs/visionner-pdf.ts';
+	import { adresseDeTelechargement, glisserPermis, moyenDeTelecharger, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
-	// Des photos en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
-	// un appui sur un lien marqué `data-visionneuse` l'ouvre, avec les autres photos de sa galerie. Sans JavaScript, le lien mène à la photo.
+	// Des photos ou un PDF en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
+	// un appui sur un lien marqué `data-visionneuse` l'ouvre, avec les autres photos de sa galerie ; sur un lien `data-pdf`, avec les pages du PDF.
+	// Sans JavaScript, le lien mène au fichier.
 	// L'ouverture ajoute un seul pas à l'historique pour toute la visite : le retour du téléphone la ferme, et chaque fermeture revient de ce pas.
 	let fenetre: HTMLDialogElement;
 	let fermerBouton: HTMLButtonElement;
+	let bande = $state<HTMLElement>();
 	// Les liens de la galerie sur la page : le focus revient à celui de la photo regardée en dernier.
 	let liens: HTMLElement[] = [];
 	// Déjà en train de fermer : un second appui ne doit pas reculer encore (on quitterait la page, et l'appli sur iPhone).
@@ -16,7 +19,12 @@
 	// Le contour de focus ne se montre qu'au clavier : ni à l'ouverture au doigt, ni au retour sur la photo.
 	let auClavier = $state(false);
 	const visite = $derived(page.state.photo ?? null);
-	const photos = $derived(visite?.photos ?? []);
+	const pdf = $derived(page.state.pdf ?? null);
+	// Les pages du PDF, dessinées au fil de la lecture : une adresse vide tant qu'elle ne l'est pas, ou plus.
+	let pages = $state<{ src: string; alt: string }[]>([]);
+	let etatPdf = $state<'chargement' | 'pret' | 'echec'>('chargement');
+	let avis = $state('');
+	const photos = $derived(pdf ? pages : (visite?.photos ?? []));
 	let courant = $state(untrack(() => page.state.photo?.index ?? 0));
 
 	// Le doigt posé : son départ ; l'axe est choisi au premier vrai mouvement, puis la photo le suit.
@@ -33,26 +41,28 @@
 	// Avant SvelteKit (phase de capture) : le lien ne doit pas être suivi.
 	const appui = (e: MouseEvent) => {
 		const vue = photoVisee(e);
-		if (!vue) return;
+		const lu = vue ? null : pdfVise(e);
+		if (!vue && !lu) return;
 		e.preventDefault();
-		liens = vue.liens as unknown as HTMLElement[];
+		liens = (vue ? vue.liens : [lu!.lien]) as unknown as HTMLElement[];
 		// Un clic sans pointeur (detail 0) vient du clavier.
 		auClavier = e.detail === 0;
 		// L'adresse entière : '' perdrait le fragment (#publication-…), et la fermeture ne reviendrait pas à la même adresse.
-		pushState(location.href, { photo: { photos: vue.photos, index: vue.index } });
+		pushState(location.href, vue ? { photo: { photos: vue.photos, index: vue.index } } : { pdf: lu!.pdf });
 	};
 	$effect(() => {
-		if (visite && !fenetre.open) {
+		if ((visite || pdf) && !fenetre.open) {
 			ferme = false;
-			courant = visite.index;
+			courant = visite?.index ?? 0;
 			dx = dy = 0;
+			if (pdf) untrack(() => void charger(pdf));
 			fenetre.showModal();
 			fermerBouton.blur();
 			focaliser(fermerBouton);
-		} else if (!visite && fenetre.open) fenetre.close();
+		} else if (!visite && !pdf && fenetre.open) fenetre.close();
 	});
 	const fermer = () => {
-		if (!page.state.photo) return fenetre.close();
+		if (!page.state.photo && !page.state.pdf) return fenetre.close();
 		if (ferme) return;
 		ferme = true;
 		history.back();
@@ -70,14 +80,114 @@
 		if (e.key === 'ArrowLeft') aller(courant - 1);
 		else if (e.key === 'ArrowRight') aller(courant + 1);
 	};
-	// Un appui hors de la photo et des boutons ferme.
+	// Un appui hors de la photo, des boutons et du message ferme.
 	const toucher = (e: MouseEvent) => {
 		if (vientDeGlisser) return void (vientDeGlisser = false);
-		if (!(e.target as Element).closest('img, button, .galerie-position')) fermer();
+		if (!(e.target as Element).closest('img, button, a, .galerie-position, .visionneuse-etat')) fermer();
 	};
 	const fermee = () => {
+		oublierPdf();
 		focaliser(liens[courant] ?? liens[0]);
 		liens = [];
+	};
+
+	// Le PDF : lu une fois (gardé pour « Télécharger »), ouvert par pdf.js, puis dessiné page par page.
+	// Un jeton par ouverture : ce qui arrive d'une visite déjà fermée est jeté.
+	let jeton = 0;
+	let documentPdf: DocumentPdf | null = null;
+	let fichier: File | null = null;
+	let minuteur: ReturnType<typeof setTimeout> | undefined;
+	let fileDeDessin = Promise.resolve();
+	const enCours = new Set<number>();
+	// Au-delà, on le dit ; s'il arrive plus tard, il s'affiche quand même.
+	const DELAI = 15_000;
+
+	async function charger(v: { src: string; nom: string }) {
+		const moi = ++jeton;
+		etatPdf = 'chargement';
+		minuteur = setTimeout(() => {
+			if (moi === jeton && etatPdf === 'chargement') etatPdf = 'echec';
+		}, DELAI);
+		try {
+			const reponse = await fetch(v.src);
+			if (!reponse.ok) throw new Error(`PDF ${reponse.status}`);
+			const octets = new Uint8Array(await reponse.arrayBuffer());
+			if (moi !== jeton) return;
+			// Une copie : pdf.js garde les octets qu'on lui donne.
+			fichier = new File([octets], `${v.nom}.pdf`, { type: 'application/pdf' });
+			const ouvert = await ouvrirPdf(octets);
+			if (moi !== jeton) return void ouvert.fermer();
+			documentPdf = ouvert;
+			pages = Array.from({ length: ouvert.total }, (_, i) => ({ src: '', alt: `Page ${i + 1} sur ${ouvert.total}` }));
+			etatPdf = 'pret';
+		} catch {
+			if (moi === jeton) etatPdf = 'echec';
+		}
+	}
+
+	// La page vue et ses voisines, dessinées l'une après l'autre ; les autres libérées.
+	$effect(() => {
+		if (pdf && etatPdf === 'pret') {
+			const vue = courant;
+			untrack(() => dessinerAutour(vue));
+		}
+	});
+	function dessinerAutour(vue: number) {
+		const garder = pagesAGarder(vue, pages.length);
+		pages.forEach((p, i) => {
+			if (p.src && !garder.includes(i)) {
+				URL.revokeObjectURL(p.src);
+				p.src = '';
+			}
+		});
+		for (const i of garder) {
+			if (pages[i]!.src || enCours.has(i)) continue;
+			enCours.add(i);
+			fileDeDessin = fileDeDessin.then(() => dessiner(i));
+		}
+	}
+	async function dessiner(i: number) {
+		const moi = jeton;
+		const encore = () => moi === jeton && pagesAGarder(courant, pages.length).includes(i);
+		try {
+			if (!documentPdf || !encore()) return;
+			const image = await documentPdf.dessiner(i, cadreDePage(), devicePixelRatio);
+			if (encore() && !pages[i]!.src) pages[i]!.src = URL.createObjectURL(image);
+		} catch {
+			if (moi === jeton) etatPdf = 'echec';
+		} finally {
+			if (moi === jeton) enCours.delete(i);
+		}
+	}
+	// La place d'une page à l'écran, sous les boutons.
+	function cadreDePage() {
+		const li = bande?.querySelector('li');
+		if (!li) return { largeur: innerWidth, hauteur: innerHeight };
+		const s = getComputedStyle(li);
+		const px = (v: string) => parseFloat(v) || 0;
+		return { largeur: li.clientWidth - px(s.paddingLeft) - px(s.paddingRight), hauteur: li.clientHeight - px(s.paddingTop) - px(s.paddingBottom) };
+	}
+	function oublierPdf() {
+		jeton++;
+		clearTimeout(minuteur);
+		enCours.clear();
+		for (const p of pages) if (p.src) URL.revokeObjectURL(p.src);
+		pages = [];
+		void documentPdf?.fermer();
+		documentPdf = null;
+		fichier = null;
+		avis = '';
+	}
+
+	// Sur iPhone, appli installée : le partage du fichier, jamais un téléchargement sans retour. Ailleurs, le lien fait le reste.
+	const telecharger = (e: MouseEvent) => {
+		if (moyenDeTelecharger(navigator as Navigator & { standalone?: boolean }) !== 'partage') return;
+		e.preventDefault();
+		if (!fichier) return void (avis = 'Le fichier n’est pas encore prêt. Réessayez dans un instant.');
+		if (!navigator.canShare({ files: [fichier] })) return void (avis = 'Ce téléphone ne peut pas l’enregistrer depuis l’appli. Ouvrez Gyro Caserne dans Safari pour le télécharger.');
+		avis = '';
+		// Partage annulé : rien à dire.
+		navigator.share({ files: [fichier], title: pdf?.nom }).catch(() => {});
 	};
 
 	// Le glisser en cours s'arrête là, sans changer de photo.
@@ -90,7 +200,7 @@
 	const poser = (e: PointerEvent) => {
 		// Un second doigt : c'est un pincement, pas un glisser.
 		if (!e.isPrimary) return annulerGlisser();
-		if (e.button !== 0 || (e.target as Element).closest('button') || !glisserPermis(visualViewport?.scale)) return;
+		if (e.button !== 0 || (e.target as Element).closest('button, a') || !glisserPermis(visualViewport?.scale)) return;
 		depart = { x: e.clientX, y: e.clientY };
 		axe = null;
 	};
@@ -122,33 +232,48 @@
 		else if (sens === 'precedente') aller(courant - 1);
 		dx = dy = 0;
 	};
+	const chose = $derived(pdf ? 'Page' : 'Photo');
+	const message = $derived(
+		!pdf ? '' : avis || (etatPdf === 'echec' ? 'Ce PDF ne s’affiche pas ici. Pour le lire, appuyez sur Télécharger.' : etatPdf === 'chargement' || !pages[courant]?.src ? 'Chargement du PDF…' : '')
+	);
 </script>
 
 <svelte:document onclickcapture={appui} />
 
 <!-- Le clic vise le fond ; au clavier, Échap ou « Fermer ». -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label="Image en grand" bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche} onpointerdown={() => {
+<dialog class="visionneuse" class:au-doigt={!auClavier} aria-label={pdf ? `${pdf.nom}, PDF` : 'Image en grand'} bind:this={fenetre} oncancel={annuler} onclose={fermee} onclick={toucher} onkeydown={touche} onpointerdown={() => {
 		auClavier = false;
 		vientDeGlisser = false;
 	}}>
 	<!-- Glisser à gauche ou à droite change de photo ; vers le bas, ferme. -->
 	<div class="galerie-cadre" onpointerdown={poser} onpointermove={bouger} onpointerup={lever} onpointercancel={lever} role="presentation">
-		{#if visite}
-			<ul class="galerie-bande" class:galerie-glisse={glisse} style:transform="translate3d(calc({-courant * 100}% + {dx}px), {dy}px, 0)">
-				{#each photos as photo, i (photo.src)}
-					<li class="galerie-photo" aria-hidden={i === courant ? undefined : 'true'} inert={i !== courant}><img src={photo.src} alt={photo.alt} draggable="false" /></li>
+		{#if visite || pdf}
+			<ul class="galerie-bande" class:galerie-glisse={glisse} bind:this={bande} style:transform="translate3d(calc({-courant * 100}% + {dx}px), {dy}px, 0)">
+				{#each photos as photo, i (i)}
+					<li class="galerie-photo" aria-hidden={i === courant ? undefined : 'true'} inert={i !== courant}>{#if photo.src}<img src={photo.src} alt={photo.alt} draggable="false" />{/if}</li>
 				{/each}
 			</ul>
 		{/if}
 	</div>
+	{#if pdf}
+		<!-- Toujours présent : le changement de texte est annoncé. -->
+		<p class="visionneuse-etat" class:vide={!message} role="status">{message}</p>
+	{/if}
+	{#if photos.length > 1 || (pdf && photos.length > 0)}
+		<p class="galerie-position" aria-live="polite"><span class="masque">{`${chose} `}</span>{courant + 1} sur {photos.length}</p>
+	{/if}
 	{#if photos.length > 1}
-		<p class="galerie-position" aria-live="polite"><span class="masque">{'Photo '}</span>{courant + 1} sur {photos.length}</p>
 		<button type="button" class="galerie-fleche galerie-precedente" aria-disabled={courant === 0} onclick={() => aller(courant - 1)}
-			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg><span class="masque">Photo précédente</span></button
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg><span class="masque">{chose} précédente</span></button
 		>
 		<button type="button" class="galerie-fleche galerie-suivante" aria-disabled={courant === photos.length - 1} onclick={() => aller(courant + 1)}
-			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg><span class="masque">Photo suivante</span></button
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg><span class="masque">{chose} suivante</span></button
+		>
+	{/if}
+	{#if pdf}
+		<a class="telecharger" href={adresseDeTelechargement(pdf.src)} download="{pdf.nom}.pdf" onclick={telecharger}
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Télécharger</a
 		>
 	{/if}
 	<button type="button" class="fermer" bind:this={fermerBouton} onclick={fermer}
@@ -259,8 +384,46 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
+	/* « Télécharger », en haut à gauche, face à « Fermer ». */
+	.telecharger {
+		position: absolute;
+		top: calc(var(--espace-8) + env(safe-area-inset-top));
+		left: var(--espace-8);
+		min-height: var(--cible);
+		display: inline-flex;
+		align-items: center;
+		gap: var(--espace-8);
+		padding: 0 var(--espace-12);
+		box-sizing: border-box;
+		border: 1px solid color-mix(in srgb, var(--encre-photo) 40%, transparent);
+		border-radius: var(--rayon-bouton);
+		background: var(--voile-photo);
+		color: var(--encre-photo);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	/* « Chargement du PDF… » ou l'échec, au milieu, immobile. Vide, il reste là pour annoncer la suite. */
+	.visionneuse-etat {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		translate: -50% -50%;
+		width: max-content;
+		max-width: calc(100% - 2 * var(--espace-16));
+		box-sizing: border-box;
+		margin: 0;
+		padding: var(--espace-12) var(--espace-16);
+		border-radius: var(--rayon-bouton);
+		background: var(--voile-photo);
+		text-align: center;
+	}
+	.visionneuse-etat.vide {
+		padding: 0;
+		background: none;
+	}
 	.fermer:focus-visible,
-	.galerie-fleche:focus-visible {
+	.galerie-fleche:focus-visible,
+	.telecharger:focus-visible {
 		outline: 3px solid var(--entete-focus);
 		outline-offset: 2px;
 	}

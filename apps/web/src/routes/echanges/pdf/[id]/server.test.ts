@@ -7,8 +7,7 @@ import { GET } from './+server';
 import { GET as apercu } from './apercu/+server';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const appeler = (get: unknown, locals: unknown, id: number | string, recherche = '') =>
-	(get as any)({ locals, params: { id: String(id) }, url: new URL(`http://localhost/echanges/pdf/${id}${recherche}`) });
+const appeler = (get: unknown, locals: unknown, id: number | string, recherche = '') => (get as any)({ locals, params: { id: String(id) }, url: new URL(`http://localhost/echanges/pdf/${id}${recherche}`) });
 
 const fichierPdf = () => {
 	const o = new Uint8Array(1200);
