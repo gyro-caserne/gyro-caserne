@@ -10,7 +10,7 @@
 	import { clotureParDefaut } from '#lib/aujourdhui.ts';
 	import { phraseAudience } from '#lib/murs/phrases.ts';
 	import { lirePdfSansEchec } from '#lib/murs/apercu-pdf.ts';
-	import { trierFichiers } from '#lib/murs/fichiers.ts';
+	import { copieEnMemoire, trierFichiers } from '#lib/murs/fichiers.ts';
 	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
 	import ChampMentions from './ChampMentions.svelte';
@@ -99,7 +99,7 @@
 			for (const [i, f] of photos.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
 			if (pdf) {
 				const { pages, apercu } = await lirePdfSansEchec(pdf);
-				formData.append('pdf', pdf, pdf.name);
+				formData.append('pdf', await copieEnMemoire(pdf), pdf.name);
 				if (apercu) formData.append('pdfApercu', apercu, 'apercu.jpg');
 				if (pages) formData.set('pdfPages', String(pages));
 			}

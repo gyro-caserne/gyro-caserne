@@ -1,13 +1,21 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { detailsPdf, TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
+import { copieEnMemoire, detailsPdf, TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
 import { lirePdf } from './lire-pdf.ts';
 import { lirePdfSansEchec } from './apercu-pdf.ts';
 
 const fichier = (nom: string, type: string, taille = 10) => new File([new Uint8Array(taille)], nom, { type });
 
 describe('les fichiers choisis dans « Publier »', () => {
+	it('le PDF part en copie lue en mémoire, jamais le fichier du téléphone lui-même (Safari le tronque via le service worker)', async () => {
+		const pdf = new File([new Uint8Array([37, 80, 68, 70, 45, 49])], 'note.pdf', { type: 'application/pdf' });
+		const copie = await copieEnMemoire(pdf);
+		expect(copie).not.toBe(pdf);
+		expect(copie.type).toBe('application/pdf');
+		expect([...new Uint8Array(await copie.arrayBuffer())]).toEqual([37, 80, 68, 70, 45, 49]);
+	});
+
 	it('sépare les photos et le PDF, reconnu à son type ou à son extension', () => {
 		const photo = fichier('a.jpg', 'image/jpeg');
 		const note = fichier('Note.PDF', '');
