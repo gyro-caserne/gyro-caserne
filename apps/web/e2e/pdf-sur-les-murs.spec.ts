@@ -26,7 +26,8 @@ test('publier un PDF : carte avec aperçu, nom, pages et poids ; un appui l’ou
 	await page.waitForURL(/\/echanges\/[^/]+#publication-\d+$/);
 
 	const carte = page.locator('article').filter({ hasText: texte }).locator('a.carte-pdf');
-	await expect(carte).toHaveAccessibleName(/^note-de-service, 1 page, 1 Ko, PDF, dans un nouvel onglet$/);
+	// Le navigateur peut ajouter une espace entre deux blocs de la carte (nom, détails) : sans effet à l'écoute.
+	await expect(carte).toHaveAccessibleName(/^note-de-service ?, 1 page, 1 Ko ?, PDF, dans un nouvel onglet$/);
 	await expect(carte).toHaveAttribute('target', '_blank');
 	// L'aperçu de la page 1, fait dans le navigateur par pdf.js (son worker servi par l'appli).
 	const apercu = carte.locator('img');
