@@ -5,19 +5,20 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import type { Base } from './base.ts';
 import { mentionsDe, texteSimple } from './mentions.ts';
 import { estLaNuit, exigerDate, exigerDateHeure, formatDeDate, heureDeParis } from './dates.ts';
-import type { Acteur } from './droits.ts';
-import { DonneeInvalide } from './erreurs.ts';
+import { aLeDroit, aLeDroitAuCentreSql, type Acteur } from './droits.ts';
+import { DonneeInvalide, RefusDroit } from './erreurs.ts';
 import { iconeDuComite, type NomIcone } from './icones.ts';
 import { aLaMessagerie, nombreSignalements, nonLusPour, signalementsPour } from './messagerie.ts';
 import { aTrancherPar } from './reservations-gestion.ts';
 import { nombreAValider } from './reservations.ts';
-import { agentsDuJour, estConvoque, type Convocation, estMembre, exigerMur, lecturesAgents, type CleMur, type ComiteLu } from './murs.ts';
+import { agentsDuJour, estConvoque, type AgentDuJour, type Convocation, estMembre, exigerMur, lecturesAgents, type CleMur, type ComiteLu } from './murs.ts';
+import { voitLeMur } from './mentions-murs.ts';
 import { periodeCourte } from './reservations-calcul.ts';
 import { texteDemande } from './remplacements/tranches.ts';
 import { aRepondrePar, aValiderPar, valideurSql } from './remplacements/compte.ts';
 import { titreAvis } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
-import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, mentionTous, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
+import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, equipeSuivie, membreConversation, mentionTous, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
 
 // Les notifications : le fil de la cloche (publications et commentaires reçus), les appareils abonnés, ce que la personne a coupé,
 // et la file des envois au téléphone. Les destinataires sont ceux qui peuvent lire au moment de l'envoi, jamais l'auteur.
@@ -171,11 +172,9 @@ export async function notifierPublication(base: Base, id: number, maintenant: st
 	const p = lignes[0];
 	if (!p) return;
 	const auteur = idPersonne(p.auteur);
-	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
-		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, p.mur)))
-		.map((x) => x.id);
+	const { lecteurs, voient } = lecteursDe(agentsDuJour([agents, affectations, tenues], aujourdhui), p.mur, auteur);
 	// Une personne mentionnée l'apprend par sa mention, pas deux fois.
-	const mentionnes = destinatairesMentions(p.texte, lecteurs);
+	const mentionnes = destinatairesMentions(p.texte, lecteurs, voient);
 	const ids = lecteurs.filter((x) => !mentionnes.has(x));
 	const auNomDe = comites.find((c) => c.id === p.comiteId);
 	const nomMur = nomDuMur(p.mur, equipes, comites);
@@ -189,12 +188,19 @@ export async function notifierPublication(base: Base, id: number, maintenant: st
 	if (premiere) await base.batch([premiere, ...autres]);
 }
 
-// Les mentions d'un texte publié : à qui elles s'adressent, parmi `lecteurs` (qui voient le mur, sans l'auteur), et comment
-// (1 : nommée, 2 : par @tous). Nommée et comprise dans @tous : nommée.
-function destinatairesMentions(texte: string, lecteurs: number[]): Map<number, 1 | 2> {
+// Les lecteurs prévenus d'un mur (ses membres naturels, le chef de centre et l'adjoint), et tous ceux qui le voient : en plus, le renfort
+// polyvalent sur une équipe qu'il ne suit pas, prévenu seulement quand on le nomme. Jamais l'auteur.
+function lecteursDe(agents: AgentDuJour[], mur: string, auteur: number | null) {
+	const autres = agents.filter((x) => x.id !== auteur);
+	return { lecteurs: autres.filter((x) => x.a.tous || estMembre(x.a, mur)).map((x) => x.id), voient: autres.filter((x) => voitLeMur(x.a, mur)).map((x) => x.id) };
+}
+
+// Les mentions d'un texte publié : à qui elles s'adressent, et comment (1 : nommée, parmi `voient`, qui voient le mur ; 2 : par @tous,
+// parmi `lecteurs`). Nommée et comprise dans @tous : nommée. Ni l'un ni l'autre ne comprend l'auteur.
+function destinatairesMentions(texte: string, lecteurs: number[], voient: number[]): Map<number, 1 | 2> {
 	const { ids, tous } = mentionsDe(texte);
 	const cibles = new Map<number, 1 | 2>();
-	for (const x of ids) if (lecteurs.includes(x)) cibles.set(x, 1);
+	for (const x of ids) if (voient.includes(x)) cibles.set(x, 1);
 	if (tous) for (const x of lecteurs) if (!cibles.has(x)) cibles.set(x, 2);
 	return cibles;
 }
@@ -235,10 +241,9 @@ export async function notifierModification(base: Base, id: number, maintenant: s
 	const p = lignes[0];
 	if (!p) return;
 	const auteur = idPersonne(p.auteur);
-	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
-		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, p.mur)) && !deja.some((d) => d.personneId === x.id))
-		.map((x) => x.id);
-	const [premiere, ...autres] = ecrireMentions(base, destinatairesMentions(p.texte, lecteurs), { id, mur: p.mur, nomMur: nomDuMur(p.mur, equipes, comites) }, null, nomComplet(auteurs[0], p.auteur), p.texte, maintenant);
+	const pasDeja = (x: number) => !deja.some((d) => d.personneId === x);
+	const { lecteurs, voient } = lecteursDe(agentsDuJour([agents, affectations, tenues], aujourdhui), p.mur, auteur);
+	const [premiere, ...autres] = ecrireMentions(base, destinatairesMentions(p.texte, lecteurs.filter(pasDeja), voient.filter(pasDeja)), { id, mur: p.mur, nomMur: nomDuMur(p.mur, equipes, comites) }, null, nomComplet(auteurs[0], p.auteur), p.texte, maintenant);
 	if (premiere) await base.batch([premiere, ...autres]);
 }
 
@@ -298,13 +303,11 @@ export async function notifierCommentaire(base: Base, id: number, maintenant: st
 	const c = lignes[0];
 	if (!c) return;
 	const auteur = idPersonne(c.auteur);
-	const lecteurs = agentsDuJour([agents, affectations, tenues], aujourdhui)
-		.filter((x) => x.id !== auteur && (x.a.tous || estMembre(x.a, c.mur)))
-		.map((x) => x.id);
-	const mentionnes = destinatairesMentions(c.texte, lecteurs);
+	const { lecteurs, voient } = lecteursDe(agentsDuJour([agents, affectations, tenues], aujourdhui), c.mur, auteur);
+	const mentionnes = destinatairesMentions(c.texte, lecteurs, voient);
 	const destinataire = idPersonne(c.destinataire);
 	const nom = nomComplet(auteurs[0], c.auteur);
-	const prevenir = destinataire !== null && c.auteur !== c.destinataire && lecteurs.includes(destinataire) && !mentionnes.has(destinataire);
+	const prevenir = destinataire !== null && c.auteur !== c.destinataire && voient.includes(destinataire) && !mentionnes.has(destinataire);
 	const donnees = { titre: `${nom} a commenté votre publication`, texte: extrait(c.texte), url: `/echanges/${c.mur}/${c.publicationId}`, tag: `commentaires:${c.publicationId}` };
 	const ecritures: BatchItem<'sqlite'>[] = [
 		...(prevenir ? [ecrireFil(base, [destinataire], c.publicationId, id, maintenant), mettreEnFile(base, [destinataire], `mur:${c.mur}`, donnees, maintenant)] : []),
@@ -620,6 +623,20 @@ export async function couper(base: Base, acteur: Acteur, lieu: string, oui: bool
 	await base.insert(coupure).values({ personneId: moi, lieu }).onConflictDoNothing();
 }
 
+// Le renfort polyvalent suit une équipe active (`oui`) : ses murs le font sonner. Ne plus la suivre se fait toujours.
+export async function suivreEquipe(base: Base, acteur: Acteur, equipeId: number, oui: boolean, maintenant: string): Promise<void> {
+	const aujourdhui = exigerDateHeure(maintenant, 'Date');
+	const moi = moiDe(acteur);
+	if (!oui) {
+		await base.delete(equipeSuivie).where(and(eq(equipeSuivie.personneId, moi), eq(equipeSuivie.equipeId, equipeId)));
+		return;
+	}
+	if (!(await aLeDroit(base, acteur, 'RENFORT_POLYVALENT', { type: 'centre' }, aujourdhui))) throw new RefusDroit('RENFORT_POLYVALENT', { type: 'centre' });
+	const [active] = await base.select({ id: equipe.id }).from(equipe).where(and(eq(equipe.id, equipeId), eq(equipe.active, 1)));
+	if (!active) throw new DonneeInvalide('Équipe inconnue');
+	await base.insert(equipeSuivie).values({ personneId: moi, equipeId }).onConflictDoNothing();
+}
+
 export async function estCoupe(base: Base, acteur: Acteur, lieu: string): Promise<boolean> {
 	if (acteur.type !== 'personne') return false;
 	const lignes = await base
@@ -634,23 +651,31 @@ const RANG_MUR: Record<string, number> = { centre: 0, vie: 1, equipe: 2, comite:
 // Moi → Notifications : « tout » coupé ou non, les lieux coupés (murs puis conversations, nommés), le nombre d'appareils ;
 // pour le chef de centre et l'adjoint, s'ils reçoivent les urgences du centre ; pour qui tient un rôle (et peut recevoir des demandes),
 // s'il les reçoit par e-mail (nuls pour les autres). Une requête.
-// `sujets` : pour chaque sujet, s'il sonne au téléphone.
-export async function mesNotifications(base: Base, acteur: Acteur, aujourdhui: string): Promise<{ tout: boolean; coupes: { lieu: string; nom: string }[]; appareils: number; urgences: boolean | null; courriel: boolean | null; sujets: Record<Sujet, boolean> }> {
+// `sujets` : pour chaque sujet, s'il sonne au téléphone. `renfort` : pour le renfort polyvalent, les équipes actives autres que la sienne,
+// et s'il les suit (null pour les autres).
+type EquipeSuivable = { id: number; nom: string; suivie: boolean };
+export async function mesNotifications(
+	base: Base,
+	acteur: Acteur,
+	aujourdhui: string
+): Promise<{ tout: boolean; coupes: { lieu: string; nom: string }[]; appareils: number; urgences: boolean | null; courriel: boolean | null; renfort: EquipeSuivable[] | null; sujets: Record<Sujet, boolean> }> {
 	exigerDate(aujourdhui);
 	const tousLesSujets = (lieux: { lieu: string }[]) => Object.fromEntries(SUJETS.map((x) => [x, !lieux.some((l) => l.lieu === x)])) as Record<Sujet, boolean>;
-	if (acteur.type !== 'personne') return { tout: false, coupes: [], appareils: 0, urgences: null, courriel: null, sujets: tousLesSujets([]) };
+	if (acteur.type !== 'personne') return { tout: false, coupes: [], appareils: 0, urgences: null, courriel: null, renfort: null, sujets: tousLesSujets([]) };
 	const moi = acteur.id;
 	const conversationsCoupees = base
 		.select({ id: sql<number>`cast(substr(${coupure.lieu}, 14) as integer)` })
 		.from(coupure)
 		.where(and(eq(coupure.personneId, moi), sql`${coupure.lieu} like 'conversation:%'`));
-	const [lieux, [appareils], equipes, comites, conversations, autres] = await base.batch([
+	const [lieux, [appareils], equipes, comites, conversations, autres, suivables] = await base.batch([
 		base.select({ lieu: coupure.lieu }).from(coupure).where(eq(coupure.personneId, moi)),
 		base
 			.select({
 				n: count(),
 				chef: sql<number>`${estChefOuAdjointSql(moi, aujourdhui)}`,
-				role: sql<number>`exists (select 1 from attribution a join responsabilite r on r.id = a.responsabilite_id where a.personne_id = ${moi} and r.archivee_le is null and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}))`
+				role: sql<number>`exists (select 1 from attribution a join responsabilite r on r.id = a.responsabilite_id where a.personne_id = ${moi} and r.archivee_le is null and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}))`,
+				// Comme droitsDe : un rôle tenu pour le centre qui donne le renfort polyvalent.
+				polyvalent: sql<number>`${aLeDroitAuCentreSql(sql`${moi}`, 'RENFORT_POLYVALENT', aujourdhui)}`
 			})
 			.from(abonnementPush)
 			.where(eq(abonnementPush.personneId, moi)),
@@ -660,7 +685,17 @@ export async function mesNotifications(base: Base, acteur: Acteur, aujourdhui: s
 			.select({ conversationId: membreConversation.conversationId, prenom: personne.prenom, nom: personne.nom })
 			.from(membreConversation)
 			.innerJoin(personne, eq(personne.id, membreConversation.personneId))
-			.where(and(inArray(membreConversation.conversationId, conversationsCoupees), ne(membreConversation.personneId, moi)))
+			.where(and(inArray(membreConversation.conversationId, conversationsCoupees), ne(membreConversation.personneId, moi))),
+		base
+			.select({
+				id: equipe.id,
+				nom: equipe.nom,
+				suivie: sql<number>`exists (select 1 from ${equipeSuivie} s where s.personne_id = ${moi} and s.equipe_id = ${equipe.id})`,
+				mienne: sql<number>`exists (select 1 from ${affectationEquipe} a where a.personne_id = ${moi} and a.equipe_id = ${equipe.id} and a.debut <= ${aujourdhui} and (a.fin is null or a.fin >= ${aujourdhui}))`
+			})
+			.from(equipe)
+			.where(eq(equipe.active, 1))
+			.orderBy(asc(equipe.ordreRotation))
 	]);
 	const murs = lieux
 		.filter((l) => l.lieu.startsWith('mur:'))
@@ -674,7 +709,10 @@ export async function mesNotifications(base: Base, acteur: Acteur, aujourdhui: s
 			return { lieu: `conversation:${c.id}`, nom: c.type === 'deux' ? `${autre?.prenom ?? ''} ${autre?.nom ?? ''}`.trim() : (c.nom ?? '') };
 		})
 		.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-	return { tout: lieux.some((l) => l.lieu === 'tout'), coupes: [...murs, ...convs], appareils: appareils?.n ?? 0, urgences: appareils?.chef ? !lieux.some((l) => l.lieu === 'urgences') : null, courriel: appareils?.role ? !lieux.some((l) => l.lieu === 'courriel') : null, sujets: tousLesSujets(lieux) };
+	return { tout: lieux.some((l) => l.lieu === 'tout'), coupes: [...murs, ...convs], appareils: appareils?.n ?? 0, urgences: appareils?.chef ? !lieux.some((l) => l.lieu === 'urgences') : null, courriel: appareils?.role ? !lieux.some((l) => l.lieu === 'courriel') : null,
+		renfort: appareils?.polyvalent ? suivables.filter((e) => !e.mienne).map((e) => ({ id: e.id, nom: e.nom, suivie: e.suivie === 1 })) : null,
+		sujets: tousLesSujets(lieux)
+	};
 }
 
 export type Abonnement = { endpoint: string; p256dh: string; auth: string; appareil: string };

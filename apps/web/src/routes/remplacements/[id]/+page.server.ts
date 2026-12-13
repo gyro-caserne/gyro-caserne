@@ -26,7 +26,8 @@ type Evenement = { locals: App.Locals; request: Request; params: { id: string } 
 
 // Après ce geste, la demande peut ne plus regarder l'agent (il l'a refusée, par exemple) : sa page répondrait « refusé ».
 // On le ramène alors à la liste, où le résultat est dit.
-function puisListeSiPlusConcerne(nom: keyof typeof RESULTATS) {
+// « rejoint » vient de la page Rejoindre une garde, pas d’un geste sur une demande.
+function puisListeSiPlusConcerne(nom: Exclude<keyof typeof RESULTATS, 'rejoint'>) {
 	return async (evenement: Evenement) => {
 		const resultat = await gestesRemplacement[nom](evenement);
 		if ('succes' in resultat) {

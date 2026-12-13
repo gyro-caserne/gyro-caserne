@@ -1,13 +1,15 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base.ts';
-import { exigerDateHeure } from '../dates.ts';
 import { aLeDroit, type Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
 import { ligneJournalSi } from '../journal.ts';
 import { mettreEnFile } from '../notifications.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
-import { disponible, lireContexte, valideurs, type Contexte } from '../remplacements/contexte.ts';
-import { chevauche, dePlage, texteTranche } from '../remplacements/tranches.ts';
+import { dAstreinte, lireContexte, morceaux, peutRemplacer, sansEngagement, disponible, valide, valideurs, type Contexte } from '../remplacements/contexte.ts';
+import { chevauche, dePlage, heure, jourEnLettres, reunir, texteTranche, tranchesDe } from '../remplacements/tranches.ts';
+import { exigerDateHeure, existeAParis, instantDeParis } from '../dates.ts';
+import { enVacances } from '../planning/plages.ts';
+import { equipeAuMoment } from '../planning/calendrier.ts';
 import { journal, renfortGarde } from '../schema.ts';
 import { gardesDe } from './calcul.ts';
 import { ACTION_MISE_EN_SERVICE, avisArmementPour, chefsDeLaGarde, ecrituresGardes, urlGarde } from './ecritures.ts';
@@ -137,4 +139,55 @@ export async function retirerRenfort(base: Base, acteur: Acteur, id: number, mai
 		mettreEnFile(base, prevenus, 'remplacements', { titre: 'Renfort retiré', texte, url: urlGarde(r.tranche), tag: `renfort:${id}` }, m, si, 'armement'),
 		...gardesAvec(base, ctx, ctx.renforts.filter((x) => x.id !== id), r, m, si)
 	] as unknown as Parameters<Base['batch']>[0]);
+}
+
+// La garde (tranche d'une équipe d'astreinte) où tombe ce moment, dans les semaines lues.
+function trancheDe(ctx: Contexte, moment: string): (Periode & { equipeId: number }) | undefined {
+	for (const s of ctx.semaines) {
+		const heures = reunir([...s.periodes, ...(s.imposees ?? []).map(({ debut, fin }) => ({ debut, fin }))]);
+		const t = tranchesDe(heures, ctx.reglages(Number(s.debut.slice(0, 4)))).find((x) => x.debut <= moment && moment < x.fin);
+		if (t) return { ...t, equipeId: equipeAuMoment(s, t.debut) };
+	}
+	return undefined;
+}
+
+// Le renfort polyvalent rejoint une garde de n'importe quelle équipe, sans accord : la garde entière, quelques heures ou un créneau
+// à la minute, dans une même garde. Mêmes conditions qu'un renfort ; il compte aussitôt dans les présents, le chef de garde est prévenu.
+export async function rejoindreGarde(base: Base, acteur: Acteur, p: { debut: unknown; fin: unknown }, maintenant: string, reglage: Reglage): Promise<void> {
+	const moi = await exigerAgent(base, acteur, maintenant);
+	if (!(await aLeDroit(base, acteur, 'RENFORT_POLYVALENT', { type: 'centre' }, maintenant.slice(0, 10)))) throw new RefusDroit('RENFORT_POLYVALENT', { type: 'centre' });
+	const m = maintenant.slice(0, 16);
+	const { debut, fin } = p;
+	if (!valide(debut) || !valide(fin)) throw new DonneeInvalide('Indiquez le début et la fin du renfort');
+	if (!existeAParis(debut) || !existeAParis(fin)) throw new DonneeInvalide('Cette heure n’existe pas cette nuit-là (passage à l’heure d’été)');
+	if (fin <= debut) throw new DonneeInvalide('La fin doit venir après le début');
+	if (debut <= m) throw new DonneeInvalide('Choisissez des heures à venir');
+	if (instantDeParis(fin) - instantDeParis(debut) < 3_600_000) throw new DonneeInvalide('Un renfort dure au moins 1 h');
+	const ctx = await lireContexte(base, maintenant, reglage);
+	const tranche = trancheDe(ctx, debut);
+	if (!tranche) throw new DonneeInvalide('Aucune garde à ces heures');
+	if (fin > tranche.fin) throw new DonneeInvalide(`Le renfort doit finir ${jourEnLettres(tranche.fin)} à ${heure(tranche.fin)} au plus tard`);
+	const periode = { debut, fin };
+	// Les mêmes conditions qu'un renfort, dites une à une. Les vacances se voient au jour de chaque morceau (comme un créneau).
+	if (!peutRemplacer(ctx, moi)) throw new DonneeInvalide('Seul un agent opérationnel vient en renfort');
+	if (dAstreinte(ctx, moi, periode)) throw new DonneeInvalide('Vous êtes d’astreinte à ces heures');
+	if (morceaux(ctx, [periode]).some((x) => enVacances(ctx.vacances, moi, x))) throw new DonneeInvalide('Vous êtes en vacances ce jour-là');
+	if (!sansEngagement(ctx, moi, [periode])) throw new DonneeInvalide('Vous êtes déjà engagé à ces heures');
+	if (ctx.renforts.some((r) => r.personneId === moi && (r.etat === 'propose' || r.etat === 'confirme') && chevauche(r, periode))) throw new DonneeInvalide('Vous venez déjà en renfort à ces heures');
+	const par = `personne:${moi}`;
+	const ajoute = sql`exists (select 1 from ${renfortGarde} where ${renfortGarde.personneId} = ${moi} and ${renfortGarde.debut} = ${debut} and ${renfortGarde.creeLe} = ${m} and ${renfortGarde.etat} = 'confirme' and ${renfortGarde.trancheePar} = ${par})`;
+	const prevenus = valideurs(ctx.chefs, tranche.equipeId, moi);
+	const donnees = { titre: 'Renfort annoncé', texte: `${nomDe(ctx, moi)} vient en renfort, ${quand(tranche, periode)}.`, url: urlGarde(tranche.debut) };
+	const ligne = { personneId: moi, debut, fin, tranche: tranche.debut, trancheFin: tranche.fin, equipeId: tranche.equipeId, etat: 'confirme' as const, trancheePar: par };
+	await base.batch([
+		base.insert(renfortGarde).values({ ...ligne, creeLe: m, trancheeLe: m }),
+		ligneJournalSi(base, { acteur: par, action: 'rejoindre_garde', cibleType: 'garde', cibleId: null, details: { debut, fin } }, m, ajoute),
+		...avisArmementPour(base, prevenus, donnees, m, ajoute),
+		mettreEnFile(base, prevenus, 'remplacements', { ...donnees, tag: `renfort:${debut}:${moi}` }, m, ajoute, 'armement'),
+		// Seules les gardes touchées sont refaites.
+		...gardesAvec(base, ctx, [...ctx.renforts, { id: 0, ...ligne }], periode, m, ajoute)
+	] as unknown as Parameters<Base['batch']>[0]).catch((erreur: unknown) => {
+		if (/UNIQUE/i.test(String(erreur instanceof Error ? `${erreur.message} ${String(erreur.cause ?? '')}` : erreur))) throw new DonneeInvalide('Vous venez déjà en renfort à ces heures');
+		throw erreur;
+	});
 }

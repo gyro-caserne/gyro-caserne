@@ -69,6 +69,8 @@ function exigerPorteeDesDroits(portee: Portee, droits: Droit[]) {
 	if (portee === 'comite' && droits.includes('SUIVRE_PLANNING')) throw new DonneeInvalide('Le suivi des activités du planning se donne pour le centre ou une équipe');
 	// Sur un comité, le rapporteur mentionne déjà tout le mur : ce droit se tient pour le centre ou une équipe.
 	if (portee === 'comite' && droits.includes('MENTIONNER_TOUS')) throw new DonneeInvalide('Le droit de mentionner tout le mur se donne pour le centre ou une équipe');
+	// Le renfort polyvalent vaut pour toutes les équipes à la fois.
+	if (portee !== 'centre' && droits.includes('RENFORT_POLYVALENT')) throw new DonneeInvalide('Le renfort polyvalent se donne pour tout le centre');
 }
 
 export function exigerDroits(droits: unknown): Droit[] {
@@ -260,6 +262,7 @@ export async function modifierResponsabilite(
 	// Les rôles système gardent leurs droits : le suivi nominatif se donne par un rôle créé par le centre (décision 0053).
 	if (ligne.systeme !== null && ajoutes.includes('SUIVRE_PLANNING')) throw new DonneeInvalide('Un rôle système ne reçoit pas le suivi des activités du planning');
 	if (ligne.systeme !== null && ajoutes.includes('MENTIONNER_TOUS')) throw new DonneeInvalide('Un rôle système ne reçoit pas le droit de mentionner tout le mur');
+	if (ligne.systeme !== null && ajoutes.includes('RENFORT_POLYVALENT')) throw new DonneeInvalide('Un rôle système ne reçoit pas le renfort polyvalent');
 	if (champs.droits !== undefined) {
 		const retires = actuels.filter((l) => !apres.includes(l.droit));
 		if ([...ajoutes, ...retires.map((l) => l.droit)].some(estDroitPouvoir) && !(await geresLePouvoir(base, acteur, aujourdhui))) {

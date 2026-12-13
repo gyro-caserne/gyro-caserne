@@ -37,7 +37,9 @@ const r = centre.astreinte;
 export const RESULTATS = {
 	refuser: 'Demande refusée.',
 	desister: 'Vous ne remplacez plus. Le titulaire est prévenu.',
-	refuserValidation: 'Remplacement refusé. La demande repart, les deux agents sont prévenus.'
+	refuserValidation: 'Remplacement refusé. La demande repart, les deux agents sont prévenus.',
+	// Une garde rejointe par le renfort polyvalent (page Rejoindre une garde).
+	rejoint: 'Vous venez en renfort. Le chef de garde est prévenu.'
 } as const;
 
 // Les gestes d'une demande, communs à la liste et au détail.

@@ -313,6 +313,20 @@ export const mentionTous = sqliteTable(
 	(t) => [primaryKey({ columns: [t.personneId, t.jour] })]
 );
 
+// Les équipes dont les murs font sonner un titulaire du renfort polyvalent (RENFORT_POLYVALENT) : il les choisit, aucune par défaut.
+export const equipeSuivie = sqliteTable(
+	'equipe_suivie',
+	{
+		personneId: integer('personne_id')
+			.notNull()
+			.references(() => personne.id),
+		equipeId: integer('equipe_id')
+			.notNull()
+			.references(() => equipe.id)
+	},
+	(t) => [primaryKey({ columns: [t.personneId, t.equipeId] })]
+);
+
 // Une relance des convoqués sans réponse à un événement, par une personne : une par événement et par jour (heure de Paris).
 // `jeton` : celui de la relance qui a écrit la ligne ; ses notifications ne partent que s'il est le sien (deux clics simultanés).
 export const relanceEvenement = sqliteTable(

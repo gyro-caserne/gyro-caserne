@@ -276,6 +276,7 @@ describe('couper', () => {
 			appareils: 2,
 			urgences: null,
 			courriel: null,
+			renfort: null,
 			sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: true },
 			coupes: [
 				{ lieu: 'mur:vie', nom: 'Vie du centre' },

@@ -6,9 +6,10 @@ import type { Acteur } from '../src/droits.ts';
 import { dissoudreComite } from '../src/actions/comites.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { appartenances, audiences, estConvoque, estMembre, exigerMur, lireMursOuverts, mursDe, type Mur } from '../src/murs.ts';
-import { affectationEquipe, attribution, comite, equipe, personne, photoPublication, profil, publication, responsabilite } from '../src/schema.ts';
+import { appartenances, audiences, estConvoque, estMembre, exigerMur, lireMursOuverts, mursDe, mursEtAppartenances, type Mur } from '../src/murs.ts';
+import { affectationEquipe, attribution, comite, equipe, equipeSuivie, personne, photoPublication, profil, publication, responsabilite, responsabiliteDroit } from '../src/schema.ts';
 import { photo as photoOctets } from '../src/schema-photos.ts';
+import { voitLeMur } from '../src/mentions-murs.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const aujourdhui = '2026-10-28';
@@ -261,6 +262,57 @@ describe('membres naturels et convoqués (règle partagée avec le suivi)', () =
 		expect(estConvoque(chef, 'comite:7', 'tous', 6, 'personne:1')).toBe(false);
 		// Une tenue hors de la portée de sa responsabilité ne compte pas.
 		expect(estMembre(appartenances([], [{ ...tenue('comite', 7), portee: 'centre' }], aujourdhui), 'comite:7')).toBe(false);
+	});
+});
+
+describe('renfort polyvalent', () => {
+	const tenue = (type: string, perimetreId: number | null, systeme: string | null = null) => ({ type, portee: type, perimetreId, systeme, nomme: null });
+	const joker = (suivies: number[] = []) => appartenances([{ equipeId: 1, debut: '2026-01-01', fin: null }], [{ ...tenue('centre', null), polyvalent: 1, suivies: JSON.stringify(suivies) }], aujourdhui);
+
+	it('membre naturel de son équipe et des équipes qu’il suit, pas des autres', () => {
+		const a = joker([3]);
+		expect(a.polyvalent).toBe(true);
+		expect(['equipe:1', 'equipe:2', 'equipe:3'].map((c) => estMembre(a, c))).toEqual([true, false, true]);
+	});
+
+	it('jamais convoqué par la seule polyvalence, même à un événement de tout le mur d’une équipe suivie ; sauf ajouté nommément', () => {
+		const a = joker([3]);
+		expect(estConvoque(a, 'equipe:3', 'tous', 5, 'personne:1')).toBe(false);
+		expect(estConvoque(a, 'equipe:3', [3], 5, 'planning')).toBe(false);
+		expect(estConvoque(a, 'equipe:3', { equipes: [3], ajoutes: [5], retires: [] }, 5, 'planning')).toBe(true);
+		expect(estConvoque(a, 'equipe:1', 'tous', 5, 'personne:1')).toBe(true);
+	});
+
+	it('voit le mur de toute équipe : on peut l’y mentionner', () => {
+		expect(voitLeMur(joker(), 'equipe:2')).toBe(true);
+		expect(voitLeMur(appartenances([], [], aujourdhui), 'equipe:2')).toBe(false);
+	});
+
+	it('les équipes suivies ne comptent pas sans le droit, ni pour un rôle tenu hors de sa portée', () => {
+		const sans = appartenances([], [{ ...tenue('centre', null), polyvalent: 0, suivies: JSON.stringify([3]) }], aujourdhui);
+		expect(sans.polyvalent).toBe(false);
+		expect(estMembre(sans, 'equipe:3')).toBe(false);
+		const horsPortee = appartenances([], [{ ...tenue('centre', null), portee: 'equipe', polyvalent: 1, suivies: JSON.stringify([3]) }], aujourdhui);
+		expect(horsPortee.polyvalent).toBe(false);
+	});
+
+	it('mursDe : lit et publie sur le mur de chaque équipe active, sans modérer ; ses équipes suivies lues avec ses rôles, sans requête de plus', async () => {
+		const { base, nouvelle, affecter, e1, e2 } = await jeu();
+		const [role] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: role!.id, droit: 'RENFORT_POLYVALENT' });
+		const id = await nouvelle('Jules');
+		await affecter(id, e1.id);
+		await base.insert(attribution).values({ personneId: id, responsabiliteId: role!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', fin: null, saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
+		await base.insert(equipeSuivie).values({ personneId: id, equipeId: e2.id });
+		const [inactive] = await base.insert(equipe).values({ nom: 'Ancienne équipe', couleur: '#555555', ordreRotation: 99, active: 0 }).returning();
+		base.requetes = 0;
+		const { murs, appartenances: a } = await mursEtAppartenances(base, acteur(id), aujourdhui);
+		expect(base.requetes).toBe(1);
+		const actives = (await base.select().from(equipe).where(eq(equipe.active, 1))).map((e) => `equipe:${e.id} P--`);
+		expect(resume(murs).filter((m) => m.startsWith('equipe:')).sort()).toEqual(actives.sort());
+		expect(murs.some((m) => m.cle === `equipe:${inactive!.id}`)).toBe(false);
+		expect(a.suivies).toEqual(new Set([e2.id]));
+		expect(estMembre(a, `equipe:${e2.id}`)).toBe(true);
 	});
 });
 

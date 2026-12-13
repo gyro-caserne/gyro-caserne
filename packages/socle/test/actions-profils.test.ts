@@ -106,6 +106,13 @@ describe('modifierDroitsProfil', () => {
 		expect(await droitsDuProfil(agent.id)).toEqual(avant);
 	});
 
+	it('refuse le renfort polyvalent : un profil le donnerait à tous ses agents', async () => {
+		const { base, chef, agent, droitsDuProfil } = await jeu();
+		const avant = await droitsDuProfil(agent.id);
+		await expect(modifierDroitsProfil(base, chef, agent.id, ['VOIR_PLANNING', 'RENFORT_POLYVALENT'], aujourdhui)).rejects.toThrow(new DonneeInvalide('Le renfort polyvalent se donne par un rôle, pas par un profil'));
+		expect(await droitsDuProfil(agent.id)).toEqual(avant);
+	});
+
 	it('ne touche pas aux droits du profil hors périmètre centre', async () => {
 		const { base, chef, agent } = await jeu();
 		await base.insert(profilDroit).values({ profilId: agent.id, droit: 'LIRE_SALON', perimetreType: 'salon', perimetreId: 7 });

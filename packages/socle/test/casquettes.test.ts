@@ -355,6 +355,16 @@ describe('accueilDe', () => {
 		expect(((await accueilDe(base, acteur(id), `role:${annonces!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Mentionner tout le mur, une fois par jour.']);
 	});
 
+	it('rôle : le renfort polyvalent est dit', async () => {
+		const { base, nouvelle, nommer, gerer } = await jeu();
+		const id = await nouvelle('Bruno');
+		const [joker] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: joker!.id, droit: 'RENFORT_POLYVALENT' });
+		await gerer({ responsabiliteId: joker!.id });
+		await nommer(id, joker!.id, { type: 'centre' });
+		expect(((await accueilDe(base, acteur(id), `role:${joker!.id}`, aujourdhui, `${aujourdhui}T00:00`, centreExemple.astreinte)).contenu as { permet: string[] }).permet).toEqual(['Venir en renfort de toutes les équipes.']);
+	});
+
 	it('comité : seulement ses réservations à valider, sans la liste des membres (elle est dans Qui fait quoi)', async () => {
 		const { base, role, idComite, nouvelle, nommer, gerer } = await jeu();
 		const alice = await nouvelle('Alice');

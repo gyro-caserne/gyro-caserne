@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { couper, DonneeInvalide, mesNotifications, RefusDroit, SUJETS } from '@gyro-caserne/socle';
+import { couper, DonneeInvalide, mesNotifications, RefusDroit, SUJETS, suivreEquipe } from '@gyro-caserne/socle';
 import { NOMS_SUJETS } from '#lib/notifications/sujets.ts';
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { exigerActeur } from '#lib/server/formulaire-mur.ts';
@@ -45,6 +45,22 @@ export const actions: Actions = {
 		if (!sujet) return fail(400, { message: 'Ce réglage n’existe plus.' });
 		const telephone = f.get('oui') === '1';
 		return changer(locals, sujet, !telephone, `${NOMS_SUJETS[sujet].libelle}, ${telephone ? 'de nouveau au téléphone' : 'dans la cloche seulement'}.`);
+	},
+	// Le renfort polyvalent : `oui` = le mur de l'équipe sonne.
+	suivreEquipe: async ({ locals, request }) => {
+		const acteur = exigerActeur(locals);
+		const f = await request.formData();
+		const id = Number(f.get('equipe'));
+		const oui = f.get('oui') === '1';
+		try {
+			if (!Number.isInteger(id) || id < 1) throw new DonneeInvalide('Équipe inconnue');
+			await suivreEquipe(locals.base, acteur, id, oui, maintenantParis());
+		} catch (erreur) {
+			if (erreur instanceof DonneeInvalide || erreur instanceof RefusDroit) return fail(400, { message: 'Ce réglage n’existe plus.' });
+			throw erreur;
+		}
+		const nom = (await mesNotifications(locals.base, acteur, aujourdhuiParis())).renfort?.find((e) => e.id === id)?.nom ?? 'L’équipe';
+		return { succes: `${nom}, ${oui ? 'son mur sonne sur votre téléphone' : 'son mur ne sonne plus'}.` };
 	},
 	reactiver: async ({ locals, request }) => {
 		const lieu = (await request.formData()).get('lieu');

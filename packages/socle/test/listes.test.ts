@@ -28,6 +28,7 @@ describe('listes fermées', () => {
 			'MODERER_SALON',
 			'EPINGLER_SALON',
 			'MENTIONNER_TOUS',
+			'RENFORT_POLYVALENT',
 			'RESERVER',
 			'GERER_RESERVATIONS',
 			'MODERER_MESSAGERIE',
