@@ -1,12 +1,20 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import centreExemple from '../../../../centres/exemple/centre.ts';
-import { attribution, chargerJeuDeDepart, equipe, grade, personne, priseConnaissance, publier, releve, reponseEvenement, responsabilite } from '@gyro-caserne/socle';
+import { attribution, chargerJeuDeDepart, equipe, grade, personne, priseConnaissance, publier, publierAnnee, reglerRoulement, releve, reponseEvenement, responsabilite } from '@gyro-caserne/socle';
 import { baseDeTest } from '@gyro-caserne/socle/base-de-test';
 import { actions, load } from './+page.server';
 import { aujourdhuiParis, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
 import { requeteFormulaire, preparer } from './echanges/de-test.ts';
-import { preparer as preparerPlanning } from './planning/de-test.ts';
+import { preparer as preparerAnnee } from './planning/de-test.ts';
+
+// L'année en cours et la suivante : en fin d'année, la prochaine astreinte tombe en janvier.
+async function preparerPlanning() {
+	const jeu = await preparerAnnee();
+	await reglerRoulement(jeu.base, jeu.chef, jeu.annee + 1, jeu.ids, maintenantParis());
+	await publierAnnee(jeu.base, jeu.chef, jeu.annee + 1, maintenantParis());
+	return jeu;
+}
 
 const datesSondage = (m: string) => ({ ouverture: m.slice(0, 16), cloture: septJoursPlusTard(m) });
 
