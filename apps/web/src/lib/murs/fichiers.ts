@@ -5,6 +5,10 @@ import { pluriel } from '#lib/pluriel.ts';
 // Comme TAILLE_PDF_MAX du socle (refus au-delà côté serveur).
 export const TAILLE_PDF_MAX = 1_000_000;
 
+// Safari, dans l'appli installée, envoie vide ou tronqué un fichier lu sur le téléphone quand le service worker relaie l'envoi :
+// on envoie une copie lue en mémoire (les photos le sont déjà, une fois réduites).
+export const copieEnMemoire = async (f: File): Promise<Blob> => new Blob([await f.arrayBuffer()], { type: f.type || 'application/pdf' });
+
 export const estPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 export const estWord = (f: File) => /\.(docx?|odt|rtf)$/i.test(f.name) || f.type === 'application/msword' || f.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml');
 
