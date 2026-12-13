@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { publier } from '@gyro-caserne/socle';
 import { locaux, preparer } from '../../de-test.ts';
-import { dispositionPdf, GET } from './+server';
+import { dispositionPdf } from '#lib/server/disposition-pdf.ts';
+import { GET } from './+server';
 import { GET as apercu } from './apercu/+server';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,15 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { DonneeInvalide, pdfDePublication, RefusDroit } from '@gyro-caserne/socle';
 import { aujourdhuiParis } from '#lib/aujourdhui.ts';
+import { dispositionPdf } from '#lib/server/disposition-pdf.ts';
 import type { RequestHandler } from './$types';
-
-// « inline » : le téléphone l'ouvre dans sa visionneuse. Le nom simple, sans accent, pour les navigateurs qui ignorent filename*.
-export function dispositionPdf(nom: string): string {
-	const fichier = `${nom}.pdf`;
-	const simple = fichier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]|["\\]/g, '_');
-	const encode = encodeURIComponent(fichier).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-	return `inline; filename="${simple}"; filename*=UTF-8''${encode}`;
-}
 
 // Le PDF d'une publication (son id), seulement pour qui peut lire son mur ; jamais mis en cache partagé.
 export const GET: RequestHandler = async ({ locals, params }) => {
