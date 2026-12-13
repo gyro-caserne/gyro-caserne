@@ -345,7 +345,7 @@ export const photoPublication = sqliteTable(
 );
 
 // Le PDF joint à une publication (un au plus), effacé avec elle. `pdf_id` : ses octets, table pdf de la base des photos ;
-// `apercu_id` : la page 1 en photo, table photo de la même base (vide si le navigateur n'a pas pu la faire) ; `pages` : vide sans aperçu.
+// `apercu_id` : la page 1 en photo, table photo de la même base (vide si le navigateur n'a pas pu la faire) ; `pages` : vide si le navigateur n'a pas pu lire le PDF.
 export const pdfPublication = sqliteTable('pdf_publication', {
 	publicationId: integer('publication_id')
 		.primaryKey()

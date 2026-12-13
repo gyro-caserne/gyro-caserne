@@ -9,6 +9,7 @@
 	import { onMount, tick } from 'svelte';
 	import { clotureParDefaut } from '#lib/aujourdhui.ts';
 	import { phraseAudience } from '#lib/murs/phrases.ts';
+	import { lirePdfSansEchec } from '#lib/murs/apercu-pdf.ts';
 	import { trierFichiers } from '#lib/murs/fichiers.ts';
 	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
@@ -97,8 +98,7 @@
 			if (erreur) throw new Error(erreur);
 			for (const [i, f] of photos.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
 			if (pdf) {
-				const { lirePdf } = await import('#lib/murs/lire-pdf.ts');
-				const { pages, apercu } = await lirePdf(pdf);
+				const { pages, apercu } = await lirePdfSansEchec(pdf);
 				formData.append('pdf', pdf, pdf.name);
 				if (apercu) formData.append('pdfApercu', apercu, 'apercu.jpg');
 				if (pages) formData.set('pdfPages', String(pages));

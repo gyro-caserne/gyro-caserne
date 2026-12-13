@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detailsPdf, TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
 import { lirePdf } from './lire-pdf.ts';
+import { lirePdfSansEchec } from './apercu-pdf.ts';
 
 const fichier = (nom: string, type: string, taille = 10) => new File([new Uint8Array(taille)], nom, { type });
 
@@ -43,4 +46,40 @@ describe('lirePdf', () => {
 		expect(await lirePdf(fichier('a.pdf', 'application/pdf'))).toEqual({ pages: 6, apercu: null });
 		expect(destroy).toHaveBeenCalledOnce();
 	});
+
+	it('pdf.js ne répond pas : au bout de 15 s, ni pages ni aperçu, et la lecture est arrêtée', async () => {
+		vi.useFakeTimers();
+		try {
+			const destroy = vi.fn(async () => {});
+			const getDocument = vi.fn(() => ({ promise: new Promise(() => {}), destroy }));
+			vi.doMock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument }));
+			const lu = lirePdf(fichier('a.pdf', 'application/pdf'));
+			await vi.waitFor(() => expect(getDocument).toHaveBeenCalled());
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(await lu).toEqual({ pages: null, apercu: null });
+			expect(destroy).toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
+
+describe('lirePdfSansEchec', () => {
+	it('pdf.js introuvable : le PDF part sans aperçu, sans erreur', async () => {
+		expect(await lirePdfSansEchec(fichier('a.pdf', 'application/pdf'), () => Promise.reject(new Error('Chargement impossible')))).toEqual({ pages: null, apercu: null });
+	});
+});
+
+describe('pdf.js hors du paquet des pages', () => {
+	const fichiers = (dossier: string): string[] =>
+		readdirSync(dossier, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(dossier, e.name)) : /\.(ts|svelte)$/.test(e.name) && !e.name.endsWith('.test.ts') ? [join(dossier, e.name)] : []));
+	const source = fichiers(new URL('../..', import.meta.url).pathname).map((f) => ({ f, texte: readFileSync(f, 'utf8') }));
+
+	it('seul lire-pdf.ts importe pdfjs-dist, et lui-même n’est importé que par import()', () => {
+		expect(source.filter((x) => x.texte.includes('pdfjs-dist')).map((x) => x.f.split('/src/')[1])).toEqual(['lib/murs/lire-pdf.ts']);
+		const lecteurs = source.filter((x) => /lire-pdf(\.ts)?['"]/.test(x.texte));
+		expect(lecteurs.map((x) => x.f.split('/src/')[1])).toEqual(['lib/murs/apercu-pdf.ts']);
+		expect(lecteurs.every((x) => !/^\s*import\s[^(]*lire-pdf/m.test(x.texte))).toBe(true);
+	});
+});
+

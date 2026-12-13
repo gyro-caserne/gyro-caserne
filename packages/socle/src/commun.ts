@@ -81,7 +81,7 @@ export function exigerPdf(valeur: Pdf | undefined | null): PdfValide | null {
 		.split(/[\\/]/)
 		.at(-1)!
 		.replace(/\.pdf$/i, '')
-		.replace(/[\u0000-\u001f\u007f"]/g, '')
+		.replace(/[\u0000-\u001f\u007f"\p{Cf}]/gu, '')
 		.trim()
 		.slice(0, 120)
 		.trim();

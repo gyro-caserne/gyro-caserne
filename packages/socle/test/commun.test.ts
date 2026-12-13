@@ -22,6 +22,8 @@ describe('PDF d’une publication', () => {
 		expect(exigerPdf({ nom: '  ', donnees: pdf() })).toEqual({ nom: 'Document', donnees: pdf(), pages: null, apercu: null });
 		expect(exigerPdf({ nom: `a\u0000b${'c'.repeat(300)}.pdf`, donnees: pdf() })!.nom).toBe(`ab${'c'.repeat(118)}`);
 		expect(exigerPdf(undefined)).toBeNull();
+		// Un caractère invisible qui retourne le sens d'écriture ferait lire « exe.pdf » à l'écran.
+		expect(exigerPdf({ nom: 'Note\u202Efdp.exe', donnees: pdf() })!.nom).toBe('Notefdp.exe');
 	});
 
 	it('vérifie la signature %PDF-, pas le nom', () => {
