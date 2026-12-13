@@ -3,6 +3,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { instruction, type Base } from '../base.ts';
 import type { Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
+import { ligneJournalSi } from '../journal.ts';
 import { RAISONS_DEPART, type AuChef, type RaisonDepart } from '../listes.ts';
 import type { Convocation } from '../murs.ts';
 import { convoque, equipeLe } from '../planning/annee.ts';
@@ -11,7 +12,7 @@ import { gardesApresDemande } from '../gardes/ecritures.ts';
 import { demandeRemplacement, manoeuvre, personne, publication, reponseEvenement } from '../schema.ts';
 import { avis } from './avis.ts';
 import { exigerCreneau, lireContexte, periodesDe, quiTranche, type Contexte, type LigneDemande } from './contexte.ts';
-import { equipeDe, exigerDebutCourt, exigerDemander, exigerPlageCourte, exigerTranches, journalDemande, lireDemande, lireManoeuvres, motDe, nomDe, type ManoeuvreLue } from './demandes.ts';
+import { equipeDe, exigerDebutCourt, exigerDemander, exigerPlageCourte, exigerTranches, lireDemande, lireManoeuvres, motDe, nomDe, type ManoeuvreLue } from './demandes.ts';
 import { texteDemande } from './tranches.ts';
 
 // Les demandes au chef, sans remplaçant (décision 0058) : partir d'une garde, quitter une manœuvre, demander à la rejoindre.
@@ -45,7 +46,7 @@ function ecrireDemande(base: Base, ctx: Contexte, moi: number, d: { auChef: AuCh
 			sql`insert into ${demandeRemplacement} (genre, au_chef, creneau, demandeur_id, periodes, manoeuvre_id, equipe_id, debut, mot, raison, etat, cree_le)
 				select ${genre}, ${d.auChef}, ${d.creneau ? 1 : null}, ${moi}, ${JSON.stringify(d.periodes)}, ${d.manoeuvreId}, ${d.equipeId}, ${d.debut}, ${d.mot}, ${d.raison}, 'a_valider', ${maintenant} where ${si}`
 		),
-		journalDemande(base, moi, `demander_au_chef_${d.auChef}`, derniere, { chefs: chefs.length }, maintenant),
+		ligneJournalSi(base, { acteur: `personne:${moi}`, action: `demander_au_chef_${d.auChef}`, cibleType: 'demande_remplacement', cibleId: derniere, details: { chefs: chefs.length } }, maintenant, creee),
 		...avis(base, chefs, derniere, 'a_valider', phrase(ctx, d.auChef, moi, d.texte, d.raison), URL_A_VALIDER, maintenant, creee, 'remplacements', false, undefined, d.auChef)
 	];
 }
@@ -166,7 +167,7 @@ export async function accorder(base: Base, ctx: Contexte, d: LigneDemande, moi: 
 		const apres = { ...d, ...fixer, periodes: JSON.stringify(periodes), debut: periodes[0]!.debut };
 		await base.batch([
 			base.update(demandeRemplacement).set({ ...fixer, periodes: apres.periodes, debut: apres.debut }).where(decidee),
-			journalDemande(base, moi, 'accorder_au_chef', d.id, {}, maintenant),
+			ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'accorder_au_chef', cibleType: 'demande_remplacement', cibleId: d.id }, maintenant, si),
 			...avis(base, [d.demandeurId], d.id, 'validee', `${nomDe(ctx, moi)} accepte, ${texteDemande(periodes, d.creneau === 1)}. Vous n’êtes plus prévu.`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef),
 			...gardesApresDemande(base, ctx, apres, maintenant, si)
 		]);
@@ -200,7 +201,7 @@ export async function accorder(base: Base, ctx: Contexte, d: LigneDemande, moi: 
 								)
 							])
 				]),
-		journalDemande(base, moi, 'accorder_au_chef', d.id, {}, maintenant),
+		ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'accorder_au_chef', cibleType: 'demande_remplacement', cibleId: d.id }, maintenant, si),
 		...avis(base, [d.demandeurId], d.id, 'validee', `${nomDe(ctx, moi)} accepte, ${quitter ? 'vous n’êtes plus convoqué à' : 'vous êtes convoqué à'} la manœuvre « ${man.theme} »`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef)
 	]);
 	const [apres] = await base.select({ etat: demandeRemplacement.etat, par: demandeRemplacement.trancheePar }).from(demandeRemplacement).where(eq(demandeRemplacement.id, d.id));
@@ -216,7 +217,7 @@ export function ecrituresRefus(base: Base, ctx: Contexte, d: LigneDemande, moi: 
 			.update(demandeRemplacement)
 			.set({ etat: 'refusee', motif: mot, trancheePar: `personne:${moi}`, trancheeLe: maintenant })
 			.where(and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, 'a_valider'))),
-		journalDemande(base, moi, 'refuser_au_chef', d.id, {}, maintenant),
+		ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'refuser_au_chef', cibleType: 'demande_remplacement', cibleId: d.id }, maintenant, si),
 		...avis(base, [d.demandeurId], d.id, 'refus_chef', [`${nomDe(ctx, moi)} refuse, ${texteAuChef(d, theme)}`, ...(mot ? [mot] : [])].join(', ') + `. ${suite}`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef)
 	] as const;
 }
