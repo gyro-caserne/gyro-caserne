@@ -7,7 +7,8 @@ import { GET } from './+server';
 import { GET as apercu } from './apercu/+server';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const appeler = (get: unknown, locals: unknown, id: number | string) => (get as any)({ locals, params: { id: String(id) } });
+const appeler = (get: unknown, locals: unknown, id: number | string, recherche = '') =>
+	(get as any)({ locals, params: { id: String(id) }, url: new URL(`http://localhost/echanges/pdf/${id}${recherche}`) });
 
 const fichierPdf = () => {
 	const o = new Uint8Array(1200);
@@ -21,7 +22,7 @@ const jpeg = () => {
 };
 
 describe('PDF d’une publication', () => {
-	it('servi tel quel, à ouvrir dans la visionneuse, à qui lit le mur seulement', async () => {
+	it('servi tel quel, à lire ou à télécharger, à qui lit le mur seulement', async () => {
 		const { base, chef, alice, bruno, e1 } = await preparer();
 		const id = await publier(base, base.photos, chef, `equipe:${e1.id}`, { type: 'message', texte: 'Note', pdf: { nom: 'Note de service.pdf', donnees: fichierPdf(), pages: 2, apercu: { type: 'image/jpeg', donnees: jpeg() } } }, maintenantParis());
 		const reponse: Response = await appeler(GET, locaux(base, alice), id);
@@ -30,6 +31,12 @@ describe('PDF d’une publication', () => {
 		expect(reponse.headers.get('cache-control')).toBe('private, max-age=3600');
 		expect(reponse.headers.get('x-content-type-options')).toBe('nosniff');
 		expect(new Uint8Array(await reponse.arrayBuffer())).toEqual(fichierPdf());
+		// « Télécharger » de la visionneuse : le même fichier, à enregistrer.
+		const fichier: Response = await appeler(GET, locaux(base, alice), id, '?telecharger=1');
+		expect(fichier.headers.get('content-disposition')).toBe(`attachment; filename="Note de service.pdf"; filename*=UTF-8''Note%20de%20service.pdf`);
+		expect(fichier.headers.get('content-type')).toBe('application/pdf');
+		expect(new Uint8Array(await fichier.arrayBuffer())).toEqual(fichierPdf());
+		await expect(appeler(GET, locaux(base, bruno), id, '?telecharger=1')).rejects.toMatchObject({ status: 403 });
 		const image: Response = await appeler(apercu, locaux(base, alice), id);
 		expect(image.headers.get('content-type')).toBe('image/jpeg');
 		expect((await image.arrayBuffer()).byteLength).toBe(300);
@@ -51,5 +58,6 @@ describe('PDF d’une publication', () => {
 
 	it('le nom du fichier : accents gardés en UTF-8, remplacés dans la forme simple', () => {
 		expect(dispositionPdf('Réunion (n°2)')).toBe(`inline; filename="Reunion (n_2).pdf"; filename*=UTF-8''R%C3%A9union%20%28n%C2%B02%29.pdf`);
+		expect(dispositionPdf('Réunion (n°2)', 'attachment')).toBe(`attachment; filename="Reunion (n_2).pdf"; filename*=UTF-8''R%C3%A9union%20%28n%C2%B02%29.pdf`);
 	});
 });
