@@ -22,7 +22,7 @@ describe('demandes au chef, depuis les écrans', () => {
 		const jeu = await preparer();
 		const nuit = await premiereNuit(jeu);
 		expect(await envoyer(actionsDemander, 'default', locaux(jeu.base, jeu.alice), [['mode', 'partir'], ['periode', `${nuit.debut}|${nuit.fin}`]])).toMatchObject({ status: 400, data: { message: 'Choisissez un motif.' } });
-		const fait = await envoyer(actionsDemander, 'default', locaux(jeu.base, jeu.alice), [['mode', 'partir'], ['periode', `${nuit.debut}|${nuit.fin}`], ['raison', 'Malade'], ['precision', 'Grippe']]).catch((r) => r);
+		const fait = await envoyer(actionsDemander, 'default', locaux(jeu.base, jeu.alice), [['mode', 'partir'], ['periode', `${nuit.debut}|${nuit.fin}`], ['raison', 'Malade'], ['precision', 'Grippe']]).catch((r: { status: number; location: string }) => r);
 		expect(fait).toMatchObject({ status: 303 });
 		const id = idDe(fait.location);
 		const pourLeChef = await charger(load, locaux(jeu.base, jeu.chef), '/remplacements?onglet=a-valider');
@@ -45,7 +45,7 @@ describe('demandes au chef, depuis les écrans', () => {
 		const ouverte = await demanderRemplacement(jeu.base, jeu.alice, { periodes: [{ debut: nuit.debut, fin: nuit.fin }] }, maintenantParis(), centre.astreinte);
 		expect(await charger(apres, locaux(jeu.base, jeu.alice), `/remplacements/${ouverte}/partir`, { id: String(ouverte) })).toMatchObject({ id: ouverte });
 		await expect(charger(apres, locaux(jeu.base, jeu.bruno), `/remplacements/${ouverte}/partir`, { id: String(ouverte) })).rejects.toMatchObject({ status: 303 });
-		const fait = await envoyer(actionsApres, 'default', locaux(jeu.base, jeu.alice), [['raison', 'Imprévu familial']], { id: String(ouverte) }).catch((r) => r);
+		const fait = await envoyer(actionsApres, 'default', locaux(jeu.base, jeu.alice), [['raison', 'Imprévu familial']], { id: String(ouverte) }).catch((r: { status: number; location: string }) => r);
 		expect(fait).toMatchObject({ status: 303 });
 		expect(idDe(fait.location)).not.toBe(ouverte);
 		// Déjà close : la page renvoie à la demande.
