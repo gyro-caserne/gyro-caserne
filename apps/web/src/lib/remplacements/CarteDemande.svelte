@@ -52,7 +52,8 @@
 	<!-- Sur la page d'un court refusé, la frise dit déjà par qui. -->
 	<!-- Une demande au chef : son motif (vu du seul agent et des chefs), puis le mot du chef qui a refusé. -->
 	{#if v.raison}<p class="motif">Motif : {v.raison}</p>{/if}
-	{#if v.motif && v.auChef}<p class="motif">Réponse du chef : {v.motif}</p>
+	{#if v.motif && v.auChef && v.etat === 'refusee'}<p class="motif">Réponse du chef : {v.motif}</p>
+	{:else if v.auChef}<!-- Revenu finalement : la frise le dit. -->
 	{:else if v.motif && v.etat !== 'conclue' && (detail || !v.court)}<p class="motif">Motif : {v.motif}</p>{/if}
 	{#if reste}<p class="suite">{reste}</p>{/if}
 	{#if v.gestes.prendrePartie && !v.gestes.accepter && v.partage}<p class="doux">Vous êtes libre {texteDemande(v.partage.libresPourMoi, true)}.</p>{/if}
@@ -117,6 +118,12 @@
 						<button type="submit" class="bouton danger">Oui, refuser ce remplaçant</button>
 					</form>
 				</details>
+			{/if}
+			{#if v.gestes.revenir}
+				<form method="POST" action="?/revenir" use:enhance>
+					<input type="hidden" name="id" value={v.id} />
+					<button type="submit" class="bouton principal">Je reviens finalement<span class="masque">{` : ${v.texte}`}</span></button>
+				</form>
 			{/if}
 			{#if v.gestes.partir}
 				<a class="bouton secondaire" href="/remplacements/{v.id}/partir">Partir sans remplaçant<span class="masque">{` : ${v.texte}`}</span></a>

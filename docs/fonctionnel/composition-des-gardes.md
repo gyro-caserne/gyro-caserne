@@ -23,7 +23,7 @@ Le témoin sert partout : l'armement des gardes, les renforts du [planning d'ét
 
 ## Calculé à l'écriture, jamais à l'affichage
 
-L'état de chaque morceau des 7 prochains jours est gardé en base. Il est refait quand un fait change les présents : un remplacement conclu, validé, refusé après coup, annulé ou désisté ; un départ sans remplaçant accordé (seulement à l'accord : jusque-là, l'agent reste prévu) ; un échange ; des vacances ; une aptitude ; un statut ; une équipe ; des semaines changées ; une fête ; l'été ; la publication d'une année ; un renfort ; le réglage d'armement ou du témoin. Seules les gardes touchées sont refaites. Chaque matin à 8 h, toute la fenêtre est refaite, avec le jour qui y entre. Les pages lisent l'état gardé.
+L'état de chaque morceau des 7 prochains jours est gardé en base. Il est refait quand un fait change les présents : un remplacement conclu, validé, refusé après coup, annulé ou désisté ; un départ sans remplaçant accordé (seulement à l'accord : jusque-là, l'agent reste prévu), ou son retour (« Je reviens finalement ») ; un échange ; des vacances ; une aptitude ; un statut ; une équipe ; des semaines changées ; une fête ; l'été ; la publication d'une année ; un renfort ; le réglage d'armement ou du témoin. Seules les gardes touchées sont refaites. Chaque matin à 8 h, toute la fenêtre est refaite, avec le jour qui y entre. Les pages lisent l'état gardé.
 
 ## Les alertes
 

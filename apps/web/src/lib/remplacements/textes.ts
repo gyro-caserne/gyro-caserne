@@ -58,6 +58,8 @@ export function frise(v: VueDemande): Pas[] {
 	// Une demande au chef : envoyée, puis la réponse du premier chef.
 	if (v.auChef) {
 		const fin = { annulee: 'Annulée', expiree: 'Expirée sans réponse', refusee: 'Refusée par le chef' } as Partial<Record<EtatDemande, string>>;
+		// L'agent est revenu : avant le début (la demande est close), ou en cours (le passé reste un départ).
+		if (v.motif === 'Revenu finalement') return [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: 'Acceptée', etat: 'fait' }, { libelle: 'Revenu finalement', etat: 'fait' }];
 		if (fin[v.etat]) return [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: fin[v.etat]!, etat: 'arret' }];
 		return v.etat === 'conclue' ? [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: 'Acceptée', etat: 'fait' }] : [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: 'En attente d’un chef', etat: 'en-cours' }, { libelle: 'Acceptée', etat: 'a-venir' }];
 	}

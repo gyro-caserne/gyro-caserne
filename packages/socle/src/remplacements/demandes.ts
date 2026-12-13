@@ -379,7 +379,7 @@ export async function lireDemande(base: Base, id: number, maintenant: string, re
 
 const commencee = (d: LigneDemande, maintenant: string) => d.debut <= maintenant.slice(0, 16);
 // Déjà tranchée : par qui, si c'est une personne (le chef de centre et l'adjoint agissent tous les deux, le second l'apprend ainsi).
-const dejaTraitee = (ctx?: Contexte, trancheePar?: string | null) => {
+export const dejaTraitee = (ctx?: Contexte, trancheePar?: string | null) => {
 	const qui = /^personne:(\d+)$/.exec(trancheePar ?? '')?.[1];
 	return new DonneeInvalide(ctx && qui ? `Déjà traité par ${nomDe(ctx, Number(qui))}` : 'Cette demande a déjà été traitée');
 };

@@ -11,6 +11,8 @@ Le chef de garde de votre équipe, le chef de centre et l'adjoint sont prévenus
 
 Si un chef accepte, vous n'êtes plus prévu à partir de ce moment : le planning dit « Indisponible », sans le motif. Mettez à jour votre disponibilité dans l'appli du SDIS.
 
+Finalement disponible ? Ouvrez la demande et appuyez sur « Je reviens finalement », avant la fin de la période. Vous êtes de nouveau prévu à partir de ce moment, sans demander ; les chefs sont prévenus.
+
 Le motif n'est vu que par vous et les chefs.
 
 Une demande de remplacement que personne n'a prise : ouvrez-la, puis « Partir sans remplaçant ». Elle est close, et la demande part au chef.

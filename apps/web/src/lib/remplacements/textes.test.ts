@@ -84,5 +84,7 @@ describe('l’entrée « Remplacements » (Moi, Planning)', () => {
 		expect(lire(partir({ etat: 'refusee' }))).toEqual(['Envoyée (fait)', 'Refusée par le chef (arret)']);
 		expect(lire(partir({ etat: 'annulee' }))).toEqual(['Envoyée (fait)', 'Annulée (arret)']);
 		expect(lire(partir({ etat: 'expiree' }))).toEqual(['Envoyée (fait)', 'Expirée sans réponse (arret)']);
+		expect(lire(partir({ etat: 'annulee', motif: 'Revenu finalement' }))).toEqual(['Envoyée (fait)', 'Acceptée (fait)', 'Revenu finalement (fait)']);
+		expect(lire(partir({ etat: 'conclue', motif: 'Revenu finalement' }))).toEqual(['Envoyée (fait)', 'Acceptée (fait)', 'Revenu finalement (fait)']);
 	});
 });

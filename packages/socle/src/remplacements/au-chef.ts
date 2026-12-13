@@ -8,12 +8,13 @@ import { RAISONS_DEPART, type AuChef, type RaisonDepart } from '../listes.ts';
 import type { Convocation } from '../murs.ts';
 import { convoque, equipeLe } from '../planning/annee.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
-import { gardesApresDemande } from '../gardes/ecritures.ts';
+import { ecrituresGardes, gardesApresDemande } from '../gardes/ecritures.ts';
+import { gardesDe } from '../gardes/calcul.ts';
 import { demandeRemplacement, manoeuvre, personne, publication, reponseEvenement } from '../schema.ts';
 import { avis } from './avis.ts';
-import { exigerCreneau, lireContexte, periodesDe, quiTranche, type Contexte, type LigneDemande } from './contexte.ts';
-import { equipeDe, exigerDebutCourt, exigerDemander, exigerPlageCourte, exigerTranches, lireDemande, lireManoeuvres, motDe, nomDe, type ManoeuvreLue } from './demandes.ts';
-import { texteDemande } from './tranches.ts';
+import { engagesDe, exigerCreneau, lireContexte, periodesDe, quiTranche, type Contexte, type LigneDemande } from './contexte.ts';
+import { dejaTraitee, equipeDe, exigerDebutCourt, exigerDemander, exigerPlageCourte, exigerTranches, lireDemande, lireManoeuvres, motDe, nomDe, type ManoeuvreLue } from './demandes.ts';
+import { soustraire, texteDemande } from './tranches.ts';
 
 // Les demandes au chef, sans remplaçant (décision 0058) : partir d'une garde, quitter une manœuvre, demander à la rejoindre.
 // Créées « à valider », sans destinataire ; le premier chef qui répond tranche (valider, refuserValidation : demandes.ts).
@@ -237,4 +238,65 @@ export function retirer(c: Exclude<Convocation, 'tous'>, id: number): Convocatio
 export function ajouter(c: Exclude<Convocation, 'tous'>, id: number): Convocation {
 	const x = Array.isArray(c) ? { equipes: c, ajoutes: [] as number[], retires: [] as number[] } : c;
 	return { equipes: x.equipes, ajoutes: x.retires.includes(id) ? x.ajoutes : [...x.ajoutes.filter((a) => a !== id), id], retires: x.retires.filter((r) => r !== id) };
+}
+
+export const MOTIF_REVENU = 'Revenu finalement';
+
+// « Je reviens finalement » : possible sur un départ accordé pas fini, ou une manœuvre quittée pas commencée.
+export const peutRevenir = (d: LigneDemande, moi: number, maintenant: string) =>
+	d.demandeurId === moi && d.etat === 'conclue' && d.motif === null && ((d.auChef === 'partir' && finAuChef(d) > maintenant.slice(0, 16)) || (d.auChef === 'quitter' && d.debut > maintenant.slice(0, 16)));
+
+// L'agent revient, sans demander : prévu de nouveau sur ce qui reste de la période (à partir de maintenant si elle est commencée),
+// ou convoqué de nouveau à la manœuvre. L'armement des gardes rendues est recalculé ; les chefs qui tranchent sont prévenus.
+export async function revenir(base: Base, acteur: Acteur, id: number, maintenant: string, reglage: Reglage): Promise<void> {
+	const moi = await exigerDemander(base, acteur, maintenant);
+	const m = maintenant.slice(0, 16);
+	const { d, ctx } = await lireDemande(base, id, maintenant, reglage);
+	if (d.demandeurId !== moi) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Ce n’est pas votre demande');
+	if (d.etat !== 'conclue' || d.motif !== null || (d.auChef !== 'partir' && d.auChef !== 'quitter')) throw new DonneeInvalide('Rien à revenir sur cette demande');
+	const chefs = quiTranche(ctx.chefs, d);
+	const fait = sql`exists (select 1 from ${demandeRemplacement} where ${demandeRemplacement.id} = ${d.id} and ${demandeRemplacement.motif} = ${MOTIF_REVENU} and ${demandeRemplacement.trancheeLe} = ${maintenant})`;
+	const encore = and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, 'conclue'), sql`${demandeRemplacement.motif} is null`);
+	const journal = ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'revenir_au_chef', cibleType: 'demande_remplacement', cibleId: d.id }, maintenant, fait);
+	if (d.auChef === 'partir') {
+		const periodes = periodesDe(d.periodes);
+		if (finAuChef(d) <= m) throw new DonneeInvalide('Période déjà finie');
+		const rendues = periodes.filter((p) => p.fin > m).map((p) => (p.debut < m ? { debut: m, fin: p.fin } : p));
+		// Ce qui est passé reste un départ ; rien de passé : la demande est close.
+		const gardees = soustraire(periodes, rendues);
+		const apres: LigneDemande = gardees.length > 0 ? { ...d, periodes: JSON.stringify(gardees), creneau: 1, motif: MOTIF_REVENU } : { ...d, etat: 'annulee', motif: MOTIF_REVENU };
+		const demandes = [...ctx.demandes.filter((x) => x.id !== d.id), apres];
+		const ctxApres: Contexte = { ...ctx, demandes, engages: engagesDe(demandes) };
+		await base.batch([
+			base
+				.update(demandeRemplacement)
+				.set(gardees.length > 0 ? { periodes: apres.periodes, creneau: 1, motif: MOTIF_REVENU, trancheePar: `personne:${moi}`, trancheeLe: maintenant } : { etat: 'annulee', motif: MOTIF_REVENU, trancheePar: `personne:${moi}`, trancheeLe: maintenant })
+				.where(encore),
+			journal,
+			...avis(base, chefs, d.id, 'informe', `${nomDe(ctx, moi)} revient finalement, ${texteDemande(rendues, d.creneau === 1 || gardees.length > 0)}`, url(d.id), maintenant, fait, 'remplacements', false, rendues, d.auChef),
+			...ecrituresGardes(base, ctx, gardesDe(ctxApres, rendues), maintenant, fait)
+		]);
+	} else {
+		const man = (await lireManoeuvres(base, maintenant)).find((x) => x.id === d.manoeuvreId);
+		if (!man) throw new DonneeInvalide('Manœuvre déjà commencée');
+		const avant = convocationDe(man);
+		if (avant !== 'tous' && estConvoqueA(ctx, man, moi)) throw new DonneeInvalide('Déjà convoqué à cette manœuvre');
+		const convoques = avant === 'tous' ? null : JSON.stringify(ajouter(avant, moi));
+		const inchangee = sql`exists (select 1 from ${manoeuvre} where ${manoeuvre.id} = ${man.id} and ${manoeuvre.convoques} = ${man.convoques})`;
+		await base.batch([
+			base.update(demandeRemplacement).set({ etat: 'annulee', motif: MOTIF_REVENU, trancheePar: `personne:${moi}`, trancheeLe: maintenant }).where(and(encore, inchangee)),
+			...(convoques === null ? [] : [base.update(manoeuvre).set({ convoques }).where(and(eq(manoeuvre.id, man.id), fait))]),
+			...(man.publicationId === null
+				? []
+				: [
+						...(convoques === null ? [] : [base.update(publication).set({ convoques }).where(and(eq(publication.id, man.publicationId), fait))]),
+						// Sa réponse « absent » de tout le centre s'efface : il répondra lui-même.
+						base.delete(reponseEvenement).where(and(eq(reponseEvenement.publicationId, man.publicationId), eq(reponseEvenement.personneId, moi), fait))
+					]),
+			journal,
+			...avis(base, chefs, d.id, 'informe', `${nomDe(ctx, moi)} revient finalement à la manœuvre « ${man.theme} »`, url(d.id), maintenant, fait, 'remplacements', false, undefined, d.auChef)
+		]);
+	}
+	const [apres] = await base.select({ motif: demandeRemplacement.motif, le: demandeRemplacement.trancheeLe }).from(demandeRemplacement).where(eq(demandeRemplacement.id, d.id));
+	if (apres?.motif !== MOTIF_REVENU || apres.le !== maintenant) throw d.auChef === 'quitter' ? new DonneeInvalide('La convocation vient de changer. Réessayez') : dejaTraitee();
 }

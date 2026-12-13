@@ -8,7 +8,7 @@ import type { AuChef, EtatDemande, GenreDemande } from '../listes.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
 import { avisRemplacement, demandeRemplacement, destinataireRemplacement, manoeuvre, personne } from '../schema.ts';
 import { aCouvrir, parHeures, bandesDe, candidats, debutsCourts, decideurs, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
-import { finAuChef, sansPreneur, texteAuChef } from './au-chef.ts';
+import { finAuChef, peutRevenir, sansPreneur, texteAuChef } from './au-chef.ts';
 import { partiesDe } from './partage.ts';
 import { texteDemande } from './tranches.ts';
 
@@ -16,7 +16,8 @@ import { texteDemande } from './tranches.ts';
 
 export type Qui = { id: number; prenom: string; nom: string };
 // `partir` : une demande de remplacement restée sans preneur peut devenir une demande au chef (décision 0058).
-export type Gestes = { accepter: boolean; prendrePartie: boolean; refuser: boolean; ouvrir: boolean; annuler: boolean; desister: boolean; valider: boolean; refuserApresCoup: boolean; partir: boolean };
+// `revenir` : « Je reviens finalement », sur un départ accordé (décision 0058).
+export type Gestes = { accepter: boolean; prendrePartie: boolean; refuser: boolean; ouvrir: boolean; annuler: boolean; desister: boolean; valider: boolean; refuserApresCoup: boolean; partir: boolean; revenir: boolean };
 // Une demande de gardes ou d'un créneau (décision 0055) : ses périodes demandées, les parties prises, le reste à pourvoir
 // et, pour un destinataire, les heures du reste où il est libre.
 export type Partage = { demandees: Periode[]; parties: { id: number; periodes: Periode[]; prenom: string; nom: string; etat: EtatDemande }[]; reste: Periode[]; libresPourMoi: Periode[] };
@@ -150,7 +151,8 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 			valider: avenir && estValideur && d.etat === 'a_valider',
 			// Court conclu : le demandeur, ou le chef si une aptitude manque, refuse le remplaçant avant le début.
 			refuserApresCoup: avenir && d.court === 1 && d.etat === 'conclue' && (d.demandeurId === moi || (estValideur && d.manque !== null)),
-			partir: d.demandeurId === moi && sansPreneur(d, maintenant)
+			partir: d.demandeurId === moi && sansPreneur(d, maintenant),
+			revenir: peutRevenir(d, moi, maintenant)
 		}
 	};
 }

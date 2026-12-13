@@ -32,6 +32,11 @@ describe('demandes au chef, depuis les écrans', () => {
 		expect(vue.demande).toMatchObject({ etat: 'conclue', auChef: 'partir', raison: 'Malade' });
 		// Bruno n'a rien à voir.
 		await expect(charger(detail, locaux(jeu.base, jeu.bruno), `/remplacements/${id}`, { id: String(id) })).rejects.toMatchObject({ status: 403 });
+		// Alice revient finalement : un geste de la liste, sans demander au chef.
+		expect(await envoyer(actions, 'revenir', locaux(jeu.base, jeu.bruno), [['id', String(id)]])).toMatchObject({ status: 403 });
+		expect(await envoyer(actions, 'revenir', locaux(jeu.base, jeu.alice), [['id', String(id)]])).toEqual({ succes: 'C’est noté. Les chefs sont prévenus de votre retour.' });
+		const revenue = await charger(detail, locaux(jeu.base, jeu.alice), `/remplacements/${id}`, { id: String(id) });
+		expect(revenue.demande).toMatchObject({ motif: 'Revenu finalement', gestes: { revenir: false } });
 	});
 
 	it('une demande de remplacement sans preneur devient une demande au chef', async () => {

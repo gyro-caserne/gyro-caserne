@@ -13,7 +13,7 @@ import { remplacementsAuDepart } from '../src/remplacements/depart.ts';
 import { lireContexte, mesTranches } from '../src/remplacements/contexte.ts';
 import { demandeVue, remplacementsAValider, remplacementsDe } from '../src/remplacements/lectures.ts';
 import { accepterDemande, annulerDemande, demanderRemplacement, refuserValidation, valider } from '../src/remplacements/demandes.ts';
-import { demanderManoeuvreAuChef, manoeuvresAuChef, partirApresDemande, partirSansRemplacant } from '../src/remplacements/au-chef.ts';
+import { demanderManoeuvreAuChef, manoeuvresAuChef, partirApresDemande, partirSansRemplacant, revenir } from '../src/remplacements/au-chef.ts';
 import { affectationEquipe, attribution, avisRemplacement, demandeRemplacement, destinataireRemplacement, equipe, gardeArmement, manoeuvre, personne, profil, publication, reponseEvenement, responsabilite } from '../src/schema.ts';
 import { baseDeTest } from './base-de-test.ts';
 
@@ -248,6 +248,61 @@ describe('partir depuis une demande de remplacement restée sans preneur', () =>
 	});
 });
 
+describe('je reviens finalement', () => {
+	it('avant le début : l’agent redevient prévu, sans demander ; les chefs sont prévenus ; le planning ne dit plus « indisponible »', async () => {
+		const { base, alice, elodie, bruno, n, avisDe, demande } = await jeu();
+		const id = await partirSansRemplacant(base, alice, { periodes: [nuitLundi9], ...malade }, maintenant, reglage);
+		// Pas encore accordé : rien à revenir, l'agent annule.
+		await expect(revenir(base, alice, id, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('Rien à revenir sur cette demande'));
+		await valider(base, elodie, id, maintenant, reglage);
+		await expect(revenir(base, bruno, id, maintenant, reglage)).rejects.toThrow(RefusDroit);
+		await revenir(base, alice, id, '2026-11-02T10:00', reglage);
+		expect(await demande(id)).toMatchObject({ etat: 'annulee', motif: 'Revenu finalement', trancheePar: `personne:${n.alice}` });
+		expect(await avisDe(n.elodie)).toEqual(['a_valider', 'informe']);
+		expect(await avisDe(n.chef)).toEqual(['a_valider', 'informe']);
+		const planning = await planningDe(base, alice, 2026, '2026-11-02T10:00', reglage);
+		expect(planning.publiee && planning.remplacements).toEqual([]);
+		const ctx = await lireContexte(base, '2026-11-02T10:00', reglage);
+		expect(mesTranches(ctx, n.alice).flatMap((s) => s.tranches).find((t) => t.debut === nuitLundi9.debut)?.prise).toBe(false);
+		await expect(revenir(base, alice, id, '2026-11-02T10:05', reglage)).rejects.toThrow(DonneeInvalide);
+	});
+
+	it('pendant la garde : de retour à partir de maintenant, le passé reste indisponible ; après la fin, trop tard', async () => {
+		const { base, alice, elodie, demande } = await jeu();
+		const id = await partirSansRemplacant(base, alice, { periodes: [nuitLundi9], ...malade }, maintenant, reglage);
+		await valider(base, elodie, id, maintenant, reglage);
+		await revenir(base, alice, id, '2026-11-09T23:30', reglage);
+		expect(await demande(id)).toMatchObject({ etat: 'conclue', creneau: 1, motif: 'Revenu finalement', periodes: JSON.stringify([{ debut: nuitLundi9.debut, fin: '2026-11-09T23:30' }]) });
+		const autre = await partirSansRemplacant(base, alice, { periodes: [{ debut: '2026-11-10T18:00', fin: '2026-11-11T06:00' }], ...malade }, maintenant, reglage);
+		await valider(base, elodie, autre, maintenant, reglage);
+		await expect(revenir(base, alice, autre, '2026-11-11T06:00', reglage)).rejects.toThrow(new DonneeInvalide('Période déjà finie'));
+	});
+
+	it('sur une garde des 7 jours : l’armement des gardes rendues est recalculé', async () => {
+		const { base, alice, elodie, n } = await jeu();
+		const ctx = await lireContexte(base, maintenant, reglage);
+		const premiere = mesTranches(ctx, n.alice)[0]!.tranches[0]!;
+		const id = await partirSansRemplacant(base, alice, { periodes: [{ debut: premiere.debut, fin: premiere.fin }], ...malade }, maintenant, reglage);
+		await valider(base, elodie, id, '2026-11-01T11:00', reglage);
+		await revenir(base, alice, id, '2026-11-01T12:00', reglage);
+		const gardes = await base.select().from(gardeArmement);
+		expect(gardes.length).toBeGreaterThan(0);
+		expect(gardes.every((g) => g.calculeLe === '2026-11-01T12:00')).toBe(true);
+	});
+
+	it('la vue propose « Je reviens finalement » au seul agent, sur un départ accordé pas fini', async () => {
+		const { base, alice, elodie } = await jeu();
+		const id = await partirSansRemplacant(base, alice, { periodes: [nuitLundi9], ...malade }, maintenant, reglage);
+		const avant = await demandeVue(base, alice, id, maintenant, reglage);
+		expect('demande' in avant && avant.demande?.gestes.revenir).toBe(false);
+		await valider(base, elodie, id, maintenant, reglage);
+		const agent = await demandeVue(base, alice, id, maintenant, reglage);
+		expect('demande' in agent && agent.demande?.gestes.revenir).toBe(true);
+		const chef = await demandeVue(base, elodie, id, maintenant, reglage);
+		expect('demande' in chef && chef.demande?.gestes.revenir).toBe(false);
+	});
+});
+
 describe('quitter ou rejoindre une manœuvre', () => {
 	async function avecManoeuvres() {
 		const j = await jeu();
@@ -324,5 +379,38 @@ describe('quitter ou rejoindre une manœuvre', () => {
 		const vue = await manoeuvresAuChef(base, alice, maintenant, reglage);
 		expect(vue.miennes.map((m) => m.id)).toEqual([m1, tous]);
 		expect(vue.autres.map((m) => [m.id, m.demandee])).toEqual([[m2, true]]);
+	});
+});
+
+describe('je reviens finalement à une manœuvre', () => {
+	async function avecManoeuvres() {
+		const j = await jeu();
+		const m1 = await enregistrerManoeuvre(j.base, j.qui, { debut: '2026-11-08T08:30', theme: 'Secourisme', lieu: 'Caserne', convoques: [j.ids[0]!], petitDejeuner: false }, maintenant);
+		const tous = await enregistrerManoeuvre(j.base, j.qui, { debut: '2026-11-22T08:30', theme: 'Sainte Barbe', lieu: 'Caserne', convoques: 'tous', petitDejeuner: false }, maintenant);
+		await planningDuMatin(j.base, '2026-11-01T08:00');
+		await planningDuMatin(j.base, '2026-11-09T08:00');
+		const lue = async (id: number) => (await j.base.select().from(manoeuvre).where(eq(manoeuvre.id, id)))[0]!;
+		return { ...j, m1, tous, lue };
+	}
+
+	it('quittée avec accord : de nouveau convoqué, les chefs prévenus ; une fois commencée, trop tard', async () => {
+		const { base, ids, alice, elodie, n, m1, lue, avisDe, demande } = await avecManoeuvres();
+		const id = await demanderManoeuvreAuChef(base, alice, { manoeuvreId: m1, sens: 'quitter', ...malade }, maintenant, reglage);
+		await valider(base, elodie, id, maintenant, reglage);
+		await expect(revenir(base, alice, id, '2026-11-08T08:30', reglage)).rejects.toThrow(new DonneeInvalide('Manœuvre déjà commencée'));
+		await revenir(base, alice, id, '2026-11-02T10:00', reglage);
+		expect(JSON.parse((await lue(m1)).convoques)).toEqual({ equipes: [ids[0]], ajoutes: [], retires: [] });
+		expect(await demande(id)).toMatchObject({ etat: 'annulee', motif: 'Revenu finalement' });
+		expect(await avisDe(n.elodie)).toEqual(['a_valider', 'informe']);
+		const planning = await planningDe(base, alice, 2026, '2026-11-02T10:00', reglage);
+		expect(planning.publiee && planning.manoeuvres.find((m) => m.id === m1)?.convoque).toBe(true);
+	});
+
+	it('tout le centre : la réponse « absent » s’efface', async () => {
+		const { base, alice, chef, n, tous } = await avecManoeuvres();
+		const id = await demanderManoeuvreAuChef(base, alice, { manoeuvreId: tous, sens: 'quitter', raison: 'Autre' }, maintenant, reglage);
+		await valider(base, chef, id, maintenant, reglage);
+		await revenir(base, alice, id, '2026-11-10T10:00', reglage);
+		expect(await base.select().from(reponseEvenement).where(eq(reponseEvenement.personneId, n.alice))).toEqual([]);
 	});
 });

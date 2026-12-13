@@ -21,6 +21,7 @@ export const TITRES_AVIS_AU_CHEF: Partial<Record<AvisRemplacement, string>> = {
 	validee: 'Demande acceptée',
 	refus_chef: 'Demande refusée',
 	expiree: 'Demande expirée',
-	annulee: 'Demande annulée'
+	annulee: 'Demande annulée',
+	informe: 'Retour de l’agent'
 };
 export const titreAvis = (quoi: AvisRemplacement, auChef: string | null) => (auChef !== null ? TITRES_AVIS_AU_CHEF[quoi] : undefined) ?? TITRES_AVIS[quoi];
