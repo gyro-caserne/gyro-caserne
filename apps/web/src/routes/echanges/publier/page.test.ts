@@ -65,6 +65,13 @@ describe('page Publier', () => {
 		expect(page).not.toContain('name="equipe" value="3"');
 	});
 
+	it('le champ des photos accepte un PDF, et le dit', () => {
+		const page = html();
+		expect(page).toMatch(/<input[^>]*name="photos"[^>]*accept="[^"]*application\/pdf[^"]*"/);
+		expect(page).toContain('Photos ou PDF');
+		expect(page).toContain('4 photos au plus, en JPEG ou WebP, réduites avant l’envoi. Un PDF de 1 Mo au plus.');
+	});
+
 	it('sans JavaScript, le bouton dit « Publier »', () => {
 		expect(html({ choisi: 'vie' })).toMatch(/<button[^>]*type="submit"[^>]*>\s*Publier\s*<\/button>/);
 	});

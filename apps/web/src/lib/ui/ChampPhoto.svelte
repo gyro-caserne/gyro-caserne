@@ -28,7 +28,7 @@
 	const lire = () => {
 		if (icone === 'fichier') return;
 		const fichiers = champ?.files ?? [];
-		choisi = fichiers.length > 1 ? `${fichiers.length} photos` : (fichiers[0]?.name ?? '');
+		choisi = fichiers.length > 1 ? `${fichiers.length} ${[...fichiers].every((f) => f.type.startsWith('image/')) ? 'photos' : 'fichiers'}` : (fichiers[0]?.name ?? '');
 	};
 	const retirer = () => {
 		if (!champ) return;

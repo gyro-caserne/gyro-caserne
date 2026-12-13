@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { trierFichiers } from '#lib/murs/fichiers.ts';
 import { DEJA_PREVENU, DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PDF_MAX, TAILLE_PHOTO_MAX, TOUS_REFUSE, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
 
 // 4 photos de 200 Ko et 0,1 Mo pour le texte et les autres champs.
@@ -71,12 +72,11 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 		ouverture: texte(f, 'ouverture'),
 		cloture: texte(f, 'cloture')
 	};
-	const envoyes = f.getAll('photos').filter((v): v is File => typeof v !== 'string' && v.size > 0);
-	// Sans JavaScript, le PDF arrive avec les photos ; avec, à part (champ « pdf »), avec l'aperçu et le nombre de pages lus par le navigateur.
-	const pdfs = [...f.getAll('pdf').filter((v): v is File => typeof v !== 'string' && v.size > 0), ...envoyes.filter(estPdf)];
-	const fichiers = envoyes.filter((p) => !estPdf(p));
-	const refus = fichiers.some(estWord) ? 'Enregistrez-le d’abord en PDF.' : pdfs.length > 1 ? 'Un seul PDF par publication.' : pdfs.some((p) => p.size > TAILLE_PDF_MAX) ? 'Ce PDF dépasse 1 Mo.' : null;
-	if (refus) return { valeurs, erreurs: { photos: refus } };
+	// Le type déclaré ou l'extension : le socle vérifie ensuite la signature du PDF. Sans JavaScript, le PDF arrive avec les photos ;
+	// avec, à part (champ « pdf »), avec l'aperçu et le nombre de pages lus par le navigateur.
+	const envoyes = [...f.getAll('pdf'), ...f.getAll('photos')].filter((v): v is File => typeof v !== 'string' && v.size > 0);
+	const { photos: fichiers, pdf: lePdf, erreur } = trierFichiers(envoyes);
+	if (erreur) return { valeurs, erreurs: { photos: erreur } };
 	if (fichiers.some((p) => p.size > TAILLE_PHOTO_MAX))
 		return { valeurs, erreurs: { photos: `Photo trop lourde, 200 Ko au plus.${js ? '' : ' Sans JavaScript, les photos ne sont pas réduites. Réduisez-les avant de les envoyer.'}` } };
 
@@ -90,7 +90,6 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	// « Moi » : la valeur vide.
 	if (valeurs.auNomDe) donnees.comiteId = Number(valeurs.auNomDe);
 	if (fichiers.length > 0) donnees.photos = await Promise.all(fichiers.map(octetsPhoto));
-	const [lePdf] = pdfs;
 	if (lePdf) {
 		const apercu = f.get('pdfApercu');
 		const pages = texte(f, 'pdfPages');
@@ -100,9 +99,6 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 }
 
 const octetsPhoto = async (p: File) => ({ type: p.type, donnees: new Uint8Array(await p.arrayBuffer()) });
-// Le type déclaré ou l'extension : le socle vérifie ensuite la signature du PDF.
-const estPdf = (p: File) => p.type === 'application/pdf' || /\.pdf$/i.test(p.name);
-const estWord = (p: File) => /\.(docx?|odt|rtf)$/i.test(p.name) || p.type === 'application/msword' || p.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml');
 
 // Message du socle -> champ du formulaire et phrase claire. Un message absent de la table s'affiche tel quel.
 const DONNEES: Record<string, { champ?: string; texte: string }> = {

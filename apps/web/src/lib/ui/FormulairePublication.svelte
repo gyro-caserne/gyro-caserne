@@ -9,6 +9,7 @@
 	import { onMount, tick } from 'svelte';
 	import { clotureParDefaut } from '#lib/aujourdhui.ts';
 	import { phraseAudience } from '#lib/murs/phrases.ts';
+	import { trierFichiers } from '#lib/murs/fichiers.ts';
 	import { reduirePhoto } from '#lib/murs/reduire-photo.ts';
 	import { teinteDuMur } from '#lib/murs/teinte.ts';
 	import ChampMentions from './ChampMentions.svelte';
@@ -84,17 +85,27 @@
 
 	let erreurPhotos = $state('');
 	let envoi = $state(false);
-	// Les photos sont réduites avant l'envoi ; un fichier illisible arrête l'envoi avec un message.
+	// Les photos sont réduites avant l'envoi ; le PDF part à part, avec sa page 1 en aperçu et son nombre de pages (pdf.js, chargé
+	// seulement ici). Un fichier illisible ou refusé arrête l'envoi avec un message.
 	let champPhotos = $state<HTMLInputElement>();
 	const surEnvoi: SubmitFunction = async ({ formData, cancel }) => {
 		erreurPhotos = '';
-		const fichiers = formData.getAll('photos').filter((f): f is File => typeof f !== 'string' && f.size > 0);
+		const { photos, pdf, erreur } = trierFichiers(formData.getAll('photos').filter((f): f is File => typeof f !== 'string' && f.size > 0));
 		formData.delete('photos');
 		envoi = true;
 		try {
-			for (const [i, f] of fichiers.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
+			if (erreur) throw new Error(erreur);
+			for (const [i, f] of photos.entries()) formData.append('photos', await reduirePhoto(f), `photo-${i + 1}.jpg`);
+			if (pdf) {
+				const { lirePdf } = await import('#lib/murs/lire-pdf.ts');
+				const { pages, apercu } = await lirePdf(pdf);
+				formData.append('pdf', pdf, pdf.name);
+				if (apercu) formData.append('pdfApercu', apercu, 'apercu.jpg');
+				if (pages) formData.set('pdfPages', String(pages));
+			}
 		} catch (e) {
-			erreurPhotos = e instanceof Error ? `${e.message}.` : 'Photo illisible.';
+			const message = e instanceof Error ? e.message : 'Photo illisible';
+			erreurPhotos = message.endsWith('.') ? message : `${message}.`;
 			envoi = false;
 			cancel();
 			await tick();
@@ -187,7 +198,17 @@
 		{/if}
 	</fieldset>
 
-	<ChampPhoto bind:champ={champPhotos} id="publier-photos" name="photos" libelle="Photos" aide="4 au plus, en JPEG ou WebP. Elles sont réduites avant l’envoi." appel="Ajouter des photos" accept="image/jpeg,image/webp,image/*" multiple erreur={erreurPhoto} />
+	<ChampPhoto
+		bind:champ={champPhotos}
+		id="publier-photos"
+		name="photos"
+		libelle="Photos ou PDF"
+		aide="4 photos au plus, en JPEG ou WebP, réduites avant l’envoi. Un PDF de 1 Mo au plus."
+		appel="Ajouter des photos ou un PDF"
+		accept="image/jpeg,image/webp,image/*,application/pdf,.pdf"
+		multiple
+		erreur={erreurPhoto}
+	/>
 
 	<details class="sondage repli" open={Boolean(valeurs.question || erreurs.sondage || erreurs.ouverture || erreurs.cloture)}>
 		<summary>Sondage</summary>

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { clotureParDefaut, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
 import { attribution, comite, pdfPublication, photoPublication, publication, responsabilite, TAILLE_PDF_MAX } from '@gyro-caserne/socle';
 import { jpeg, locaux, pdf, preparer, requeteFormulaire } from '../de-test.ts';
+import { TAILLE_PDF_MAX as PLAFOND_NAVIGATEUR } from '#lib/murs/fichiers.ts';
 import { actions, load } from './+page.server';
 
 const champsDates = (): [string, string][] => {
@@ -301,6 +302,10 @@ describe('PDF', () => {
 		expect(r.status).toBe(303);
 		expect(await base.select().from(pdfPublication)).toMatchObject([{ nom: 'Compte rendu', pages: null, apercuId: null, taille: 300 * 1024 }]);
 		expect(await base.select().from(photoPublication)).toHaveLength(1);
+	});
+
+	it('le navigateur a le même plafond que le socle', () => {
+		expect(PLAFOND_NAVIGATEUR).toBe(TAILLE_PDF_MAX);
 	});
 
 	it('refus sur le champ des photos : Word, deux PDF, plus de 1 Mo, faux PDF', async () => {
