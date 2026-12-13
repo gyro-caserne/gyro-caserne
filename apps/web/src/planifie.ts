@@ -1,4 +1,4 @@
-import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPdfOrphelins, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from './lib/aujourdhui.ts';
 import { envoyerCourriel, type EnvCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
@@ -103,7 +103,8 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 					// Les adresses des super administrateurs (séparées par des virgules) : leur compte n'est jamais touché.
 					effacerAgentsPartis(base, limiteDeConservation(quand, CONSERVATION_PARTIS_MOIS), aujourdhuiParis(quand), (env.SUPER_ADMINS ?? '').split(',').map((a) => a.trim()).filter(Boolean)),
 					// Les octets de PHOTOS que plus rien ne référence (un effacement raté) : une tranche par nuit.
-					effacerPhotosOrphelines(base, photos, maintenantParis(quand))
+					effacerPhotosOrphelines(base, photos, maintenantParis(quand)),
+					effacerPdfOrphelins(base, photos, maintenantParis(quand))
 				]).catch((e) => console.error('Ménage de la nuit', resumeErreur(e)))
 			);
 		}

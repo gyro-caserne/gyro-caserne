@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import { enregistrerEngin } from '../src/engins.ts';
 import { lireFiche } from '../src/fiches.ts';
-import { effacerPhotosOrphelines, FENETRE_ORPHELINES } from '../src/photos-orphelines.ts';
+import { effacerPdfOrphelins, effacerPhotosOrphelines, FENETRE_ORPHELINES } from '../src/photos-orphelines.ts';
 import { commencerPrise, gestePrise } from '../src/prises.ts';
-import { anomalie, conversation, message, photoMessage, photoPublication, publication, signalementMessage } from '../src/schema.ts';
-import { photo as octets } from '../src/schema-photos.ts';
+import { anomalie, conversation, message, pdfPublication, photoMessage, photoPublication, publication, signalementMessage } from '../src/schema.ts';
+import { pdf, photo as octets } from '../src/schema-photos.ts';
 import { jeuEngins } from './de-test-engins.ts';
 
 const reglage = centreExemple.astreinte;
@@ -104,5 +104,34 @@ describe('ménage des photos orphelines (tâche de nuit)', () => {
 	it('refuse une date mal formée', async () => {
 		const j = await jeu();
 		await expect(effacerPhotosOrphelines(j.base, j.base.photos, '2026-11-10')).rejects.toThrow();
+	});
+});
+
+describe('ménage des PDF orphelins (tâche de nuit)', () => {
+	const ajouterPdf = async (j: Awaited<ReturnType<typeof jeu>>, n: number, creeLe = VIEILLE) =>
+		(await j.base.photos.insert(pdf).values(Array.from({ length: n }, () => ({ donnees: new Uint8Array([0x25]), taille: 1, creeLe }))).returning({ id: pdf.id })).map((p) => p.id);
+	const restants = async (j: Awaited<ReturnType<typeof jeu>>) => (await j.base.photos.select({ id: pdf.id }).from(pdf)).map((p) => p.id);
+
+	it('efface un PDF que plus aucune publication ne joint ; l’aperçu d’un PDF joint garde sa photo', async () => {
+		const j = await jeu();
+		const moi = (j.alice as { id: number }).id;
+		const [orphelin, joint, recent] = [...(await ajouterPdf(j, 2)), ...(await ajouterPdf(j, 1, '2026-11-09T22:00'))];
+		const [apercu, autre] = await j.ajouter(2);
+		const [pub] = await j.base.insert(publication).values({ mur: 'centre', auteur: `personne:${moi}`, type: 'message', texte: 'PDF', creeLe: VIEILLE }).returning();
+		await j.base.insert(pdfPublication).values({ publicationId: pub!.id, pdfId: joint!, apercuId: apercu!, nom: 'Note', pages: 1, taille: 1 });
+		const requetes = j.base.requetes;
+		expect(await effacerPdfOrphelins(j.base, j.base.photos, NUIT)).toBe(1);
+		expect(j.base.requetes - requetes).toBeLessThanOrEqual(4);
+		expect(await restants(j)).toEqual([joint, recent]);
+		expect(await effacerPhotosOrphelines(j.base, j.base.photos, NUIT)).toBe(1);
+		expect(await j.restantes()).toEqual([apercu]);
+		expect([orphelin, autre]).not.toContain(undefined);
+	});
+
+	it('rien dans la table des PDF : une requête', async () => {
+		const j = await jeu();
+		const requetes = j.base.requetes;
+		expect(await effacerPdfOrphelins(j.base, j.base.photos, NUIT)).toBe(0);
+		expect(j.base.requetes - requetes).toBe(1);
 	});
 });

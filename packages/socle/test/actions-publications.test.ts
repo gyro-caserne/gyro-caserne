@@ -2,11 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import type { Acteur } from '../src/droits.ts';
-import { effacerVieillesPublications, epingler, fermerCommentaires, lireMur, lirePublication, modifierPublication, photo, publier, remplissagePhotos, supprimerPublication, textePublication } from '../src/actions/publications.ts';
+import { apercuPdf, effacerVieillesPublications, epingler, fermerCommentaires, lireMur, lirePublication, modifierPublication, pdfDePublication, photo, publier, remplissagePhotos, supprimerPublication, textePublication } from '../src/actions/publications.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, manoeuvre, notification, personne, photoPublication, priseConnaissance, profil, publication, reponseEvenement, responsabilite, visiteMur, voteSondage } from '../src/schema.ts';
-import { photo as photoOctets } from '../src/schema-photos.ts';
+import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, manoeuvre, notification, pdfPublication, personne, photoPublication, priseConnaissance, profil, publication, reponseEvenement, responsabilite, visiteMur, voteSondage } from '../src/schema.ts';
+import { pdf as pdfOctets, photo as photoOctets } from '../src/schema-photos.ts';
+import { TAILLE_PDF_MAX } from '../src/commun.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const maintenant = '2026-10-28T14:30';
@@ -418,6 +419,7 @@ describe('lireMur', () => {
 			commentairesFermes: false,
 			annulee: false,
 			photos,
+			pdf: null,
 			jaime: 2,
 			commentaires: 1,
 			jaimeParMoi: true,
@@ -951,5 +953,118 @@ describe('publier au nom d’un comité', () => {
 		const id = await publier(base, base.photos, acteur(rapporteur), 'vie', auNom(amicale.id), maintenant);
 		await modifierPublication(base, acteur(rapporteur), id, { texte: 'Repas reporté' }, maintenant);
 		expect((await base.select().from(publication).where(eq(publication.id, id)))[0]).toMatchObject({ texte: 'Repas reporté', comiteId: amicale.id });
+	});
+});
+
+describe('PDF des publications', () => {
+	const fichierPdf = (taille = 2000) => {
+		const octets = new Uint8Array(taille);
+		octets.set(new TextEncoder().encode('%PDF-1.7\n'));
+		return octets;
+	};
+	const note = (plus: object = {}) => ({ nom: 'Note de service.pdf', donnees: fichierPdf(), pages: 3, apercu: jpeg(500), ...plus });
+
+	it('écrit le PDF et son aperçu dans la base des photos, puis la publication ; l’aperçu n’est pas une photo de la publication', async () => {
+		const { base, agent } = await jeu();
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [webp()], pdf: note() }, maintenant);
+		const [lien] = await base.select().from(pdfPublication).where(eq(pdfPublication.publicationId, id));
+		const [octets] = await base.photos.select().from(pdfOctets);
+		expect(lien).toEqual({ publicationId: id, pdfId: octets!.id, apercuId: expect.any(Number), nom: 'Note de service', pages: 3, taille: 2000 });
+		expect(octets).toMatchObject({ donnees: fichierPdf(), taille: 2000, creeLe: maintenant });
+		const photos = await base.photos.select().from(photoOctets).orderBy(photoOctets.id);
+		expect(photos.map((p) => [p.id === lien!.apercuId, p.taille])).toEqual([
+			[false, 100],
+			[true, 500]
+		]);
+		expect(await base.select().from(photoPublication)).toHaveLength(1);
+		const [ligne] = await base.select().from(journal).where(eq(journal.action, 'publier'));
+		expect(JSON.parse(ligne!.details!)).toMatchObject({ photos: 1, pdf: true });
+		// Sans aperçu (navigateur sans pdf.js, ou PDF protégé) : ni aperçu ni pages.
+		const sans = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), pdf: { nom: 'scan.pdf', donnees: fichierPdf(10) } }, maintenant);
+		expect((await base.select().from(pdfPublication).where(eq(pdfPublication.publicationId, sans)))[0]).toMatchObject({ apercuId: null, pages: null, nom: 'scan', taille: 10 });
+	});
+
+	it('refuse un faux PDF, un PDF trop lourd ou plusieurs, sans rien écrire', async () => {
+		const { base, agent } = await jeu();
+		const avec = (pdf: unknown) => publier(base, base.photos, acteur(agent), 'vie', { ...message(), pdf: pdf as never }, maintenant);
+		await expect(avec(note({ donnees: jpeg().donnees }))).rejects.toThrow('PDF seulement');
+		await expect(avec(note({ donnees: fichierPdf(TAILLE_PDF_MAX + 1) }))).rejects.toThrow('PDF trop lourd');
+		await expect(avec([note(), note()])).rejects.toThrow('Un seul PDF');
+		expect(await base.photos.select().from(pdfOctets)).toEqual([]);
+		expect(await base.select().from(publication)).toEqual([]);
+	});
+
+	it('mur non autorisé : refusé avant toute écriture', async () => {
+		const { base, agent } = await jeu();
+		await expect(publier(base, base.photos, acteur(agent), 'centre', { ...message(), pdf: note() }, maintenant)).rejects.toThrow(RefusDroit);
+		expect(await base.photos.select().from(pdfOctets)).toEqual([]);
+	});
+
+	it('échec de l’écriture de la publication : PDF, aperçu et photos sont effacés', async () => {
+		const { base, agent } = await jeu();
+		await base.run(sql`create trigger panne before insert on publication begin select raise(abort, 'panne de la base'); end`);
+		await expect(publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [jpeg()], pdf: note() }, maintenant)).rejects.toThrow('panne de la base');
+		expect(await base.photos.select().from(pdfOctets)).toEqual([]);
+		expect(await base.photos.select().from(photoOctets)).toEqual([]);
+	});
+
+	it('sur le mur : nom, pages, poids et aperçu, sans requête de plus', async () => {
+		const { base, agent } = await jeu();
+		await publier(base, base.photos, acteur(agent), 'vie', message('Sans PDF'), maintenant);
+		const avant = base.requetes;
+		await lireMur(base, acteur(agent), 'vie', {}, maintenant);
+		const sansPdf = base.requetes - avant;
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), pdf: note() }, maintenant);
+		const apres = base.requetes;
+		const { publications } = await lireMur(base, acteur(agent), 'vie', {}, maintenant);
+		expect(base.requetes - apres).toBe(sansPdf);
+		expect(publications.find((p) => p.id === id)!.pdf).toEqual({ nom: 'Note de service', pages: 3, taille: 2000, apercu: true });
+		expect(publications.find((p) => p.id !== id)!.pdf).toBeNull();
+		expect((await lirePublication(base, acteur(agent), id, maintenant)).publication.pdf).toMatchObject({ nom: 'Note de service' });
+	});
+
+	it('le PDF et son aperçu, à qui lit le mur seulement', async () => {
+		const { base, agent, chef, affecter, e1 } = await jeu();
+		const id = await publier(base, base.photos, acteur(chef), `equipe:${e1.id}`, { ...message(), pdf: note() }, maintenant);
+		await expect(pdfDePublication(base, base.photos, acteur(agent), id, aujourdhui)).rejects.toThrow(RefusDroit);
+		await expect(apercuPdf(base, base.photos, acteur(agent), id, aujourdhui)).rejects.toThrow(RefusDroit);
+		await affecter(agent, e1.id);
+		expect(await pdfDePublication(base, base.photos, acteur(agent), id, aujourdhui)).toEqual({ nom: 'Note de service', donnees: fichierPdf() });
+		expect(await apercuPdf(base, base.photos, acteur(agent), id, aujourdhui)).toEqual(jpeg(500));
+		const sans = await publier(base, base.photos, acteur(chef), `equipe:${e1.id}`, { ...message(), pdf: { nom: 'scan', donnees: fichierPdf() } }, maintenant);
+		await expect(apercuPdf(base, base.photos, acteur(agent), sans, aujourdhui)).rejects.toThrow('PDF inconnu');
+		const rien = await publier(base, base.photos, acteur(chef), `equipe:${e1.id}`, message(), maintenant);
+		await expect(pdfDePublication(base, base.photos, acteur(agent), rien, aujourdhui)).rejects.toThrow('PDF inconnu');
+		await expect(pdfDePublication(base, base.photos, acteur(agent), 9999, aujourdhui)).rejects.toThrow(DonneeInvalide);
+	});
+
+	it('supprimer la publication efface le PDF et son aperçu, sans requête de plus', async () => {
+		const { base, agent } = await jeu();
+		const gardee = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), pdf: note({ nom: 'Gardée' }) }, maintenant);
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [webp()], pdf: note() }, maintenant);
+		const avant = base.requetes;
+		await supprimerPublication(base, base.photos, acteur(agent), id, maintenant);
+		expect(base.requetes - avant).toBeLessThanOrEqual(4);
+		const [restante] = await base.select().from(pdfPublication);
+		expect(restante!.publicationId).toBe(gardee);
+		expect((await base.photos.select().from(pdfOctets)).map((o) => o.id)).toEqual([restante!.pdfId]);
+		expect((await base.photos.select().from(photoOctets)).map((o) => o.id)).toEqual([restante!.apercuId]);
+	});
+
+	it('la conservation de nuit efface aussi le PDF et son aperçu', async () => {
+		const { base, chef } = await jeu();
+		const id = await publier(base, base.photos, acteur(chef), 'centre', { ...message(), pdf: note() }, maintenant);
+		await base.update(publication).set({ creeLe: '2024-09-01T10:00' }).where(eq(publication.id, id));
+		expect(await effacerVieillesPublications(base, base.photos, '2024-11-07')).toBe(1);
+		expect(await base.photos.select().from(pdfOctets)).toEqual([]);
+		expect(await base.photos.select().from(photoOctets)).toEqual([]);
+	});
+
+	it('la jauge compte les PDF avec les photos, toujours en une requête', async () => {
+		const { base, agent } = await jeu();
+		await publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [webp()], pdf: note() }, maintenant);
+		const avant = base.requetes;
+		expect((await remplissagePhotos(base.photos)).octets).toBe(100 + 500 + 2000);
+		expect(base.requetes - avant).toBe(1);
 	});
 });

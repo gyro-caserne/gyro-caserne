@@ -4,7 +4,7 @@ import { tenuesValides } from './casquettes.ts';
 import { DonneeInvalide } from './erreurs.ts';
 import { resumeErreur } from './erreur-anonyme.ts';
 import { TYPES_PHOTO } from './listes.ts';
-import { photo as octetsPhoto } from './schema-photos.ts';
+import { pdf as octetsPdf, photo as octetsPhoto } from './schema-photos.ts';
 
 // Outils partagés par les murs et la messagerie.
 
@@ -57,6 +57,36 @@ export function exigerPhotos(valeur: Photo[] | undefined, max = PHOTOS_MAX): Pho
 	return photos as PhotoValide[];
 }
 
+// Un PDF par publication, gardé tel quel dans la base des photos : sous 2 Mo, la limite d'une ligne D1 (2 000 000 octets, avec la place
+// des autres colonnes). L'aperçu est la page 1 en photo, faite par le navigateur ; le nom est gardé sans chemin ni extension.
+export const TAILLE_PDF_MAX = 1_990_000;
+
+export type Pdf = { nom: string; donnees: Uint8Array; pages?: number | null; apercu?: Photo | null };
+export type PdfValide = { nom: string; donnees: Uint8Array; pages: number | null; apercu: PhotoValide | null };
+
+const SIGNATURE_PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
+
+export function exigerPdf(valeur: Pdf | undefined | null): PdfValide | null {
+	if (valeur === undefined || valeur === null) return null;
+	if (Array.isArray(valeur)) throw new DonneeInvalide('Un seul PDF');
+	const o = valeur.donnees;
+	if (!(o instanceof Uint8Array) || !SIGNATURE_PDF.every((octet, i) => o[i] === octet)) throw new DonneeInvalide('PDF seulement');
+	if (o.length > TAILLE_PDF_MAX) throw new DonneeInvalide('PDF trop lourd');
+	const pages = valeur.pages ?? null;
+	if (pages !== null && !(Number.isInteger(pages) && pages >= 1 && pages <= 100_000)) throw new DonneeInvalide('PDF invalide');
+	const [apercu = null] = valeur.apercu ? exigerPhotos([valeur.apercu], 1) : [];
+	const brut = typeof valeur.nom === 'string' ? valeur.nom : '';
+	const nom = brut
+		.split(/[\\/]/)
+		.at(-1)!
+		.replace(/\.pdf$/i, '')
+		.replace(/[\u0000-\u001f\u007f"]/g, '')
+		.trim()
+		.slice(0, 120)
+		.trim();
+	return { nom: nom || 'Document', donnees: o, pages, apercu };
+}
+
 // Les octets d'abord, dans la base des photos ; puis `suite` écrit les références (ids dans l'ordre des photos).
 // Si `suite` échoue, les octets sont effacés et l'erreur relancée. Sans photo, rien n'est écrit dans PHOTOS.
 export async function avecPhotos<T>(basePhotos: BasePhotos, photos: PhotoValide[], maintenant: string, suite: (ids: number[]) => Promise<T>): Promise<T> {
@@ -71,13 +101,26 @@ export async function avecPhotos<T>(basePhotos: BasePhotos, photos: PhotoValide[
 	}
 }
 
-// Efface des octets, par paquets de 100 (limite de D1), en une requête. Ce qui les référençait est déjà effacé :
-// si l'effacement échoue, ils restent orphelins (place perdue, rien de visible), sans gêner l'agent.
-export async function effacerPhotos(basePhotos: BasePhotos, ids: number[]): Promise<void> {
+// Le PDF d'abord, dans la base des photos ; puis `suite`, avec son id (null sans PDF). Si `suite` échoue, il est effacé et l'erreur relancée.
+export async function avecPdf<T>(basePhotos: BasePhotos, pdf: PdfValide | null, maintenant: string, suite: (id: number | null) => Promise<T>): Promise<T> {
+	if (pdf === null) return suite(null);
+	const [ligne] = await basePhotos.insert(octetsPdf).values({ donnees: pdf.donnees, taille: pdf.donnees.length, creeLe: maintenant }).returning({ id: octetsPdf.id });
+	try {
+		return await suite(ligne!.id);
+	} catch (erreur) {
+		await effacerPhotos(basePhotos, [], [ligne!.id]);
+		throw erreur;
+	}
+}
+
+// Efface des octets de photos (et de PDF, `pdfs`), par paquets de 100 (limite de D1), en une requête. Ce qui les référençait est déjà
+// effacé : si l'effacement échoue, ils restent orphelins (place perdue, rien de visible), sans gêner l'agent.
+export async function effacerPhotos(basePhotos: BasePhotos, ids: number[], pdfs: number[] = []): Promise<void> {
 	const paquets = [];
 	for (let i = 0; i < ids.length; i += 100) paquets.push(basePhotos.delete(octetsPhoto).where(inArray(octetsPhoto.id, ids.slice(i, i + 100))));
+	for (let i = 0; i < pdfs.length; i += 100) paquets.push(basePhotos.delete(octetsPdf).where(inArray(octetsPdf.id, pdfs.slice(i, i + 100))));
 	const [premier, ...autres] = paquets;
-	if (premier) await basePhotos.batch([premier, ...autres]).catch((e) => console.warn('Octets de photos non effacés', ids.length, resumeErreur(e)));
+	if (premier) await basePhotos.batch([premier, ...autres]).catch((e) => console.warn('Octets de photos non effacés', ids.length + pdfs.length, resumeErreur(e)));
 }
 
 // Les octets d'une photo, une fois l'accès vérifié dans la base principale.

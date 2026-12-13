@@ -344,6 +344,19 @@ export const photoPublication = sqliteTable(
 	(t) => [check('photo_publication_type', checkDans('type', TYPES_PHOTO)), index('photo_publication_publication').on(t.publicationId), index('photo_publication_commentaire').on(t.commentaireId)]
 );
 
+// Le PDF joint à une publication (un au plus), effacé avec elle. `pdf_id` : ses octets, table pdf de la base des photos ;
+// `apercu_id` : la page 1 en photo, table photo de la même base (vide si le navigateur n'a pas pu la faire) ; `pages` : vide sans aperçu.
+export const pdfPublication = sqliteTable('pdf_publication', {
+	publicationId: integer('publication_id')
+		.primaryKey()
+		.references(() => publication.id, { onDelete: 'cascade' }),
+	pdfId: integer('pdf_id').notNull(),
+	apercuId: integer('apercu_id'),
+	nom: text('nom').notNull(),
+	pages: integer('pages'),
+	taille: integer('taille').notNull()
+});
+
 // Dernière visite d'une personne sur un mur : sert à compter les nouveautés.
 export const visiteMur = sqliteTable(
 	'visite_mur',

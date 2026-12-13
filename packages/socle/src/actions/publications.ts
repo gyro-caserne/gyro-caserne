@@ -5,11 +5,11 @@ import { droitsDe, type Acteur, type DroitAccorde } from '../droits.ts';
 import { DonneeInvalide } from '../erreurs.ts';
 import { ligneJournal } from '../journal.ts';
 import { REPONSES_EVENEMENT, TYPES_PUBLICATION, type ReponseEvenement, type TypePublication } from '../listes.ts';
-import { avecPhotos, effacerPhotos, exigerPhotos, lireOctets, roleDe, texte, type Photo } from '../commun.ts';
+import { avecPdf, avecPhotos, effacerPhotos, exigerPdf, exigerPhotos, lireOctets, roleDe, texte, type Pdf, type Photo } from '../commun.ts';
 import { iconeDuComite, type NomIcone } from '../icones.ts';
 import { accesMur, agentsDuJour, equipesConvoquees, estConvoque, type Convocation, exigerMur, lecturesAgents, membresDe, refusMur, type AgentsLus, type Appartenances, type CleMur, type ComiteLu, type Mur } from '../murs.ts';
-import { commentaire, equipe, jaime, journal, manoeuvre, personne, photoPublication, priseConnaissance, publication, reponseEvenement, visiteMur, voteSondage } from '../schema.ts';
-import { photo as octetsPhoto } from '../schema-photos.ts';
+import { commentaire, equipe, jaime, journal, manoeuvre, pdfPublication, personne, photoPublication, priseConnaissance, publication, reponseEvenement, visiteMur, voteSondage } from '../schema.ts';
+import { pdf as octetsPdf, photo as octetsPhoto } from '../schema-photos.ts';
 import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
@@ -30,6 +30,8 @@ export type DonneesPublication = {
 	evenement?: { debut: string; lieu: string; convoques: Convoques };
 	sondage?: { question: string; reponses: string[]; ouverture: string; cloture: string };
 	photos?: Photo[];
+	// Un PDF au plus, avec l'aperçu de sa page 1 fait par le navigateur.
+	pdf?: Pdf | null;
 	// Au nom de ce comité : son rapporteur en fonction, dans Vie du centre seulement.
 	comiteId?: number | null;
 };
@@ -54,6 +56,8 @@ export type PublicationVue = {
 	// Une manœuvre annulée par le planning : la publication reste, on n'y répond plus.
 	annulee: boolean;
 	photos: number[];
+	// Le PDF joint : servi par pdfDePublication, son aperçu par apercuPdf. `pages` : null si le navigateur n'a pas pu le lire.
+	pdf: { nom: string; pages: number | null; taille: number; apercu: boolean } | null;
 	jaime: number;
 	commentaires: number;
 	jaimeParMoi: boolean;
@@ -142,6 +146,7 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 		if (!mur.peutModerer) throw refusMur(cle, 'moderer');
 	}
 	const photos = exigerPhotos(donnees.photos);
+	const pdf = exigerPdf(donnees.pdf);
 	const sondage = exigerSondage(donnees.sondage, donnees.type === 'evenement' ? donnees.evenement?.debut : undefined, maintenant);
 	const evenement = await exigerEvenement(base, mur, donnees, maintenant);
 
@@ -153,15 +158,23 @@ export async function publier(base: Base, basePhotos: BasePhotos, acteur: Acteur
 			.values({ mur: cle, auteur: nomActeur(acteur), comiteId: auNomDe?.id ?? null, type: donnees.type, texte: corps, priseDeConnaissance: donnees.priseDeConnaissance ? 1 : 0, creeLe: maintenant, ...evenement, ...sondage })
 			.returning({ id: publication.id }),
 		// Juste après l'insertion, last_insert_rowid() est l'id de la publication. Jamais le texte au journal.
-		ligneJournal(base, { acteur: nomActeur(acteur), action: 'publier', cibleType: 'publication', cibleId: sql`last_insert_rowid()`, details: { mur: cle, type: donnees.type, photos: photos.length, ...(auNomDe && { comite: auNomDe.nom }) } }, maintenant),
+		ligneJournal(base, { acteur: nomActeur(acteur), action: 'publier', cibleType: 'publication', cibleId: sql`last_insert_rowid()`, details: { mur: cle, type: donnees.type, photos: photos.length, ...(pdf && { pdf: true }), ...(auNomDe && { comite: auNomDe.nom }) } }, maintenant),
 		...(tracee !== null ? [traceTous(base, tracee, maintenant)] : [])
 	] as const;
 	// Le batch est une transaction : aucune autre écriture ne s'intercale, et AUTOINCREMENT donne le plus grand id à la publication qui vient d'être insérée.
 	const derniere = sql`(select max(${publication.id}) from ${publication})`;
-	return avecPhotos(basePhotos, photos, maintenant, async (ids) => {
-		const [lignes] = await avecLimiteTous(base, tracee, maintenant, base.batch(ids.length === 0 ? ecritures : [...ecritures, base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: derniere, ordre, type: p.type, photoId: ids[ordre]! })))]));
-		return lignes[0]!.id;
-	});
+	// L'aperçu du PDF est écrit avec les photos, en dernier.
+	const octets = pdf?.apercu ? [...photos, pdf.apercu] : photos;
+	return avecPdf(basePhotos, pdf, maintenant, (pdfId) =>
+		avecPhotos(basePhotos, octets, maintenant, async (ids) => {
+			const references = [
+				...(photos.length === 0 ? [] : [base.insert(photoPublication).values(photos.map((p, ordre) => ({ publicationId: derniere, ordre, type: p.type, photoId: ids[ordre]! })))]),
+				...(pdf === null || pdfId === null ? [] : [base.insert(pdfPublication).values({ publicationId: derniere, pdfId, apercuId: pdf.apercu ? ids[photos.length]! : null, nom: pdf.nom, pages: pdf.pages, taille: pdf.donnees.length })])
+			];
+			const [lignes] = await avecLimiteTous(base, tracee, maintenant, base.batch([...ecritures, ...references]));
+			return lignes[0]!.id;
+		})
+	);
 }
 
 // « fermer » : fermer les commentaires s'ils sont ouverts (auteur ou modérateur), les rouvrir sinon (modérateur seulement).
@@ -218,16 +231,19 @@ export async function modifierPublication(base: Base, acteur: Acteur, id: number
 	);
 }
 
-// Photos, commentaires, j'aime, réponses et votes partent avec la publication (suppression en cascade) ; puis les octets des photos, dans leur base.
+const apercus = (pdfs: { apercuId: number | null }[]) => pdfs.map((p) => p.apercuId).filter((id) => id !== null);
+
+// Photos, PDF, commentaires, j'aime, réponses et votes partent avec la publication (suppression en cascade) ; puis les octets des photos et du PDF, dans leur base.
 export async function supprimerPublication(base: Base, basePhotos: BasePhotos, acteur: Acteur, id: number, maintenant: string): Promise<void> {
 	const { cle, droits } = await cible(base, acteur, id, exigerDateHeure(maintenant, 'Date'));
 	if (!droits.supprimer) throw refusMur(cle, 'moderer');
-	const [photos] = await base.batch([
+	const [photos, pdfs] = await base.batch([
 		base.select({ photoId: photoPublication.photoId }).from(photoPublication).where(eq(photoPublication.publicationId, id)),
+		base.select({ pdfId: pdfPublication.pdfId, apercuId: pdfPublication.apercuId }).from(pdfPublication).where(eq(pdfPublication.publicationId, id)),
 		base.delete(publication).where(eq(publication.id, id)),
 		journalPublication(base, acteur, 'supprimer_publication', id, maintenant, { mur: cle })
 	]);
-	await effacerPhotos(basePhotos, photos.map((p) => p.photoId));
+	await effacerPhotos(basePhotos, [...photos.map((p) => p.photoId), ...apercus(pdfs)], pdfs.map((p) => p.pdfId));
 }
 
 // Conservation (tâche de nuit) : efface les publications créées avant `avant` (AAAA-MM-JJ), sauf épinglées ou événement daté
@@ -246,11 +262,12 @@ export async function effacerVieillesPublications(base: Base, basePhotos: BasePh
 		.limit(LOT_CONSERVATION);
 	let effacees = 0;
 	for (let i = 0; i < LOTS_PAR_NUIT; i++) {
-		const [photos, parties] = await base.batch([
+		const [photos, pdfs, parties] = await base.batch([
 			base.select({ id: photoPublication.photoId }).from(photoPublication).where(inArray(photoPublication.publicationId, lot)),
+			base.select({ pdfId: pdfPublication.pdfId, apercuId: pdfPublication.apercuId }).from(pdfPublication).where(inArray(pdfPublication.publicationId, lot)),
 			base.delete(publication).where(inArray(publication.id, lot)).returning({ id: publication.id })
 		]);
-		await effacerPhotos(basePhotos, photos.map((p) => p.id));
+		await effacerPhotos(basePhotos, [...photos.map((p) => p.id), ...apercus(pdfs)], pdfs.map((p) => p.pdfId));
 		effacees += parties.length;
 		if (parties.length < LOT_CONSERVATION) break;
 	}
@@ -340,6 +357,8 @@ function visage([agents, affectations, tenues]: AgentsLus, equipes: { id: number
 
 const PRESENTS_MAX = 3;
 
+const pdfVu = (x: { nom: string; pages: number | null; taille: number; apercuId: number | null } | undefined) => (x ? { nom: x.nom, pages: x.pages, taille: x.taille, apercu: x.apercuId !== null } : null);
+
 // « Répondre en privé » : la règle de peutEcrireA (messagerie.ts), refaite ici sur ce qui est déjà lu, sans requête de plus.
 // Deux agents se joignent toujours ; une personne d'un profil extérieur, le chef, l'adjoint et qui partage un de ses comités en écriture.
 // L'envoi reste contrôlé par la règle SQL.
@@ -412,6 +431,7 @@ async function vuesDe(
 			.orderBy(sql`${reponseEvenement}.rowid`),
 		// Les identifiants seulement : les octets sont servis un par un, par photo(). Celles de la publication et de ses commentaires.
 		base.select({ id: photoPublication.id, publicationId: photoPublication.publicationId, commentaireId: photoPublication.commentaireId }).from(photoPublication).where(inArray(photoPublication.publicationId, ids)).orderBy(photoPublication.ordre),
+		base.select({ publicationId: pdfPublication.publicationId, nom: pdfPublication.nom, pages: pdfPublication.pages, taille: pdfPublication.taille, apercuId: pdfPublication.apercuId }).from(pdfPublication).where(inArray(pdfPublication.publicationId, ids)),
 		base
 			.select({ id: personne.id, prenom: personne.prenom, nom: personne.nom, messagerie: sql<number>`${aLaMessagerie(personne.id, aujourdhui)}` })
 			.from(personne)
@@ -453,7 +473,7 @@ async function vuesDe(
 					: [];
 	// Les droits avant le batch : ses écritures (la visite) vident le cache des droits.
 	const lesDroits = droitsPourLePlanning(base, acteur, lignes, aujourdhui);
-	const [[agents, affectations, tenues, equipes, jaimes, commentaires, reponses, votes, prises, presents, photos, auteurs, derniers, changements], droitsActeur] = await Promise.all([base.batch([...lectures, ...ecritures]), lesDroits]);
+	const [[agents, affectations, tenues, equipes, jaimes, commentaires, reponses, votes, prises, presents, photos, pdfs, auteurs, derniers, changements], droitsActeur] = await Promise.all([base.batch([...lectures, ...ecritures]), lesDroits]);
 	const lus: AgentsLus = [agents, affectations, tenues];
 	const parAgent = agentsDuJour(lus, aujourdhui);
 	const membres = membresDe(parAgent, cle);
@@ -497,6 +517,7 @@ async function vuesDe(
 			commentairesFermes: p.commentairesFermes === 1,
 			annulee: p.annuleeLe !== null,
 			photos: photos.filter((ph) => ph.publicationId === p.id && ph.commentaireId === null).map((ph) => ph.id),
+			pdf: pdfVu(pdfs.find((x) => x.publicationId === p.id)),
 			jaime: j?.n ?? 0,
 			commentaires: commentaires.find((c) => c.publicationId === p.id)?.n ?? 0,
 			jaimeParMoi: j?.deMoi === 1,
@@ -557,6 +578,34 @@ export async function photo(base: Base, basePhotos: BasePhotos, acteur: Acteur, 
 	return lireOctets(basePhotos, ligne.photoId);
 }
 
+// Le PDF d'une publication (son id), à qui peut lire son mur : l'accès se vérifie dans la base principale, les octets se lisent dans la base des photos.
+async function referencePdf(base: Base, acteur: Acteur, idPublication: number, aujourdhui: string) {
+	exigerDate(aujourdhui);
+	const [ligne] = await base
+		.select({ mur: publication.mur, pdf: { pdfId: pdfPublication.pdfId, apercuId: pdfPublication.apercuId, nom: pdfPublication.nom } })
+		.from(publication)
+		.leftJoin(pdfPublication, eq(pdfPublication.publicationId, publication.id))
+		.where(eq(publication.id, idPublication));
+	if (!ligne) throw new DonneeInvalide('Publication inconnue');
+	await exigerMur(base, acteur, ligne.mur, aujourdhui, 'lire');
+	if (!ligne.pdf) throw new DonneeInvalide('PDF inconnu');
+	return ligne.pdf;
+}
+
+export async function pdfDePublication(base: Base, basePhotos: BasePhotos, acteur: Acteur, idPublication: number, aujourdhui: string): Promise<{ nom: string; donnees: Uint8Array }> {
+	const { pdfId, nom } = await referencePdf(base, acteur, idPublication, aujourdhui);
+	const [octets] = await basePhotos.select({ donnees: octetsPdf.donnees }).from(octetsPdf).where(eq(octetsPdf.id, pdfId));
+	if (!octets) throw new DonneeInvalide('PDF inconnu');
+	return { nom, donnees: octets.donnees };
+}
+
+// La page 1 du PDF en photo ; absente si le navigateur n'a pas pu la faire.
+export async function apercuPdf(base: Base, basePhotos: BasePhotos, acteur: Acteur, idPublication: number, aujourdhui: string): Promise<Photo> {
+	const { apercuId } = await referencePdf(base, acteur, idPublication, aujourdhui);
+	if (apercuId === null) throw new DonneeInvalide('PDF inconnu');
+	return lireOctets(basePhotos, apercuId);
+}
+
 // Une base D1 gratuite tient 500 Mo : alerte à 80 %, pour choisir à temps entre l'offre payante et un stockage R2 (décision 0010).
 // Prudent : 500 millions d'octets, un peu moins que 500 × 1024 × 1024.
 const LIMITE_PHOTOS = 500 * 1000 * 1000;
@@ -564,9 +613,9 @@ const SEUIL_ALERTE = 0.8;
 
 export type RemplissagePhotos = { octets: number; limite: number; alerte: boolean };
 
-// La place prise par les photos, en une requête.
+// La place prise par les photos et les PDF, en une requête.
 export async function remplissagePhotos(basePhotos: BasePhotos): Promise<RemplissagePhotos> {
-	const [ligne] = await basePhotos.select({ octets: sql<number>`coalesce(sum(${octetsPhoto.taille}), 0)` }).from(octetsPhoto);
+	const [ligne] = await basePhotos.select({ octets: sql<number>`coalesce(sum(${octetsPhoto.taille}), 0) + (select coalesce(sum(${octetsPdf.taille}), 0) from ${octetsPdf})` }).from(octetsPhoto);
 	const octets = Number(ligne?.octets ?? 0);
 	return { octets, limite: LIMITE_PHOTOS, alerte: octets >= SEUIL_ALERTE * LIMITE_PHOTOS };
 }
