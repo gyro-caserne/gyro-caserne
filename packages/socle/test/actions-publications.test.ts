@@ -6,7 +6,7 @@ import { apercuPdf, effacerVieillesPublications, epingler, fermerCommentaires, l
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, manoeuvre, notification, pdfPublication, personne, photoPublication, priseConnaissance, profil, publication, reponseEvenement, responsabilite, visiteMur, voteSondage } from '../src/schema.ts';
-import { pdf as pdfOctets, photo as photoOctets } from '../src/schema-photos.ts';
+import { enTexte, octetsDe, pdf as pdfOctets, photo as photoOctets } from '../src/schema-photos.ts';
 import { TAILLE_PDF_MAX } from '../src/commun.ts';
 import { baseDeTest } from './base-de-test.ts';
 
@@ -79,11 +79,12 @@ describe('publier', () => {
 		]);
 		const octets = await base.photos.select().from(photoOctets).orderBy(photoOctets.id);
 		expect(photos.map((p) => p.photoId)).toEqual(octets.map((o) => o.id));
+		// Place prise en base : le texte base64, un tiers de plus.
 		expect(octets.map((o) => [o.type, o.taille, o.creeLe])).toEqual([
-			['image/jpeg', 1000, maintenant],
-			['image/webp', 100, maintenant]
+			['image/jpeg', 1336, maintenant],
+			['image/webp', 136, maintenant]
 		]);
-		expect(octets[0]!.donnees).toEqual(jpeg().donnees);
+		expect(octetsDe(octets[0]!)).toEqual(jpeg().donnees);
 		const [entree] = await base.select().from(journal).where(eq(journal.action, 'publier'));
 		expect(entree).toMatchObject({ acteur: `personne:${agent}`, cibleType: 'publication', cibleId: id });
 		expect(entree!.details).not.toContain('Texte secret');
@@ -739,7 +740,7 @@ describe('remplissagePhotos', () => {
 	// Prudent : 500 Mo comptés en millions d'octets, un peu moins que 500 × 1024 × 1024.
 	const MO = 1000 * 1000;
 	const ajouter = (base: Awaited<ReturnType<typeof baseDeTest>>, taille: number) =>
-		base.photos.insert(photoOctets).values({ type: 'image/jpeg', donnees: jpeg(4).donnees, taille, creeLe: maintenant });
+		base.photos.insert(photoOctets).values({ type: 'image/jpeg', ...enTexte(jpeg(4).donnees), taille, creeLe: maintenant });
 
 	it('somme des tailles en une requête, sur 500 Mo ; alerte à partir de 80 %', async () => {
 		const base = await baseDeTest();
@@ -970,11 +971,12 @@ describe('PDF des publications', () => {
 		const [lien] = await base.select().from(pdfPublication).where(eq(pdfPublication.publicationId, id));
 		const [octets] = await base.photos.select().from(pdfOctets);
 		expect(lien).toEqual({ publicationId: id, pdfId: octets!.id, apercuId: expect.any(Number), nom: 'Note de service', pages: 3, taille: 2000 });
-		expect(octets).toMatchObject({ donnees: fichierPdf(), taille: 2000, creeLe: maintenant });
+		expect(octets).toMatchObject({ taille: 2668, creeLe: maintenant });
+		expect(octetsDe(octets!)).toEqual(fichierPdf());
 		const photos = await base.photos.select().from(photoOctets).orderBy(photoOctets.id);
 		expect(photos.map((p) => [p.id === lien!.apercuId, p.taille])).toEqual([
-			[false, 100],
-			[true, 500]
+			[false, 136],
+			[true, 668]
 		]);
 		expect(await base.select().from(photoPublication)).toHaveLength(1);
 		const [ligne] = await base.select().from(journal).where(eq(journal.action, 'publier'));
@@ -1064,7 +1066,8 @@ describe('PDF des publications', () => {
 		const { base, agent } = await jeu();
 		await publier(base, base.photos, acteur(agent), 'vie', { ...message(), photos: [webp()], pdf: note() }, maintenant);
 		const avant = base.requetes;
-		expect((await remplissagePhotos(base.photos)).octets).toBe(100 + 500 + 2000);
+		// La place en base : le texte base64 de chaque fichier.
+		expect((await remplissagePhotos(base.photos)).octets).toBe(136 + 668 + 2668);
 		expect(base.requetes - avant).toBe(1);
 	});
 });

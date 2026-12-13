@@ -869,8 +869,8 @@ describe('photos', () => {
 		expect(base.requetes - avant).toBe(3);
 		const octets = await base.photos.select().from(octetsPhoto).orderBy(octetsPhoto.id);
 		expect(octets.map((o) => [o.type, o.taille, o.creeLe])).toEqual([
-			['image/jpeg', 10, minute(0)],
-			['image/webp', 16, minute(0)]
+			['image/jpeg', 16, minute(0)],
+			['image/webp', 24, minute(0)]
 		]);
 		const refs = await base.select().from(photoDeMessage).orderBy(photoDeMessage.ordre);
 		expect(refs.map((r) => [r.messageId, r.ordre, r.type, r.photoId])).toEqual([
@@ -1500,8 +1500,8 @@ describe('effacerAnciens', () => {
 		expect(await base.select().from(reactionMessage)).toEqual([]);
 		expect((await base.select().from(photoDeMessage)).map((p) => p.messageId)).toEqual([recent.message]);
 		expect((await base.photos.select().from(octetsPhoto)).map((o) => [o.type, o.taille]).sort()).toEqual([
-			['image/jpeg', 12],
-			['image/webp', 16]
+			['image/jpeg', 16],
+			['image/webp', 24]
 		]);
 		expect((await base.select().from(signalementMessage)).map((s) => s.texteCopie)).toEqual(['Vieux signalé']);
 		expect((await signalements(base, acteur(chef), aujourdhui)).map((s) => s.texte)).toEqual(['Vieux signalé']);

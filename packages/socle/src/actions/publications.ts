@@ -9,7 +9,7 @@ import { avecPdf, avecPhotos, effacerPhotos, exigerPdf, exigerPhotos, lireOctets
 import { iconeDuComite, type NomIcone } from '../icones.ts';
 import { accesMur, agentsDuJour, equipesConvoquees, estConvoque, type Convocation, exigerMur, lecturesAgents, membresDe, refusMur, type AgentsLus, type Appartenances, type CleMur, type ComiteLu, type Mur } from '../murs.ts';
 import { commentaire, equipe, jaime, journal, manoeuvre, pdfPublication, personne, photoPublication, priseConnaissance, publication, reponseEvenement, visiteMur, voteSondage } from '../schema.ts';
-import { pdf as octetsPdf, photo as octetsPhoto } from '../schema-photos.ts';
+import { octetsDe, pdf as octetsPdf, photo as octetsPhoto } from '../schema-photos.ts';
 import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
@@ -594,9 +594,9 @@ async function referencePdf(base: Base, acteur: Acteur, idPublication: number, a
 
 export async function pdfDePublication(base: Base, basePhotos: BasePhotos, acteur: Acteur, idPublication: number, aujourdhui: string): Promise<{ nom: string; donnees: Uint8Array }> {
 	const { pdfId, nom } = await referencePdf(base, acteur, idPublication, aujourdhui);
-	const [octets] = await basePhotos.select({ donnees: octetsPdf.donnees }).from(octetsPdf).where(eq(octetsPdf.id, pdfId));
-	if (!octets) throw new DonneeInvalide('PDF inconnu');
-	return { nom, donnees: octets.donnees };
+	const [ligne] = await basePhotos.select({ donnees: octetsPdf.donnees, donneesBase64: octetsPdf.donneesBase64 }).from(octetsPdf).where(eq(octetsPdf.id, pdfId));
+	if (!ligne) throw new DonneeInvalide('PDF inconnu');
+	return { nom, donnees: octetsDe(ligne) };
 }
 
 // La page 1 du PDF en photo ; absente si le navigateur n'a pas pu la faire.
@@ -613,7 +613,7 @@ const SEUIL_ALERTE = 0.8;
 
 export type RemplissagePhotos = { octets: number; limite: number; alerte: boolean };
 
-// La place prise par les photos et les PDF, en une requête.
+// La place prise par les photos et les PDF, en une requête (`taille` : la place en base, texte base64 compris).
 export async function remplissagePhotos(basePhotos: BasePhotos): Promise<RemplissagePhotos> {
 	const [ligne] = await basePhotos.select({ octets: sql<number>`coalesce(sum(${octetsPhoto.taille}), 0) + (select coalesce(sum(${octetsPdf.taille}), 0) from ${octetsPdf})` }).from(octetsPhoto);
 	const octets = Number(ligne?.octets ?? 0);

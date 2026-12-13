@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import type { Acteur } from '../src/droits.ts';
@@ -8,7 +8,7 @@ import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { appartenances, audiences, estConvoque, estMembre, exigerMur, lireMursOuverts, mursDe, mursEtAppartenances, type Mur } from '../src/murs.ts';
 import { affectationEquipe, attribution, comite, equipe, equipeSuivie, personne, photoPublication, profil, publication, responsabilite, responsabiliteDroit } from '../src/schema.ts';
-import { photo as photoOctets } from '../src/schema-photos.ts';
+import { enTexte, octetsDe, photo as photoOctets } from '../src/schema-photos.ts';
 import { voitLeMur } from '../src/mentions-murs.ts';
 import { baseDeTest } from './base-de-test.ts';
 
@@ -367,12 +367,16 @@ describe('exigerMur', () => {
 });
 
 describe('tables des murs', () => {
-	it('supprimer une publication supprime ses références de photos ; une photo se relit en Uint8Array', async () => {
+	it('supprimer une publication supprime ses références de photos ; une photo se relit en Uint8Array, en texte comme en BLOB', async () => {
 		const { base } = await jeu();
 		const [p] = await base.insert(publication).values({ mur: 'centre', auteur: 'super:a@b.fr', type: 'message', texte: 'Bonjour', creeLe: '2026-10-28T08:00:00Z' }).returning();
-		const [octets] = await base.photos.insert(photoOctets).values({ type: 'image/jpeg', donnees: new Uint8Array([1, 2, 3]), taille: 3, creeLe: '2026-10-28T08:00:00Z' }).returning();
-		expect(octets!.donnees).toBeInstanceOf(Uint8Array);
-		expect([...octets!.donnees]).toEqual([1, 2, 3]);
+		const [octets] = await base.photos.insert(photoOctets).values({ type: 'image/jpeg', ...enTexte(new Uint8Array([1, 2, 3])), creeLe: '2026-10-28T08:00:00Z' }).returning();
+		expect(octetsDe(octets!)).toBeInstanceOf(Uint8Array);
+		expect([...octetsDe(octets!)]).toEqual([1, 2, 3]);
+		// Avant le 13/12/2026 : un BLOB, écrit ici tel quel dans la requête.
+		const [ancienne] = await base.photos.insert(photoOctets).values({ type: 'image/jpeg', donnees: sql.raw(`x'010203'`), taille: 3, creeLe: '2026-10-28T08:00:00Z' }).returning();
+		expect(octetsDe(ancienne!)).toBeInstanceOf(Uint8Array);
+		expect([...octetsDe(ancienne!)]).toEqual([1, 2, 3]);
 		await base.insert(photoPublication).values({ publicationId: p!.id, ordre: 1, type: 'image/jpeg', photoId: octets!.id });
 		await base.delete(publication).where(eq(publication.id, p!.id));
 		expect(await base.select().from(photoPublication)).toEqual([]);

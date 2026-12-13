@@ -4,7 +4,7 @@ import { tenuesValides } from './casquettes.ts';
 import { DonneeInvalide } from './erreurs.ts';
 import { resumeErreur } from './erreur-anonyme.ts';
 import { TYPES_PHOTO } from './listes.ts';
-import { pdf as octetsPdf, photo as octetsPhoto } from './schema-photos.ts';
+import { enTexte, octetsDe, pdf as octetsPdf, photo as octetsPhoto } from './schema-photos.ts';
 
 // Outils partagés par les murs et la messagerie.
 
@@ -92,7 +92,7 @@ export function exigerPdf(valeur: Pdf | undefined | null): PdfValide | null {
 // Si `suite` échoue, les octets sont effacés et l'erreur relancée. Sans photo, rien n'est écrit dans PHOTOS.
 export async function avecPhotos<T>(basePhotos: BasePhotos, photos: PhotoValide[], maintenant: string, suite: (ids: number[]) => Promise<T>): Promise<T> {
 	if (photos.length === 0) return suite([]);
-	const [premiere, ...autres] = photos.map((p) => basePhotos.insert(octetsPhoto).values({ type: p.type, donnees: p.donnees, taille: p.donnees.length, creeLe: maintenant }).returning({ id: octetsPhoto.id }));
+	const [premiere, ...autres] = photos.map((p) => basePhotos.insert(octetsPhoto).values({ type: p.type, ...enTexte(p.donnees), creeLe: maintenant }).returning({ id: octetsPhoto.id }));
 	const ids = (await basePhotos.batch([premiere!, ...autres])).map(([ligne]) => ligne!.id);
 	try {
 		return await suite(ids);
@@ -105,7 +105,7 @@ export async function avecPhotos<T>(basePhotos: BasePhotos, photos: PhotoValide[
 // Le PDF d'abord, dans la base des photos ; puis `suite`, avec son id (null sans PDF). Si `suite` échoue, il est effacé et l'erreur relancée.
 export async function avecPdf<T>(basePhotos: BasePhotos, pdf: PdfValide | null, maintenant: string, suite: (id: number | null) => Promise<T>): Promise<T> {
 	if (pdf === null) return suite(null);
-	const [ligne] = await basePhotos.insert(octetsPdf).values({ donnees: pdf.donnees, taille: pdf.donnees.length, creeLe: maintenant }).returning({ id: octetsPdf.id });
+	const [ligne] = await basePhotos.insert(octetsPdf).values({ ...enTexte(pdf.donnees), creeLe: maintenant }).returning({ id: octetsPdf.id });
 	try {
 		return await suite(ligne!.id);
 	} catch (erreur) {
@@ -124,9 +124,9 @@ export async function effacerPhotos(basePhotos: BasePhotos, ids: number[], pdfs:
 	if (premier) await basePhotos.batch([premier, ...autres]).catch((e) => console.warn('Octets de photos non effacés', ids.length, pdfs.length, resumeErreur(e)));
 }
 
-// Les octets d'une photo, une fois l'accès vérifié dans la base principale.
+// Les octets d'une photo, une fois l'accès vérifié dans la base principale ; en texte ou, avant le 13/12/2026, en BLOB.
 export async function lireOctets(basePhotos: BasePhotos, id: number): Promise<Photo> {
-	const [octets] = await basePhotos.select({ type: octetsPhoto.type, donnees: octetsPhoto.donnees }).from(octetsPhoto).where(eq(octetsPhoto.id, id));
-	if (!octets) throw new DonneeInvalide('Photo inconnue');
-	return octets;
+	const [ligne] = await basePhotos.select({ type: octetsPhoto.type, donnees: octetsPhoto.donnees, donneesBase64: octetsPhoto.donneesBase64 }).from(octetsPhoto).where(eq(octetsPhoto.id, id));
+	if (!ligne) throw new DonneeInvalide('Photo inconnue');
+	return { type: ligne.type, donnees: octetsDe(ligne) };
 }
