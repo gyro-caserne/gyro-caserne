@@ -8,6 +8,8 @@ const { default: Page } = await import('./+page.svelte');
 const gestes = { accepter: false, prendrePartie: false, refuser: false, ouvrir: false, annuler: false, desister: false, valider: false, refuserApresCoup: false, partir: false, revenir: false };
 const demande = (v: Partial<VueDemande> = {}): VueDemande => ({
 	id: 7,
+	auChef: null,
+	raison: null,
 	origineId: null,
 	partage: null,
 	genre: 'remplacement',
