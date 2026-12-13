@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Droit } from '@gyro-caserne/socle';
-	import { DOMAINES, DOMAINES_HORS_COMITE, niveauxDe, type DomaineId } from '#lib/paquets.ts';
+	import { DOMAINES, DOMAINES_DU_CENTRE, DOMAINES_HORS_COMITE, niveauxDe, type DomaineId } from '#lib/paquets.ts';
 	import Groupe from '#lib/ui/Groupe.svelte';
 	import SelecteurNiveaux from '#lib/ui/SelecteurNiveaux.svelte';
 
@@ -16,7 +16,8 @@
 		exterieur = false,
 		formRevenir,
 		niveauTitre = 2,
-		roleDuCentre = false
+		roleDuCentre = false,
+		pourToutLeCentre = false
 	}: {
 		droits: Droit[];
 		modele?: Droit[] | null;
@@ -30,6 +31,8 @@
 		// Faux pour un rôle système ou tenu pour un comité : ni le suivi des activités du planning (décision 0053), ni le droit de
 		// mentionner tout le mur (décision 0056). Un profil ne les donne pas non plus.
 		roleDuCentre?: boolean;
+		// Vrai pour un rôle créé par le centre, tenu pour tout le centre : seul à recevoir le renfort polyvalent.
+		pourToutLeCentre?: boolean;
 	} = $props();
 
 	const depart = $derived(niveauxDe(droits));
@@ -37,7 +40,7 @@
 	const libelle = (d: (typeof DOMAINES)[number], n: number | 'sur_mesure') => (n === 'sur_mesure' ? 'Sur mesure' : d.niveaux[n]!.libelle);
 	// Pour un profil, le premier niveau ne dit pas « comme tout agent ».
 	const niveauxAffiches = (d: (typeof DOMAINES)[number]) => (profil ? d.niveaux.map((n, i) => (i === 0 ? { ...n, phrase: 'Rien dans ce domaine.' } : n)) : d.niveaux).slice(0, exterieur ? 2 : undefined);
-	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => !DOMAINES_HORS_COMITE.includes(d.id) || (!profil && roleDuCentre)));
+	const domaines = $derived(exterieur ? DOMAINES.filter((d) => d.id === 'reservations') : DOMAINES.filter((d) => (!DOMAINES_HORS_COMITE.includes(d.id) || (!profil && roleDuCentre)) && (!DOMAINES_DU_CENTRE.includes(d.id) || (!profil && pourToutLeCentre))));
 
 	// Une valeur par domaine : un bind sur `undefined` ferait échouer l'hydratation (Groupe a une valeur par défaut).
 	let ouverts = $state<Record<string, boolean>>(Object.fromEntries(DOMAINES.map((d) => [d.id, false])));

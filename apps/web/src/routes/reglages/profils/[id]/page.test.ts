@@ -22,6 +22,7 @@ describe('page d’un profil', () => {
 	it('pas de domaine « Activités du planning » : le suivi nominatif se donne par un rôle', () => {
 		expect(html({ data, form: null })).not.toContain('niveau-activites');
 		expect(html({ data, form: null })).not.toContain('niveau-mentions');
+		expect(html({ data, form: null })).not.toContain('niveau-renfort');
 	});
 
 	it('annonce le succès', () => {

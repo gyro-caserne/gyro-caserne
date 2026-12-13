@@ -100,6 +100,29 @@ describe('page d’un rôle', () => {
 		expect(await droitsDe(chefEq.id)).toEqual(avant);
 	});
 
+	it('le renfort polyvalent s’attache à un rôle créé tenu pour le centre ; jamais à un rôle système', async () => {
+		const { base, chef, resp, droitsDe } = await preparer();
+		const [joker] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		expect(await agir('enregistrer', locaux(base, chef), joker!.id, [...fiche('Renfort polyvalent'), ['niveau-renfort', '1']])).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(joker!.id)).toEqual(['RENFORT_POLYVALENT']);
+		const adjoint = await resp('Chef de centre adjoint');
+		const avant = await droitsDe(adjoint.id);
+		expect(await agir('enregistrer', locaux(base, chef), adjoint.id, [...fiche('Chef de centre adjoint'), ['niveau-renfort', '1']])).toMatchObject({ status: 400 });
+		expect(await droitsDe(adjoint.id)).toEqual(avant);
+	});
+
+	it('passer un rôle à une équipe ou un comité retire le renfort polyvalent, sans impasse', async () => {
+		const { base, chef, droitsDe } = await preparer();
+		const [joker] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values((['RENFORT_POLYVALENT', 'GERER_STOCK'] as const).map((droit) => ({ responsabiliteId: joker!.id, droit })));
+		expect(await agir('enregistrer', locaux(base, chef), joker!.id, [...fiche('Renfort polyvalent'), ['portee', 'equipe'], ['niveau-renfort', '1']])).toMatchObject({ cible: 'role', succes: expect.any(String) });
+		expect(await droitsDe(joker!.id)).toEqual(['GERER_STOCK']);
+	});
+
+	it('le refus du socle pour une équipe ou un comité se dit en phrase claire', () => {
+		expect(echec(new DonneeInvalide('Le renfort polyvalent se donne pour tout le centre'), 'role')).toMatchObject({ status: 400, data: { message: 'Le renfort polyvalent se donne pour tout le centre.' } });
+	});
+
 	it('un domaine « Sur mesure » non touché garde ses droits', async () => {
 		const { base, chef, droitsDe } = await preparer();
 		const [mesure] = await base.insert(responsabilite).values({ nom: 'Planificateur', nature: 'mission', typePerimetre: 'centre' }).returning();

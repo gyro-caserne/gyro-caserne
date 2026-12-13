@@ -23,7 +23,7 @@ import { estMessageReglage, phraseReglage } from '#lib/demandes/textes.ts';
 import { apercuReglage, reglageDeLaSaisie, saisieDuFormulaire } from '#lib/server/reglage-demandes.ts';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { aujourdhuiParis } from '#lib/aujourdhui.ts';
-import { appliquerNiveaux, DOMAINES, niveauxDe, sansDomainesHorsComite, type DomaineId } from '#lib/paquets.ts';
+import { appliquerNiveaux, DOMAINES, niveauxDe, sansDomainesDuCentre, sansDomainesHorsComite, type DomaineId } from '#lib/paquets.ts';
 import { accesReglages, attributeurDe, comitesChoix, echec, manque, niveauxChoisis, numero, texte, type Reponse, type Valeurs } from '#lib/server/formulaire-reglages.ts';
 import { natureDe } from '../../roles.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -120,6 +120,8 @@ export const actions: Actions = {
 		let droits = appliquerNiveaux(actuels, niveauxChoisis(formulaire));
 		// Passé à « Un comité », les domaines masqués (suivi, mentions) ne gardent rien.
 		if ((valeurs.portee || role.portee) === 'comite') droits = sansDomainesHorsComite(droits);
+		// Hors de « Tout le centre », le renfort polyvalent ne garde rien.
+		if ((valeurs.portee || role.portee) !== 'centre') droits = sansDomainesDuCentre(droits);
 		// Les cases d'administration ne sont envoyées que si l'acteur peut les changer ; sinon, on garde l'existant.
 		if (texte(formulaire, 'administration') === 'oui') {
 			const cochees = formulaire.getAll('admin').filter((d): d is Droit => typeof d === 'string' && (DROITS as readonly string[]).includes(d));

@@ -1,6 +1,6 @@
 import { estSansEffet, MODELES, type Droit } from '@gyro-caserne/socle';
 
-export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie' | 'mentions';
+export type DomaineId = 'planning' | 'activites' | 'engins' | 'stock' | 'reservations' | 'messagerie' | 'mentions' | 'renfort';
 export type Niveau = { libelle: string; droits: Droit[]; phrase: string };
 export type Domaine = { id: DomaineId; nom: string; niveaux: Niveau[] };
 
@@ -63,14 +63,31 @@ export const DOMAINES: Domaine[] = [
 			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il mentionne une personne.' },
 			{ libelle: 'Mentionner tout le mur', droits: ['MENTIONNER_TOUS'], phrase: '« @tous » prévient tous ceux qui voient le mur, sur leur téléphone. Une fois par jour, sur les murs où il publie.' }
 		]
+	},
+	{
+		id: 'renfort',
+		nom: 'Renfort',
+		niveaux: [
+			{ libelle: 'Rien de plus', droits: [], phrase: 'Comme tout agent, il vient en renfort avec l’accord d’un chef.' },
+			{
+				libelle: 'Renfort polyvalent',
+				droits: ['RENFORT_POLYVALENT'],
+				phrase: 'Membre de tous les murs d’équipe, il rejoint une garde de n’importe quelle équipe sans accord. Le chef de garde est prévenu. Il n’est jamais d’astreinte par ce rôle.'
+			}
+		]
 	}
 ];
 
 // Domaines proposés seulement à un rôle créé par le centre, tenu pour le centre ou une équipe : tenus pour un comité, ils ne feraient rien.
 export const DOMAINES_HORS_COMITE: DomaineId[] = ['activites', 'mentions'];
 
-// Les droits sans les domaines ci-dessus : ce qu'un rôle garde quand il passe à « Un comité ».
-export const sansDomainesHorsComite = (droits: Droit[]) => droits.filter((x) => !DOMAINES.some((d) => DOMAINES_HORS_COMITE.includes(d.id) && droitsDuDomaine(d).has(x)));
+// Domaines proposés seulement à un rôle créé par le centre, tenu pour tout le centre (le renfort polyvalent vaut pour toutes les équipes).
+export const DOMAINES_DU_CENTRE: DomaineId[] = ['renfort'];
+
+// Les droits sans ces domaines : ce qu'un rôle garde quand il passe à « Un comité » ou à « Une équipe ».
+const sansDomaines = (droits: Droit[], ids: DomaineId[]) => droits.filter((x) => !DOMAINES.some((d) => ids.includes(d.id) && droitsDuDomaine(d).has(x)));
+export const sansDomainesHorsComite = (droits: Droit[]) => sansDomaines(droits, DOMAINES_HORS_COMITE);
+export const sansDomainesDuCentre = (droits: Droit[]) => sansDomaines(droits, DOMAINES_DU_CENTRE);
 
 // Cases à part : seuls le chef de centre, l'adjoint et le super administrateur les changent.
 export const ADMINISTRATION: { droit: Droit; libelle: string }[] = [
