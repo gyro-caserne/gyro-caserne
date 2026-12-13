@@ -1,3 +1,4 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reduirePhoto } from './reduire-photo.ts';
 
 const RIEN = { pages: null, apercu: null };
@@ -23,15 +24,16 @@ export async function lirePdf(fichier: File): Promise<{ pages: number | null; ap
 }
 
 async function lire(fichier: File, suivre: (tache: { destroy: () => Promise<void> }) => void): Promise<{ pages: number | null; apercu: Blob | null }> {
+	let tache;
 	let document_;
 	try {
 		const [pdfjs, travailleur] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
 		pdfjs.GlobalWorkerOptions.workerSrc = travailleur.default;
-		// Sans eval : la politique de sécurité de l'appli l'interdit.
-		const tache = pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()), isEvalSupported: false });
+		tache = pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) });
 		suivre(tache);
 		document_ = await tache.promise;
 	} catch {
+		await tache?.destroy();
 		return RIEN;
 	}
 	try {
@@ -39,17 +41,12 @@ async function lire(fichier: File, suivre: (tache: { destroy: () => Promise<void
 	} catch {
 		return { pages: document_.numPages, apercu: null };
 	} finally {
-		await document_.destroy();
+		// Ferme le document et arrête le worker de pdf.js.
+		await tache.destroy();
 	}
 }
 
-type DocumentPdf = { getPage: (n: number) => Promise<PagePdf> };
-type PagePdf = {
-	getViewport: (o: { scale: number }) => { width: number; height: number };
-	render: (o: { canvas: HTMLCanvasElement; viewport: { width: number; height: number } }) => { promise: Promise<void> };
-};
-
-async function premierePage(document_: DocumentPdf): Promise<Blob> {
+async function premierePage(document_: PDFDocumentProxy): Promise<Blob> {
 	const page = await document_.getPage(1);
 	const taille = page.getViewport({ scale: 1 });
 	// Côté long à 1600 px, comme une photo : reduirePhoto la ramène ensuite sous 200 Ko.

@@ -36,13 +36,13 @@ describe('lirePdf', () => {
 	afterEach(() => vi.doUnmock('pdfjs-dist'));
 
 	it('PDF illisible ou protégé : ni pages ni aperçu, sans erreur', async () => {
-		vi.doMock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.reject(new Error('Mot de passe')) }) }));
+		vi.doMock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.reject(new Error('Mot de passe')), destroy: async () => {} }) }));
 		expect(await lirePdf(fichier('a.pdf', 'application/pdf'))).toEqual({ pages: null, apercu: null });
 	});
 
 	it('page 1 impossible à dessiner : le nombre de pages reste, sans aperçu ; le document est fermé', async () => {
 		const destroy = vi.fn(async () => {});
-		vi.doMock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve({ numPages: 6, getPage: () => Promise.reject(new Error('rendu')), destroy }) }) }));
+		vi.doMock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve({ numPages: 6, getPage: () => Promise.reject(new Error('rendu')) }), destroy }) }));
 		expect(await lirePdf(fichier('a.pdf', 'application/pdf'))).toEqual({ pages: 6, apercu: null });
 		expect(destroy).toHaveBeenCalledOnce();
 	});
