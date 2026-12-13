@@ -1,6 +1,6 @@
 # Disponibilités et absences
 
-> Pas encore livré : cette page décrit la cible. Aujourd'hui, seules existent les vacances d'été (Moi → « Mes vacances », voir [Planning d'été](planning-d-ete.md)) et les [remplacements](remplacements-et-echanges.md). Le droit « Voir les motifs d'absence » existe, mais n'ouvre encore rien : il n'est plus montré dans Réglages (il reviendra avec cette fonction).
+> En partie livré. Une absence existe désormais : partir sans remplaçant, accordé par un chef, avec son motif (voir [Remplacements](remplacements-et-echanges.md#partir-sans-remplaçant-demande-au-chef)). Elle retire l'agent de la composition, et le planning dit « Absent ». Avec les vacances d'été (Moi, « Mes vacances », voir [Planning d'été](planning-d-ete.md)) et les renforts « Je peux venir » de la [composition des gardes](composition-des-gardes.md). Le reste de cette page décrit la cible. Le droit « Voir les motifs d'absence » existe, mais n'ouvre encore rien : il n'est plus montré dans Réglages (il reviendra avec cette fonction).
 
 ## À quoi ça sert
 

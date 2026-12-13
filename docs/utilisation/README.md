@@ -64,6 +64,8 @@ Format d'une page :
 - [Comment accepter ou refuser un remplacement ?](repondre-a-une-demande-de-remplacement.md)
 - [Comment valider un remplacement ?](valider-un-remplacement.md)
 - [Comment échanger ma place à une manœuvre ?](echanger-une-manoeuvre.md)
+- [Comment partir sans remplaçant ?](comment-partir-sans-remplacant.md)
+- [Comment rejoindre ou quitter une manœuvre ?](comment-rejoindre-une-manoeuvre.md)
 - [Comment saisir les aptitudes d'un agent ?](saisir-les-aptitudes.md)
 - [Comment ajouter un engin ou un engin prêté ?](ajouter-un-engin.md)
 - [Comment ajouter un engin d'un nouveau type ?](ajouter-un-engin-d-un-nouveau-type.md)

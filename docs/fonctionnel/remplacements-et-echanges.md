@@ -27,7 +27,9 @@ Une seule entrée, « Remplacements », dans Moi et en haut de Planning. Dans Mo
 - **Une ou plusieurs gardes** : le parcours en 3 étapes ;
 - **Un créneau** : un début et une fin à la minute, dans une astreinte à venir ;
 - **Échanger avec un collègue** : sa garde contre la vôtre ;
-- **Échanger ma place à une manœuvre** : votre place contre celle d'un collègue.
+- **Échanger ma place à une manœuvre** : votre place contre celle d'un collègue ;
+- **Partir sans remplaçant** : personne n'est libre, un chef décide (voir plus bas) ;
+- **Quitter ou rejoindre une manœuvre** : un chef décide.
 
 Chaque ligne a son icône à l'encre (horloge, calendrier, calendrier et aiguilles, flèches d'échange, casque), décorative : le texte porte le sens.
 
@@ -118,9 +120,28 @@ Une nuit de 19 h à 7 h se partage souvent : Marc jusqu'à 23 h, Paul de 23 h à
 - **Stagiaires** (les JSP compris) et **inaptes temporaires** : jamais remplaçants, seul un opérationnel l'est. Ils ne sont ni proposés, ni prévenus d'une demande, ni ciblables, et ne peuvent pas accepter (« Un stagiaire ne prend pas la place d’un collègue », « Un inapte temporaire ne prend pas la place d’un collègue »). Pas d'échange de périodes ni de manœuvre avec eux, ni de leur part. Placés dans une équipe, ils peuvent toujours **demander** à être remplacés sur leur astreinte : c'est le cas courant de l'inapte temporaire.
 - **Notifications** : coupées seulement par l'interrupteur général.
 
+## Partir sans remplaçant (demande au chef)
+
+Décision [0058](../decisions/0058-demandes-au-chef.md). Pour qu'un départ ne fasse jamais tomber l'armement sans décision, tout passe par l'accord d'un chef.
+
+- **Qui** : un agent prévu avec son équipe sur la période (planning publié). Un remplaçant ou un renfort garde ses moyens (« Me désister », « Ne plus venir »).
+- **Entrées** : « Partir sans remplaçant » dans le choix de « Me faire remplacer », puis la durée, comme un remplacement : une ou plusieurs gardes, un créneau, quelques heures aujourd'hui (mêmes règles, mêmes douze semaines). Ou, sur une demande de remplacement restée sans preneur (rien de pris, en attente ou refusée), « Partir sans remplaçant » : elle est close (« Annulée », ceux qui l'avaient reçue le lisent comme une annulation) et la demande au chef reprend ses périodes.
+- **Motif** toujours demandé, dans une liste (« Malade », « Imprévu professionnel », « Imprévu familial », « Autre »), avec une précision facultative. Vu du seul agent et des chefs qui tranchent ; jamais au planning, sur la plaque ni dans l'agenda.
+- **Qui tranche** : le chef de garde de l'équipe sur la période (s'il n'est pas le demandeur), le chef de centre et l'adjoint, tous prévenus (cloche, compteur « à traiter », onglet « À valider »). Le premier qui répond tranche, les autres lisent « Déjà traité par X ».
+- **Jusqu'à l'accord**, l'agent reste prévu : planning, composition et armement inchangés. Une garde commencée sans réponse : la demande reste ouverte jusqu'à sa fin, puis expire (l'agent est prévenu). Un accord en cours de période vaut à partir de ce moment.
+- **Accord** : l'agent sort de la composition, le planning et la plaque disent « Absent », l'armement de ces gardes est recalculé et l'alerte « Garde non armée » part si besoin. **Refus** : l'agent reste prévu et en est prévenu, avec le mot du chef s'il en laisse un ; ses heures peuvent de nouveau se demander. L'agent **annule** tant qu'aucun chef n'a répondu ; les chefs le savent.
+
+Exemple : Julie, malade, ne trouve personne pour sa nuit du mardi. Elle demande à partir sans remplaçant, motif « Malade ». À 21 h, la nuit a commencé ; le chef de garde accepte. Julie est absente à partir de 21 h, le planning dit « Julie Martin absent », et le chef de centre reçoit « Garde non armée » si le témoin ne peut plus partir.
+
+## Quitter ou rejoindre une manœuvre
+
+- **Quitter** une manœuvre où l'on est convoqué : motif demandé. **Rejoindre** une manœuvre où l'on ne l'est pas : sans motif ; pas pour une manœuvre de tout le centre.
+- **Entrées** : « Quitter ou rejoindre une manœuvre » dans le choix de « Me faire remplacer » (mes manœuvres, puis les autres), et « Ne pas venir » sous la prochaine manœuvre du Planning, à côté de « Échanger ma place ».
+- **Qui tranche** : le chef de garde de l'équipe convoquée (la sienne s'il quitte, la première convoquée s'il rejoint), le chef de centre et l'adjoint ; pour une manœuvre de tout le centre, le chef de centre et l'adjoint seuls.
+- **Accord** : quitter retire l'agent des convoqués (la manœuvre, sa publication et l'agenda suivent, sa réponse s'efface) ; rejoindre l'ajoute, noté présent. Une manœuvre de tout le centre garde tout le monde : celui qui la quitte y est noté absent. La demande expire au début de la manœuvre.
+
 ## Ce que la fonction ne fait pas
 
-- Pas de composition minimale d'une garde, ni d'alerte de garde incomplète.
 - Pas de disponibilités ni d'absences déclarées (hors vacances d'été), pas de compteur d'équité, pas de rappel d'échéance des aptitudes (lots suivants).
 - Pas de seconde vague : tous les disponibles sont prévenus en même temps (ceux qui ont les aptitudes contrôlées du demandeur sont en tête de sa liste).
 
