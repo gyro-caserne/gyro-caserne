@@ -53,7 +53,10 @@ export function requeteTenues(base: Base, personneId: number | null, aujourdhui:
 			// Le rôle reçoit des demandes (demandes.ts).
 			recoit: sql<number>`${responsabilite.demandes} is not null`.as('recoit'),
 			// Le rôle donne le droit de mentionner tout le mur (mentions-murs.ts), lu ici comme `nomme` : sans requête de plus.
-			tousDuMur: sql<number>`exists (select 1 from responsabilite_droit d where d.responsabilite_id = ${attribution.responsabiliteId} and d.droit = 'MENTIONNER_TOUS')`.as('tous_du_mur')
+			tousDuMur: sql<number>`exists (select 1 from responsabilite_droit d where d.responsabilite_id = ${attribution.responsabiliteId} and d.droit = 'MENTIONNER_TOUS')`.as('tous_du_mur'),
+			// Le rôle donne le renfort polyvalent (murs.ts), avec les équipes que le titulaire suit : sans requête de plus.
+			polyvalent: sql<number>`exists (select 1 from responsabilite_droit d where d.responsabilite_id = ${attribution.responsabiliteId} and d.droit = 'RENFORT_POLYVALENT')`.as('polyvalent'),
+			suivies: sql<string>`(select json_group_array(s.equipe_id) from equipe_suivie s where s.personne_id = ${attribution.personneId})`.as('suivies')
 		})
 		.from(attribution)
 		.innerJoin(responsabilite, eq(responsabilite.id, attribution.responsabiliteId))

@@ -11,8 +11,8 @@ import { mentionTous } from './schema.ts';
 
 export const MENTIONS_MAX = 20;
 
-// Voit le mur : ses membres, et le chef de centre et l'adjoint, qui voient tous les murs d'agents.
-export const voitLeMur = (a: Appartenances, cle: string) => estMembre(a, cle) || (a.fiche && a.ouverts === null && a.tous);
+// Voit le mur : ses membres, le chef de centre et l'adjoint, qui voient tous les murs d'agents, et le renfort polyvalent, tous ceux des équipes.
+export const voitLeMur = (a: Appartenances, cle: string) => estMembre(a, cle) || (a.fiche && a.ouverts === null && (a.tous || (a.polyvalent && cle.startsWith('equipe:'))));
 
 // @tous sans limite : le chef de centre, l'adjoint, et le rapporteur sur le mur de son comité. Jamais le super administrateur (sans fiche).
 export function peutMentionnerTous(a: Appartenances, cle: string): boolean {

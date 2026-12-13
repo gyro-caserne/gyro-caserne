@@ -38,6 +38,8 @@ export function lireMursOuverts(json: string | null): Record<string, NiveauOuver
 // Ce qui relie une personne aux murs ce jour-là. `fiche` : faux pour le super administrateur.
 // `ouverts` : pour une personne d'un profil extérieur, les murs que son profil lui ouvre (null pour un agent).
 // `tousParDroit` : où ses rôles lui donnent le droit de mentionner tout le mur (MENTIONNER_TOUS), tenus pour le centre ou des équipes.
+// `polyvalent` : un rôle tenu pour le centre lui donne le renfort polyvalent (il lit et publie sur tous les murs d'équipe) ; `suivies` :
+// alors, les équipes qu'il a choisi de suivre (Moi, Notifications), dont il est membre naturel.
 export type Appartenances = {
 	fiche: boolean;
 	tous: boolean;
@@ -47,6 +49,8 @@ export type Appartenances = {
 	rapporteur: Set<number>;
 	ouverts: Map<string, NiveauOuvert> | null;
 	tousParDroit: { centre: boolean; equipes: Set<number> };
+	polyvalent: boolean;
+	suivies: Set<number>;
 };
 const sansTousParDroit = () => ({ centre: false, equipes: new Set<number>() });
 
@@ -54,11 +58,11 @@ const sansTousParDroit = () => ({ centre: false, equipes: new Set<number>() });
 // Une personne d'un profil extérieur (`ouverts` donné) ne tient compte ni de ses équipes ni de ses rôles : seulement de ses murs ouverts.
 export function appartenances(
 	affectations: { equipeId: number; debut: string; fin: string | null }[],
-	tenues: { type: string; portee: string; perimetreId: number | null; systeme: string | null; nomme: string | null; tousDuMur?: number | boolean }[],
+	tenues: { type: string; portee: string; perimetreId: number | null; systeme: string | null; nomme: string | null; tousDuMur?: number | boolean; polyvalent?: number | boolean; suivies?: string | null }[],
 	aujourdhui: string,
 	ouverts: Record<string, NiveauOuvert> | null = null
 ): Appartenances {
-	const vide = { fiche: true, tous: false, membreEquipe: new Set<number>(), chefEquipe: new Set<number>(), membreComite: new Set<number>(), rapporteur: new Set<number>(), tousParDroit: sansTousParDroit() };
+	const vide = { fiche: true, tous: false, membreEquipe: new Set<number>(), chefEquipe: new Set<number>(), membreComite: new Set<number>(), rapporteur: new Set<number>(), tousParDroit: sansTousParDroit(), polyvalent: false, suivies: new Set<number>() };
 	if (ouverts !== null) return { ...vide, ouverts: new Map(Object.entries(ouverts)) };
 	const valides = tenuesValides(tenues);
 	const a: Appartenances = { ...vide, tous: valides.some((l) => l.systeme === 'chef_centre' || l.systeme === 'chef_centre_adjoint'), ouverts: null };
@@ -66,6 +70,10 @@ export function appartenances(
 	for (const l of valides) {
 		if (l.tousDuMur && l.type === 'centre') a.tousParDroit.centre = true;
 		if (l.tousDuMur && l.type === 'equipe' && l.perimetreId !== null) a.tousParDroit.equipes.add(l.perimetreId);
+		if (l.polyvalent && l.type === 'centre') {
+			a.polyvalent = true;
+			for (const id of JSON.parse(l.suivies ?? '[]') as number[]) a.suivies.add(id);
+		}
 		if (l.perimetreId === null) continue;
 		if (l.type === 'equipe' && l.systeme === 'chef_equipe') a.chefEquipe.add(l.perimetreId);
 		if (l.type === 'comite') a.membreComite.add(l.perimetreId);
@@ -74,10 +82,10 @@ export function appartenances(
 	return a;
 }
 
-const SANS_FICHE: Appartenances = { fiche: false, tous: true, membreEquipe: new Set(), chefEquipe: new Set(), membreComite: new Set(), rapporteur: new Set(), ouverts: null, tousParDroit: sansTousParDroit() };
+const SANS_FICHE: Appartenances = { fiche: false, tous: true, membreEquipe: new Set(), chefEquipe: new Set(), membreComite: new Set(), rapporteur: new Set(), ouverts: null, tousParDroit: sansTousParDroit(), polyvalent: false, suivies: new Set() };
 
 // Membre naturel d'un mur (attendu dans les suivis) : tout agent pour Le centre et Vie du centre ; membres en cours et chef de garde
-// pour une équipe ; membres en cours (rapporteur compris) pour un comité. Le chef de centre, l'adjoint et le super administrateur qui
+// pour une équipe, et le renfort polyvalent pour les équipes qu'il suit ; membres en cours (rapporteur compris) pour un comité. Le chef de centre, l'adjoint et le super administrateur qui
 // supervisent une équipe ou un comité n'en sont pas membres. Une personne d'un profil extérieur : membre des murs qui lui sont ouverts.
 export function estMembre(a: Appartenances, cle: string): boolean {
 	if (!a.fiche) return false;
@@ -85,7 +93,7 @@ export function estMembre(a: Appartenances, cle: string): boolean {
 	if (cle === 'centre' || cle === 'vie') return true;
 	const [type, numero] = cle.split(':');
 	const id = Number(numero);
-	if (type === 'equipe') return a.membreEquipe.has(id) || a.chefEquipe.has(id);
+	if (type === 'equipe') return a.membreEquipe.has(id) || a.chefEquipe.has(id) || a.suivies.has(id);
 	return type === 'comite' && a.membreComite.has(id);
 }
 
@@ -148,7 +156,10 @@ export const equipesConvoquees = (c: Convocation): 'tous' | number[] => (c === '
 export function estConvoque(a: Appartenances, cle: string, convoques: Convocation, personneId: number | null, auteur: string): boolean {
 	if (!estMembre(a, cle)) return false;
 	if (a.ouverts !== null) return a.ouverts.get(cle) === 'ecriture' && convoques === 'tous' && auteur !== 'planning';
-	if (convoques === 'tous') return true;
+	// Membre d'une équipe par le seul renfort polyvalent : jamais convoqué, sauf ajouté nommément (il n'est pas d'astreinte).
+	const equipe = /^equipe:(\d+)$/.exec(cle)?.[1];
+	const parPolyvalence = equipe !== undefined && !a.membreEquipe.has(Number(equipe)) && !a.chefEquipe.has(Number(equipe));
+	if (convoques === 'tous') return !parPolyvalence;
 	const exceptions = Array.isArray(convoques) ? null : convoques;
 	if (exceptions && personneId !== null && exceptions.retires.includes(personneId)) return false;
 	if (exceptions && personneId !== null && exceptions.ajoutes.includes(personneId)) return true;
@@ -215,11 +226,11 @@ async function lireMurs(base: Base, acteur: Acteur, aujourdhui: string): Promise
 		[equipes, comites] = [e, c];
 		a = appartenances(affectations, tenues, aujourdhui);
 	}
-	const { tous, membreEquipe, chefEquipe, membreComite, rapporteur } = a;
+	const { tous, membreEquipe, chefEquipe, membreComite, rapporteur, polyvalent } = a;
 
-	const murEquipe = equipes
-		.filter((e) => tous || membreEquipe.has(e.id) || chefEquipe.has(e.id))
-		.map((e) => mur(`equipe:${e.id}`, e.nom, 'equipe', membreEquipe.has(e.id) || chefEquipe.has(e.id), tous || chefEquipe.has(e.id), e.active !== 1));
+	// Le renfort polyvalent lit et publie sur le mur de chaque équipe active.
+	const membre = (e: { id: number; active: number }) => membreEquipe.has(e.id) || chefEquipe.has(e.id) || (polyvalent && e.active === 1);
+	const murEquipe = equipes.filter((e) => tous || membre(e)).map((e) => mur(`equipe:${e.id}`, e.nom, 'equipe', membre(e), tous || chefEquipe.has(e.id), e.active !== 1));
 	// Un comité dissous reste une archive pour le chef, l'adjoint et le super seulement.
 	const murComite = comites
 		.filter((c) => tous || (membreComite.has(c.id) && c.dissousLe === null))
