@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import { glisserPermis, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+import { adresseDeTelechargement, AVIS_TELECHARGEMENT, glisserPermis, issueDuTelechargement, moyenDeTelecharger, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 // La visionneuse lit l'état de la page : une photo ouverte y est notée.
 const etat = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -113,7 +113,7 @@ describe('Visionneuse', () => {
 
 	it('s’ouvre et se ferme par l’historique : retour du téléphone, Échap, appui hors de la photo', () => {
 		// L'adresse entière, fragment compris (#publication-…) : fermée, la page revient à la même adresse.
-		expect(source).toMatch(/pushState\(location\.href, \{ photo:/);
+		expect(source).toMatch(/pushState\(location\.href, vue \? \{ photo:[^)]*\} : \{ pdf:/);
 		expect(source).toMatch(/history\.back\(\)/);
 		// Deux fermetures rapprochées (double appui, Échap puis le fond) ne reculent qu'une fois : sinon on quitte la page, et l'appli sur iPhone.
 		expect(source).toMatch(/if \(ferme\) return;\s*ferme = true;\s*history\.back\(\)/);
@@ -186,8 +186,98 @@ describe('glisser dans la visionneuse', () => {
 	});
 
 	it('toucher le compteur ne ferme pas ; un appui après un glisser n’est jamais avalé', () => {
-		expect(source).toMatch(/closest\('img, button, \.galerie-position'\)/);
+		expect(source).toMatch(/closest\('img, button, a, \.galerie-position, \.visionneuse-etat'\)/);
 		// Tout appui, où qu'il tombe, efface la trace du glisser précédent.
 		expect(source).toMatch(/onpointerdown=\{\(\) => \{\s*auClavier = false;\s*vientDeGlisser = false;/);
+	});
+});
+
+// La carte d'un PDF sur un mur, comme dans la page.
+const cartePdf = (href: string | null = '/echanges/pdf/4', nom: string | null = 'Note de service') => ({
+	getAttribute: (n: string) => (n === 'href' ? href : n === 'data-pdf' ? nom : null)
+});
+const appuiPdf = (autres: Record<string, unknown> = {}, cible: unknown = cartePdf()) =>
+	appui({ target: { closest: (s: string) => (s === 'a[data-pdf]' ? cible : null) }, ...autres });
+
+describe('un PDF dans la visionneuse', () => {
+	it('un appui simple sur la carte : son adresse et son nom ; avec Ctrl, Cmd, Maj, Alt, le navigateur garde la main', () => {
+		expect(pdfVise(appuiPdf())).toMatchObject({ pdf: { src: '/echanges/pdf/4', nom: 'Note de service' } });
+		for (const autres of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }]) {
+			expect(pdfVise(appuiPdf(autres)), JSON.stringify(autres)).toBeNull();
+		}
+		expect(pdfVise(appuiPdf({}, null))).toBeNull();
+		expect(pdfVise(appuiPdf({}, cartePdf(null)))).toBeNull();
+		// Une photo n'est pas un PDF.
+		expect(pdfVise(appui())).toBeNull();
+	});
+
+	it('« Télécharger » : le fichier d’origine, à enregistrer', () => {
+		expect(adresseDeTelechargement('/echanges/pdf/4')).toBe('/echanges/pdf/4?telecharger=1');
+	});
+
+	it('sur iPhone ou iPad, appli installée, le partage du fichier ; ailleurs, le lien de téléchargement', () => {
+		const partager = () => true;
+		expect(moyenDeTelecharger({ standalone: true, canShare: partager })).toBe('partage');
+		// Dans Safari, il y a un retour : le téléchargement suffit.
+		expect(moyenDeTelecharger({ standalone: false, canShare: partager })).toBe('lien');
+		// Android, ordinateur : pas de `standalone`.
+		expect(moyenDeTelecharger({ canShare: partager })).toBe('lien');
+		expect(moyenDeTelecharger({})).toBe('lien');
+	});
+
+	it('« Télécharger » sur iPhone, appli installée : le partage du fichier lu, sinon un avis, jamais le lien', () => {
+		const fichier = new File(['%PDF-'], 'Note.pdf', { type: 'application/pdf' });
+		const iphone = (partage: boolean) => ({ standalone: true, canShare: () => partage });
+		expect(issueDuTelechargement(iphone(true), fichier, false)).toBe('partage');
+		expect(issueDuTelechargement(iphone(true), null, false)).toBe('pas-pret');
+		// Le fichier n'a pas pu être lu : réessayer ne servirait à rien.
+		expect(issueDuTelechargement(iphone(true), null, true)).toBe('introuvable');
+		// Un iPhone qui ne partage pas les fichiers.
+		expect(issueDuTelechargement(iphone(false), fichier, false)).toBe('impossible');
+		// Ailleurs, le lien, même sans fichier lu.
+		expect(issueDuTelechargement({ canShare: () => true }, null, true)).toBe('lien');
+		expect(AVIS_TELECHARGEMENT['pas-pret']).toBe('Le fichier n’est pas encore prêt. Réessayez dans un instant.');
+		expect(AVIS_TELECHARGEMENT.introuvable).toBe('Ce PDF ne se charge pas. Vérifiez la connexion, puis rouvrez-le.');
+		expect(AVIS_TELECHARGEMENT.impossible).toBe('Ce téléphone ne peut pas l’enregistrer depuis l’appli. Ouvrez Gyro Caserne dans Safari pour le télécharger.');
+	});
+
+	it('ouverte : nommée par le PDF, une zone d’annonce née vide, « Télécharger le PDF » et « Fermer »', () => {
+		const page = html({ pdf: { src: '/echanges/pdf/4', nom: 'Note de service' } });
+		expect(page).toMatch(/<dialog class="visionneuse[^"]*"[^>]*aria-label="Note de service, PDF"/);
+		// Remplie juste après l'ouverture (« Chargement du PDF… ») : un texte présent dès la naissance de la zone n'est pas toujours lu.
+		expect(page).toMatch(/<p class="visionneuse-etat[^"]*" role="status"><\/p>/);
+		expect(source).toMatch(/requestAnimationFrame\(\(\) => \(parle = true\)\)/);
+		expect(source).toMatch(/chargement: 'Chargement du PDF…'/);
+		// Le texte visible commence le nom accessible (règle label-content-name-mismatch).
+		expect(page).toMatch(/<a class="telecharger[^"]*" href="\/echanges\/pdf\/4\?telecharger=1" download="Note de service\.pdf"[^>]*>[\s\S]*?Télécharger<span class="masque[^"]*"> le PDF<\/span><\/a>/);
+		expect(page).toMatch(/<span class="masque[^"]*">Fermer<\/span>/);
+		// Rien n'est encore dessiné : ni image ni compteur.
+		expect(page).not.toContain('<img');
+		expect(page).not.toContain('galerie-position');
+		// Une photo n'a pas « Télécharger ».
+		expect(html({ photo: { photos: [{ src: '/engins/photo/5', alt: 'Radio' }], index: 0 } })).not.toContain('Télécharger');
+	});
+
+	it('pages dessinées au fil de la lecture, nommées « Page 2 sur 5 », libérées hors de vue ; un échec renvoie à « Télécharger »', () => {
+		expect(source).toMatch(/pagesAGarder\(/);
+		expect(source).toMatch(/devicePixelRatio/);
+		expect(source).toMatch(/URL\.revokeObjectURL/);
+		expect(source).toMatch(/alt: `Page \$\{i \+ 1\} sur \$\{[a-z.]+\}`/);
+		expect(source).toMatch(/pdf \? 'Page' : 'Photo'/);
+		expect(source).toMatch(/Ce PDF ne s’affiche pas ici\. Pour le lire, appuyez sur Télécharger\./);
+		// Le partage sur iPhone, jamais un téléphone bloqué : sans fichier prêt, on le dit.
+		expect(source).toMatch(/issueDuTelechargement\(/);
+		expect(source).toMatch(/navigator\.share\(\{ files: \[fichier!\]/);
+		// Une page demandée par une visite fermée ne se dessine pas dans la suivante ; la file repart à zéro, le téléchargement s'arrête.
+		expect(source).toMatch(/fileDeDessin\.then\(\(\) => dessiner\(i, moi\)\)/);
+		expect(source).toMatch(/fileDeDessin = Promise\.resolve\(\);\s*arret\?\.abort\(\);/);
+		// Le compteur d'un PDF, même d'une page : « 1 sur 1 ».
+		expect(source).toMatch(/photos\.length > 1 \|\| \(pdf && photos\.length > 0\)/);
+	});
+
+	it('toucher « Télécharger » ou le message ne ferme pas, ne glisse pas', () => {
+		expect(source).toMatch(/closest\('img, button, a, \.galerie-position, \.visionneuse-etat'\)/);
+		expect(source).toMatch(/closest\('button, a'\)/);
+		expect(style).toMatch(/\.telecharger \{[^}]*top:[^}]*left:/);
 	});
 });

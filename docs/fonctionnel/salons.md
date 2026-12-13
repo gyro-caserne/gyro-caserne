@@ -120,11 +120,11 @@ Exemple : Zoé a 30 ans. Paul ouvre Échanges, voit « Zoé Bernard fête son an
 
 - Un PDF par publication au plus (note de service, compte rendu), avec ou sans photos, sur tous les murs où l'on publie. Pas dans un commentaire ni dans la messagerie. **1 Mo au plus** : au-delà, « Ce PDF dépasse 1 Mo. ». Un fichier Word est refusé : « Enregistrez-le d'abord en PDF. ». Un seul PDF : « Un seul PDF par publication. ».
 - Le PDF est gardé tel quel, dans la base des photos ; la jauge de Réglages le compte. Avant l'envoi, le téléphone fait une photo de sa page 1 (l'aperçu) et compte ses pages. Un PDF protégé, ou un envoi sans JavaScript, part sans aperçu.
-- Sur le mur, une carte sous le texte : l'aperçu, le nom du fichier, le nombre de pages et le poids (« Note de service, 3 pages, 240 Ko »). Un appui l'ouvre dans la visionneuse du téléphone (hors de l'appli sur certains Android), dans un nouvel onglet sur ordinateur.
+- Sur le mur, une carte sous le texte : l'aperçu, le nom du fichier, le nombre de pages et le poids (« Note de service, 3 pages, 240 Ko »). Un appui l'ouvre dans la visionneuse des photos, sans quitter l'appli. « Chargement du PDF… » s'affiche, puis les pages, dessinées au fil de la lecture, une à une (« 2 sur 5 »), avec les mêmes gestes que les photos. Le pincement agrandit la page. « Télécharger » donne le fichier d'origine (sur iPhone, appli installée, par le menu de partage, par exemple « Enregistrer dans Fichiers »). Un PDF qui ne s'affiche pas (protégé, ou un téléphone trop ancien) le dit et renvoie à « Télécharger ». Sans JavaScript, le PDF s'ouvre dans un nouvel onglet.
 - **Privé**, comme les photos : seuls ceux qui voient le mur l'ouvrent. Supprimer la publication l'efface ; la conservation de 24 mois aussi.
 - Pourquoi 1 Mo et pas 2 : voir [0010](../decisions/0010-photos-dans-leur-base.md).
 
-Exemple : le chef de centre publie sur « Le centre » une annonce avec la note de service du mois en PDF (3 pages, 240 Ko). Chacun voit la première page sur le mur et ouvre le PDF d'un appui.
+Exemple : le chef de centre publie sur « Le centre » une annonce avec la note de service du mois en PDF (3 pages, 240 Ko). Chacun voit la première page sur le mur, ouvre le PDF d'un appui, le lit page à page et revient au mur par « Fermer ».
 
 ## Conservation
 

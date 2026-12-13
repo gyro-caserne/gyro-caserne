@@ -31,6 +31,13 @@ Une mention s'affiche « @Chloé Durand », en gras. La personne mentionnée la 
 
 Les photos s'affichent en mosaïque. Appuyez sur une photo pour l'ouvrir en grand ; glissez du doigt à gauche ou à droite pour passer aux autres (« 2 sur 4 » dit où vous en êtes), vers le bas pour fermer. Sur ordinateur, utilisez les flèches à l'écran ou celles du clavier.
 
-Un PDF s'affiche sous le texte, avec sa première page, son nom, son nombre de pages et son poids (« Note de service, 3 pages, 240 Ko »). Appuyez dessus pour l'ouvrir dans la visionneuse du téléphone ; elle s'ouvre hors de l'appli sur certains téléphones Android. Seuls ceux qui voient le mur peuvent l'ouvrir.
+Un PDF s'affiche sous le texte, avec sa première page, son nom, son nombre de pages et son poids (« Note de service, 3 pages, 240 Ko »). Appuyez dessus pour l'ouvrir en grand, sans quitter l'appli. Ensuite :
+
+1. Glissez du doigt à gauche ou à droite pour changer de page (« 2 sur 5 » dit où vous en êtes). Sur ordinateur, utilisez les flèches.
+2. Écartez deux doigts pour agrandir la page.
+3. Pour garder le fichier, appuyez sur « Télécharger ». Sur iPhone, choisissez ensuite « Enregistrer dans Fichiers ».
+4. Appuyez sur « Fermer », ou glissez vers le bas, pour revenir au mur.
+
+Si le PDF ne s'affiche pas (protégé par un mot de passe, par exemple), appuyez sur « Télécharger » pour l'ouvrir. Seuls ceux qui voient le mur peuvent l'ouvrir.
 
 Les publications sont effacées au bout de 24 mois (durée réglée par le centre), sauf les épinglées.

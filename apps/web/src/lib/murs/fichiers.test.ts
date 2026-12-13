@@ -83,8 +83,13 @@ describe('pdf.js hors du paquet des pages', () => {
 		readdirSync(dossier, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(dossier, e.name)) : /\.(ts|svelte)$/.test(e.name) && !e.name.endsWith('.test.ts') ? [join(dossier, e.name)] : []));
 	const source = fichiers(new URL('../..', import.meta.url).pathname).map((f) => ({ f, texte: readFileSync(f, 'utf8') }));
 
-	it('seul lire-pdf.ts importe pdfjs-dist, et lui-même n’est importé que par import()', () => {
-		expect(source.filter((x) => x.texte.includes('pdfjs-dist')).map((x) => x.f.split('/src/')[1])).toEqual(['lib/murs/lire-pdf.ts']);
+	it('seul pdfjs.ts charge pdfjs-dist, par import() ; lire-pdf.ts n’est importé que par import()', () => {
+		// Les types seuls (`import type`) ne pèsent rien dans le paquet.
+		const sansTypes = (t: string) => t.replace(/^import type [^;]*;$/gm, '');
+		expect(source.filter((x) => sansTypes(x.texte).includes('pdfjs-dist')).map((x) => x.f.split('/src/')[1])).toEqual(['lib/murs/pdfjs.ts']);
+		const chargeur = source.find((x) => x.f.endsWith('/lib/murs/pdfjs.ts'))!.texte;
+		expect(chargeur).toMatch(/import\('pdfjs-dist'\)/);
+		expect(chargeur).not.toMatch(/^\s*import\s[^(]*pdfjs-dist/m);
 		const lecteurs = source.filter((x) => /lire-pdf(\.ts)?['"]/.test(x.texte));
 		expect(lecteurs.map((x) => x.f.split('/src/')[1])).toEqual(['lib/murs/apercu-pdf.ts']);
 		expect(lecteurs.every((x) => !/^\s*import\s[^(]*lire-pdf/m.test(x.texte))).toBe(true);

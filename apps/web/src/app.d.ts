@@ -25,6 +25,8 @@ declare global {
 		// Des photos ouvertes en grand (Visionneuse), et celle touchée : un seul pas d'historique, que le retour du téléphone referme.
 		interface PageState {
 			photo?: { photos: { src: string; alt: string }[]; index: number };
+			// Un PDF ouvert dans la même visionneuse : son adresse et son nom.
+			pdf?: { src: string; nom: string };
 		}
 	}
 	// Variables Cloudflare de l'appli, lues avec `import { env } from 'cloudflare:workers'`
