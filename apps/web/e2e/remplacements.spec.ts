@@ -28,8 +28,9 @@ test.describe('remplacements', () => {
 			await page.getByRole('link', { name: /^Je remplace David Leroy/ }).click();
 			await expect(page.getByText(/mettez à jour votre disponibilité dans l’appli du SDIS/)).toBeVisible();
 			await sansViolation(page);
-			// Vue Année : le mois du remplacement peut être replié.
+			// Vue Année : le mois du remplacement peut être replié. En fin d'année, la nuit peut tomber en janvier.
 			await page.goto('/planning?vue=annee');
+			if ((await page.getByText(/je remplace David Leroy/).count()) === 0) await page.goto(`/planning?vue=annee&annee=${new Date().getFullYear() + 1}`);
 			await expect(page.getByText(/je remplace David Leroy/).first()).toBeAttached();
 		} else {
 			await connecter(page, 'david.leroy@exemple.fr');
