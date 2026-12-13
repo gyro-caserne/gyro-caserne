@@ -30,7 +30,7 @@ describe('Rejoindre une garde', () => {
 		expect(html).toMatch(/name="heures"[^>]*value="3"/);
 		expect(html).toMatch(/<input[^>]*name="debut"[^>]*type="datetime-local"[^>]*required/);
 		expect(html).toMatch(/<input[^>]*name="fin"[^>]*type="datetime-local"[^>]*required/);
-		expect(html.match(/action="\?\/rejoindre"/g)).toHaveLength(3);
+		expect(html.match(/action="\?garde=2026-12-03T18:00&amp;\/rejoindre"/g)).toHaveLength(3);
 		expect(html).toContain('href="/remplacements/rejoindre"');
 	});
 

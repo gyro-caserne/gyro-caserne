@@ -27,6 +27,8 @@
 	const durees = $derived(data.durees.map((h) => ({ valeur: String(h), libelle: `${h} h` })));
 	const commencee = $derived(data.choisie !== null && data.choisie.debut <= data.maintenant);
 	const message = $derived(form?.message ?? '');
+	// Un refus garde la garde choisie à l'écran.
+	const agir = $derived(`?garde=${data.choisie?.debut ?? ''}&/rejoindre`);
 </script>
 
 <svelte:head>
@@ -47,7 +49,7 @@
 		{#if !commencee}
 			<section class="carte rejoindre-duree" aria-labelledby="titre-toute">
 				<h2 id="titre-toute">Toute la garde</h2>
-				<form method="POST" action="?/rejoindre">
+				<form method="POST" action={agir}>
 					<input type="hidden" name="debut" value={g.debut} />
 					<input type="hidden" name="fin" value={g.fin} />
 					<Bouton type="submit">Rejoindre toute la garde</Bouton>
@@ -58,7 +60,7 @@
 		{#if data.debuts.length > 0}
 			<section class="carte rejoindre-duree" aria-labelledby="titre-heures">
 				<h2 id="titre-heures">Quelques heures</h2>
-				<form method="POST" action="?/rejoindre" class="formulaire">
+				<form method="POST" action={agir} class="formulaire">
 					<Choix id="debut-heures" libelle="Début" name="debut" {options} bind:valeur={debut} requis />
 					<ChoixRadio id="heures" legende="Durée" name="heures" options={durees} bind:valeur={heures} />
 					<p class="doux">{texteDurees(data.durees)}, dans la garde.</p>
@@ -69,7 +71,7 @@
 
 		<section class="carte rejoindre-duree" aria-labelledby="titre-creneau">
 			<h2 id="titre-creneau">Un créneau</h2>
-			<form method="POST" action="?/rejoindre" class="formulaire">
+			<form method="POST" action={agir} class="formulaire">
 				<Champ id="debut-creneau" name="debut" type="datetime-local" libelle="Début" requis aide="À la minute, à venir, dans la garde." />
 				<Champ id="fin-creneau" name="fin" type="datetime-local" libelle="Fin" requis aide="Au moins 1 h après le début, au plus tard à la fin de la garde." />
 				<div><Bouton type="submit" variante="secondaire">Rejoindre ce créneau</Bouton></div>
