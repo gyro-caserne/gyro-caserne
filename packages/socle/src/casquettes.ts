@@ -295,6 +295,7 @@ const DOMAINES: [Droit, string][][] = [
 	],
 	[['SUIVRE_PLANNING', 'Suivre les activités du planning.']],
 	[['MENTIONNER_TOUS', 'Mentionner tout le mur, une fois par jour.']],
+	[['RENFORT_POLYVALENT', 'Venir en renfort de toutes les équipes.']],
 	[['GERER_STOCK', 'Gérer le stock et la pharmacie.']],
 	[
 		['GERER_RESERVATIONS', 'Gérer les réservations.'],

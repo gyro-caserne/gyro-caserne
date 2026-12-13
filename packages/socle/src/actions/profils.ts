@@ -131,6 +131,7 @@ export async function enregistrerProfil(
 	// Donné par un profil, le suivi nominatif irait à tous ceux qui l'ont (« Agent ») : il passe par un rôle.
 	if (apres.includes('SUIVRE_PLANNING') && !avant.includes('SUIVRE_PLANNING')) throw new DonneeInvalide('Le suivi des activités du planning se donne par un rôle, pas par un profil');
 	if (apres.includes('MENTIONNER_TOUS') && !avant.includes('MENTIONNER_TOUS')) throw new DonneeInvalide('Le droit de mentionner tout le mur se donne par un rôle, pas par un profil');
+	if (apres.includes('RENFORT_POLYVALENT') && !avant.includes('RENFORT_POLYVALENT')) throw new DonneeInvalide('Le renfort polyvalent se donne par un rôle, pas par un profil');
 	if (exterieur && apres.some((d) => !DROITS_EXTERIEUR.includes(d))) throw new DonneeInvalide('Un profil extérieur ne donne que le droit de réserver. Le planning, les engins, les remplacements et les autres droits des agents lui sont refusés.');
 	const ajoutes = apres.filter((d) => !avant.includes(d));
 	const retires = avant.filter((d) => !apres.includes(d));

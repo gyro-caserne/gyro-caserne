@@ -569,3 +569,32 @@ describe('droit de mentionner tout le mur', () => {
 		expect(await droitsDe(tenu)).toEqual(['MENTIONNER_TOUS']);
 	});
 });
+
+describe('droit de renfort polyvalent', () => {
+	const MESSAGE = 'Le renfort polyvalent se donne pour tout le centre';
+	it('se donne à un rôle créé par le centre, tenu pour tout le centre', async () => {
+		const { base, chef, droitsDe } = await jeu();
+		const role = await creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Renfort polyvalent', droits: [] }, aujourdhui);
+		await modifierResponsabilite(base, chef, role, { droits: ['RENFORT_POLYVALENT'] }, aujourdhui);
+		expect(await droitsDe(role)).toEqual(['RENFORT_POLYVALENT']);
+	});
+
+	it('refusé à un rôle système, Chef de garde compris, dans le socle', async () => {
+		const { base, chef, resp, droitsDe } = await jeu();
+		for (const nom of ['Chef de garde', 'Chef de centre adjoint']) {
+			const r = await resp(nom);
+			const avant = await droitsDe(r.id);
+			await expect(modifierResponsabilite(base, chef, r.id, { droits: [...avant, 'RENFORT_POLYVALENT'] as never }, aujourdhui)).rejects.toThrow(new DonneeInvalide('Un rôle système ne reçoit pas le renfort polyvalent'));
+			expect(await droitsDe(r.id)).toEqual(avant);
+		}
+	});
+
+	it('refusé à un rôle tenu pour une équipe ou un comité, à la création comme au changement de portée', async () => {
+		const { base, chef, droitsDe } = await jeu();
+		await expect(creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Joker du comité', portee: 'comite', attributeur: { type: 'comite_vise' }, droits: ['RENFORT_POLYVALENT'] }, aujourdhui)).rejects.toThrow(new DonneeInvalide(MESSAGE));
+		await expect(creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Joker de l’équipe', portee: 'equipe', droits: ['RENFORT_POLYVALENT'] }, aujourdhui)).rejects.toThrow(new DonneeInvalide(MESSAGE));
+		const tenu = await creerResponsabilite(base, chef, { ...nouvelleResp, nom: 'Renfort polyvalent', droits: ['RENFORT_POLYVALENT'] }, aujourdhui);
+		await expect(modifierResponsabilite(base, chef, tenu, { portee: 'equipe' }, aujourdhui)).rejects.toThrow(new DonneeInvalide(MESSAGE));
+		expect(await droitsDe(tenu)).toEqual(['RENFORT_POLYVALENT']);
+	});
+});
