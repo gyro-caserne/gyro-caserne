@@ -12,6 +12,7 @@ import { affectationEquipe, anneePlanning, aptitude, aptitudeAgent, attribution,
 import { enVacances, heuresDe, lirePlage, requeteFetes, requetePlagesPubliees } from '../planning/plages.ts';
 import { chevauche, heure, jourEnLettres, reunir, soustraire, tranchesDe } from './tranches.ts';
 import { dureesDe, requeteDureesCourt } from './court.ts';
+import { requetePolyvalents } from '../gardes/lectures.ts';
 
 // Ce qu'il faut savoir pour décider d'une demande, lu d'un seul bloc : les semaines publiées, les équipes de chacun,
 // les demandes en cours, les agents, les aptitudes et les chefs. Le reste est calculé ici, sans requête.
@@ -27,7 +28,7 @@ export const parHeures = (d: { creneau: number | null; periodesDemandees: string
 // `court` : avec les durées du remplacement court du centre (dans le même batch).
 export async function lireContexte(base: Base, maintenant: string, reglage: Reglage, court = false) {
 	const aujourdhui = maintenant.slice(0, 10);
-	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, armement, renforts, lignesCourt = []] = await base.batch([
+	const [annees, changees, affectations, demandes, agents, aptitudes, chefs, equipes, plages, vacances, fetes, armement, renforts, polyvalents, lignesCourt = []] = await base.batch([
 		base.select().from(anneePlanning),
 		base.select().from(semaineChangee),
 		base.select({ personneId: affectationEquipe.personneId, equipeId: affectationEquipe.equipeId, debut: affectationEquipe.debut, fin: affectationEquipe.fin }).from(affectationEquipe),
@@ -57,6 +58,8 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 			.select({ id: renfortGarde.id, personneId: renfortGarde.personneId, debut: renfortGarde.debut, fin: renfortGarde.fin, tranche: renfortGarde.tranche, trancheFin: renfortGarde.trancheFin, equipeId: renfortGarde.equipeId, etat: renfortGarde.etat, trancheePar: renfortGarde.trancheePar })
 			.from(renfortGarde)
 			.where(and(inArray(renfortGarde.etat, ['propose', 'confirme', 'decline']), gte(renfortGarde.fin, aujourdhui))),
+		// Les titulaires du renfort polyvalent : les alertes des gardes sonnent aussi chez eux.
+		requetePolyvalents(base, aujourdhui),
 		...(court ? [requeteDureesCourt(base)] : ([] as unknown as [ReturnType<typeof requeteDureesCourt>]))
 	]);
 	// Les semaines publiées utiles, calculées seulement si on s'en sert (l'échange de manœuvre ou la liste des demandes, non) :
@@ -92,6 +95,7 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		temoin: enginTemoin(reglageArmement),
 		renforts,
 		chefs,
+		polyvalents: polyvalents.map((x) => x.personneId),
 		equipes,
 		plages: plages.map(lirePlage),
 		vacances,

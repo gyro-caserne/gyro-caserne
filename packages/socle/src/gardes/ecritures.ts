@@ -53,7 +53,7 @@ export function texteAlerte(t: TrancheGarde, temoin: string): string {
 }
 
 // Les écritures d'un état calculé : ses morceaux remplacent ceux des mêmes tranches, puis les alertes. `recapitulatif` : au réveil.
-export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoin'>, tranches: TrancheGarde[], maintenant: string, si?: SQL): BatchItem<'sqlite'>[] {
+export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoin' | 'polyvalents'>, tranches: TrancheGarde[], maintenant: string, si?: SQL): BatchItem<'sqlite'>[] {
 	if (tranches.length === 0) return [];
 	const lignes = tranches.flatMap((t) => t.morceaux.map((m) => ({ debut: m.debut, fin: m.fin, tranche: t.debut, trancheFin: t.fin, equipeId: t.equipeId, arme: m.arme ? 1 : 0, manque: JSON.stringify(m.manque), candidats: JSON.stringify(m.candidats) })));
 	const ecritures: BatchItem<'sqlite'>[] = [
@@ -71,7 +71,8 @@ export function ecrituresGardes(base: Base, ctx: Pick<Contexte, 'chefs' | 'temoi
 	];
 	const temoin = ctx.temoin.nom;
 	for (const t of tranches) {
-		const chefs = chefsDeLaGarde(ctx.chefs, t.equipeId);
+		// Les alertes de la garde vont aussi aux titulaires du renfort polyvalent, toutes équipes.
+		const chefs = [...new Set([...chefsDeLaGarde(ctx.chefs, t.equipeId), ...ctx.polyvalents])];
 		const url = urlGarde(t.debut);
 		if (t.morceaux.some((m) => !m.arme)) {
 			const nouvelle = et(si, enService, sql`not ${alertee(t.debut)}`);

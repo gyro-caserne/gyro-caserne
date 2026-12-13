@@ -1,12 +1,21 @@
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import type { Poste } from '../armement.ts';
+import { aLeDroitAuCentreSql } from '../droits.ts';
 
 // Les colonnes du morceau, nommées avec leur table : dans une sous-requête, un nom seul serait pris à la table de la sous-requête.
 const g = (colonne: string) => sql.raw(`"garde_armement"."${colonne}"`);
 import { gardeArmement, personne, renfortGarde } from '../schema.ts';
 
 // Ce que les pages lisent de l'armement des gardes : l'état stocké, jamais recalculé (décision 0052). Une requête, à placer dans un batch existant.
+
+// Les titulaires du renfort polyvalent ce jour-là (un rôle tenu pour le centre qui le donne) : les alertes des gardes sonnent chez eux.
+export function requetePolyvalents(base: Base, aujourdhui: string) {
+	return base
+		.select({ personneId: personne.id })
+		.from(personne)
+		.where(sql`${aLeDroitAuCentreSql(sql`${personne.id}`, 'RENFORT_POLYVALENT', aujourdhui)}`);
+}
 
 // Les renforts confirmés qui commencent entre `du` et `au` (dates), avec le nom de l'agent ; `personneId` : seulement les siens.
 export function requeteRenforts(base: Base, du: string, au: string, personneId: number | null = null) {
