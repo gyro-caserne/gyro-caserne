@@ -68,7 +68,7 @@ test('publier un PDF : carte avec aperçu, nom, pages et poids ; un appui l’ou
 	await expect(ouverte.getByRole('button', { name: 'Fermer' })).toBeFocused();
 
 	// « Télécharger » : le fichier d'origine, sans fermer la visionneuse.
-	const telecharger = ouverte.getByRole('link', { name: 'Télécharger' });
+	const telecharger = ouverte.getByRole('link', { name: 'Télécharger le PDF' });
 	await expect(telecharger).toHaveAttribute('href', `${href}?telecharger=1`);
 	await expect(telecharger).toHaveAttribute('download', 'note-de-service.pdf');
 	const [telechargement] = await Promise.all([page.waitForEvent('download'), telecharger.click()]);
@@ -119,6 +119,31 @@ test('un PDF de plusieurs pages : « 1 sur 3 », touches et flèches d’une pag
 	await page.keyboard.press('Enter');
 	await expect(position).toHaveText('Page 1 sur 3');
 	await page.keyboard.press('Escape');
+	await expect(ouverte).toHaveCount(0);
+	await expect(carte).toBeFocused();
+
+	// Fermée en plein chargement puis rouverte : la nouvelle visite se dessine, sans reste de la précédente.
+	await carte.click();
+	await page.keyboard.press('Escape');
+	await expect(ouverte).toHaveCount(0);
+	await carte.click();
+	await expect(position).toHaveText('Page 1 sur 3');
+	await expect.poll(() => vue.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+	await expect(ouverte.getByRole('status')).toHaveText('');
+});
+
+test('un PDF que pdf.js ne lit pas : la visionneuse le dit et propose « Télécharger »', async ({ page }) => {
+	const texte = `Illisible ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+	const carte = await publierPdf(page, texte, NOTE);
+	// Le fichier lu par la visionneuse n'est pas un PDF (comme un PDF abîmé).
+	await page.route('**/echanges/pdf/*', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: 'pas un PDF' }));
+	await carte.click();
+	const ouverte = page.locator('dialog.visionneuse[open]');
+	await expect(ouverte.getByRole('status')).toHaveText('Ce PDF ne s’affiche pas ici. Pour le lire, appuyez sur Télécharger.');
+	await expect(ouverte.getByRole('link', { name: 'Télécharger le PDF' })).toBeVisible();
+	await expect(ouverte.locator('img')).toHaveCount(0);
+	await expect(ouverte.locator('.galerie-position')).toHaveCount(0);
+	await ouverte.getByRole('button', { name: 'Fermer' }).click();
 	await expect(ouverte).toHaveCount(0);
 	await expect(carte).toBeFocused();
 });

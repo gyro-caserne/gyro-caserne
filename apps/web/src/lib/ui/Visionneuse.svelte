@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { ouvrirPdf, pagesAGarder, type DocumentPdf } from '#lib/murs/visionner-pdf.ts';
-	import { adresseDeTelechargement, glisserPermis, moyenDeTelecharger, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+	import { adresseDeTelechargement, AVIS_TELECHARGEMENT, glisserPermis, INTROUVABLE, issueDuTelechargement, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 	// Des photos ou un PDF en grand, sans quitter la page (l'appli installée sur iPhone n'a pas de retour). Posée une fois dans la racine :
 	// un appui sur un lien marqué `data-visionneuse` l'ouvre, avec les autres photos de sa galerie ; sur un lien `data-pdf`, avec les pages du PDF.
@@ -22,8 +22,11 @@
 	const pdf = $derived(page.state.pdf ?? null);
 	// Les pages du PDF, dessinées au fil de la lecture : une adresse vide tant qu'elle ne l'est pas, ou plus.
 	let pages = $state<{ src: string; alt: string }[]>([]);
-	let etatPdf = $state<'chargement' | 'pret' | 'echec'>('chargement');
+	// `introuvable` : le fichier n'a pas pu être lu (réseau) ; `echec` : lu, mais pdf.js ne l'affiche pas.
+	let etatPdf = $state<'chargement' | 'pret' | 'echec' | 'introuvable'>('chargement');
 	let avis = $state('');
+	// La zone d'annonce naît vide, puis se remplit : son texte est alors lu.
+	let parle = $state(false);
 	const photos = $derived(pdf ? pages : (visite?.photos ?? []));
 	let courant = $state(untrack(() => page.state.photo?.index ?? 0));
 
@@ -55,7 +58,11 @@
 			ferme = false;
 			courant = visite?.index ?? 0;
 			dx = dy = 0;
-			if (pdf) untrack(() => void charger(pdf));
+			if (pdf) {
+				parle = false;
+				requestAnimationFrame(() => (parle = true));
+				untrack(() => void charger(pdf));
+			}
 			fenetre.showModal();
 			fermerBouton.blur();
 			focaliser(fermerBouton);
@@ -98,6 +105,7 @@
 	let fichier: File | null = null;
 	let minuteur: ReturnType<typeof setTimeout> | undefined;
 	let fileDeDessin = Promise.resolve();
+	let arret: AbortController | null = null;
 	const enCours = new Set<number>();
 	// Au-delà, on le dit ; s'il arrive plus tard, il s'affiche quand même.
 	const DELAI = 15_000;
@@ -106,22 +114,24 @@
 		const moi = ++jeton;
 		etatPdf = 'chargement';
 		minuteur = setTimeout(() => {
-			if (moi === jeton && etatPdf === 'chargement') etatPdf = 'echec';
+			if (moi === jeton && etatPdf === 'chargement') etatPdf = fichier ? 'echec' : 'introuvable';
 		}, DELAI);
+		arret = new AbortController();
 		try {
-			const reponse = await fetch(v.src);
+			const reponse = await fetch(v.src, { signal: arret.signal });
 			if (!reponse.ok) throw new Error(`PDF ${reponse.status}`);
 			const octets = new Uint8Array(await reponse.arrayBuffer());
 			if (moi !== jeton) return;
 			// Une copie : pdf.js garde les octets qu'on lui donne.
 			fichier = new File([octets], `${v.nom}.pdf`, { type: 'application/pdf' });
+			avis = '';
 			const ouvert = await ouvrirPdf(octets);
 			if (moi !== jeton) return void ouvert.fermer();
 			documentPdf = ouvert;
 			pages = Array.from({ length: ouvert.total }, (_, i) => ({ src: '', alt: `Page ${i + 1} sur ${ouvert.total}` }));
 			etatPdf = 'pret';
 		} catch {
-			if (moi === jeton) etatPdf = 'echec';
+			if (moi === jeton) etatPdf = fichier ? 'echec' : 'introuvable';
 		}
 	}
 
@@ -143,11 +153,12 @@
 		for (const i of garder) {
 			if (pages[i]!.src || enCours.has(i)) continue;
 			enCours.add(i);
-			fileDeDessin = fileDeDessin.then(() => dessiner(i));
+			const moi = jeton;
+			fileDeDessin = fileDeDessin.then(() => dessiner(i, moi));
 		}
 	}
-	async function dessiner(i: number) {
-		const moi = jeton;
+	// `moi` : la visite qui l'a demandée ; une autre visite l'ignore.
+	async function dessiner(i: number, moi: number) {
 		const encore = () => moi === jeton && pagesAGarder(courant, pages.length).includes(i);
 		try {
 			if (!documentPdf || !encore()) return;
@@ -171,6 +182,9 @@
 		jeton++;
 		clearTimeout(minuteur);
 		enCours.clear();
+		fileDeDessin = Promise.resolve();
+		arret?.abort();
+		arret = null;
 		for (const p of pages) if (p.src) URL.revokeObjectURL(p.src);
 		pages = [];
 		void documentPdf?.fermer();
@@ -181,13 +195,13 @@
 
 	// Sur iPhone, appli installée : le partage du fichier, jamais un téléchargement sans retour. Ailleurs, le lien fait le reste.
 	const telecharger = (e: MouseEvent) => {
-		if (moyenDeTelecharger(navigator as Navigator & { standalone?: boolean }) !== 'partage') return;
+		const issue = issueDuTelechargement(navigator as Navigator & { standalone?: boolean }, fichier, etatPdf === 'introuvable');
+		if (issue === 'lien') return;
 		e.preventDefault();
-		if (!fichier) return void (avis = 'Le fichier n’est pas encore prêt. Réessayez dans un instant.');
-		if (!navigator.canShare({ files: [fichier] })) return void (avis = 'Ce téléphone ne peut pas l’enregistrer depuis l’appli. Ouvrez Gyro Caserne dans Safari pour le télécharger.');
+		if (issue !== 'partage') return void (avis = AVIS_TELECHARGEMENT[issue]);
 		avis = '';
 		// Partage annulé : rien à dire.
-		navigator.share({ files: [fichier], title: pdf?.nom }).catch(() => {});
+		navigator.share({ files: [fichier!], title: pdf?.nom }).catch(() => {});
 	};
 
 	// Le glisser en cours s'arrête là, sans changer de photo.
@@ -233,8 +247,11 @@
 		dx = dy = 0;
 	};
 	const chose = $derived(pdf ? 'Page' : 'Photo');
+	// Seuls le chargement, l'échec et l'avis de « Télécharger » parlent : une page voisine se dessine sans rien dire.
 	const message = $derived(
-		!pdf ? '' : avis || (etatPdf === 'echec' ? 'Ce PDF ne s’affiche pas ici. Pour le lire, appuyez sur Télécharger.' : etatPdf === 'chargement' || !pages[courant]?.src ? 'Chargement du PDF…' : '')
+		!pdf || !parle
+			? ''
+			: avis || { chargement: 'Chargement du PDF…', echec: 'Ce PDF ne s’affiche pas ici. Pour le lire, appuyez sur Télécharger.', introuvable: INTROUVABLE, pret: '' }[etatPdf]
 	);
 </script>
 
@@ -257,7 +274,7 @@
 		{/if}
 	</div>
 	{#if pdf}
-		<!-- Toujours présent : le changement de texte est annoncé. -->
+		<!-- Présente dès l'ouverture, vide, puis remplie : le texte est annoncé. -->
 		<p class="visionneuse-etat" class:vide={!message} role="status">{message}</p>
 	{/if}
 	{#if photos.length > 1 || (pdf && photos.length > 0)}
@@ -273,7 +290,7 @@
 	{/if}
 	{#if pdf}
 		<a class="telecharger" href={adresseDeTelechargement(pdf.src)} download="{pdf.nom}.pdf" onclick={telecharger}
-			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Télécharger</a
+			><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Télécharger<span class="masque">{' le PDF'}</span></a
 		>
 	{/if}
 	<button type="button" class="fermer" bind:this={fermerBouton} onclick={fermer}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import { adresseDeTelechargement, glisserPermis, moyenDeTelecharger, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
+import { adresseDeTelechargement, AVIS_TELECHARGEMENT, glisserPermis, issueDuTelechargement, moyenDeTelecharger, pdfVise, photoVisee, retenue, sensDuGeste } from './visionneuse.ts';
 
 // La visionneuse lit l'état de la page : une photo ouverte y est notée.
 const etat = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -225,11 +225,31 @@ describe('un PDF dans la visionneuse', () => {
 		expect(moyenDeTelecharger({})).toBe('lien');
 	});
 
-	it('ouverte : nommée par le PDF, « Chargement du PDF… », « Télécharger » et « Fermer »', () => {
+	it('« Télécharger » sur iPhone, appli installée : le partage du fichier lu, sinon un avis, jamais le lien', () => {
+		const fichier = new File(['%PDF-'], 'Note.pdf', { type: 'application/pdf' });
+		const iphone = (partage: boolean) => ({ standalone: true, canShare: () => partage });
+		expect(issueDuTelechargement(iphone(true), fichier, false)).toBe('partage');
+		expect(issueDuTelechargement(iphone(true), null, false)).toBe('pas-pret');
+		// Le fichier n'a pas pu être lu : réessayer ne servirait à rien.
+		expect(issueDuTelechargement(iphone(true), null, true)).toBe('introuvable');
+		// Un iPhone qui ne partage pas les fichiers.
+		expect(issueDuTelechargement(iphone(false), fichier, false)).toBe('impossible');
+		// Ailleurs, le lien, même sans fichier lu.
+		expect(issueDuTelechargement({ canShare: () => true }, null, true)).toBe('lien');
+		expect(AVIS_TELECHARGEMENT['pas-pret']).toBe('Le fichier n’est pas encore prêt. Réessayez dans un instant.');
+		expect(AVIS_TELECHARGEMENT.introuvable).toBe('Ce PDF ne se charge pas. Vérifiez la connexion, puis rouvrez-le.');
+		expect(AVIS_TELECHARGEMENT.impossible).toBe('Ce téléphone ne peut pas l’enregistrer depuis l’appli. Ouvrez Gyro Caserne dans Safari pour le télécharger.');
+	});
+
+	it('ouverte : nommée par le PDF, une zone d’annonce née vide, « Télécharger le PDF » et « Fermer »', () => {
 		const page = html({ pdf: { src: '/echanges/pdf/4', nom: 'Note de service' } });
 		expect(page).toMatch(/<dialog class="visionneuse[^"]*"[^>]*aria-label="Note de service, PDF"/);
-		expect(page).toMatch(/<p class="visionneuse-etat[^"]*" role="status">Chargement du PDF…<\/p>/);
-		expect(page).toMatch(/<a class="telecharger[^"]*" href="\/echanges\/pdf\/4\?telecharger=1" download="Note de service\.pdf"[^>]*>[\s\S]*?Télécharger<\/a>/);
+		// Remplie juste après l'ouverture (« Chargement du PDF… ») : un texte présent dès la naissance de la zone n'est pas toujours lu.
+		expect(page).toMatch(/<p class="visionneuse-etat[^"]*" role="status"><\/p>/);
+		expect(source).toMatch(/requestAnimationFrame\(\(\) => \(parle = true\)\)/);
+		expect(source).toMatch(/chargement: 'Chargement du PDF…'/);
+		// Le texte visible commence le nom accessible (règle label-content-name-mismatch).
+		expect(page).toMatch(/<a class="telecharger[^"]*" href="\/echanges\/pdf\/4\?telecharger=1" download="Note de service\.pdf"[^>]*>[\s\S]*?Télécharger<span class="masque[^"]*"> le PDF<\/span><\/a>/);
 		expect(page).toMatch(/<span class="masque[^"]*">Fermer<\/span>/);
 		// Rien n'est encore dessiné : ni image ni compteur.
 		expect(page).not.toContain('<img');
@@ -246,7 +266,11 @@ describe('un PDF dans la visionneuse', () => {
 		expect(source).toMatch(/pdf \? 'Page' : 'Photo'/);
 		expect(source).toMatch(/Ce PDF ne s’affiche pas ici\. Pour le lire, appuyez sur Télécharger\./);
 		// Le partage sur iPhone, jamais un téléphone bloqué : sans fichier prêt, on le dit.
-		expect(source).toMatch(/navigator\.share\(\{ files: \[fichier\]/);
+		expect(source).toMatch(/issueDuTelechargement\(/);
+		expect(source).toMatch(/navigator\.share\(\{ files: \[fichier!\]/);
+		// Une page demandée par une visite fermée ne se dessine pas dans la suivante ; la file repart à zéro, le téléchargement s'arrête.
+		expect(source).toMatch(/fileDeDessin\.then\(\(\) => dessiner\(i, moi\)\)/);
+		expect(source).toMatch(/fileDeDessin = Promise\.resolve\(\);\s*arret\?\.abort\(\);/);
 		// Le compteur d'un PDF, même d'une page : « 1 sur 1 ».
 		expect(source).toMatch(/photos\.length > 1 \|\| \(pdf && photos\.length > 0\)/);
 	});

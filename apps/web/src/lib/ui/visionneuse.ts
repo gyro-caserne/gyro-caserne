@@ -44,6 +44,25 @@ export function moyenDeTelecharger(nav: { standalone?: boolean; canShare?: unkno
 	return nav.standalone === true && typeof nav.canShare === 'function' ? 'partage' : 'lien';
 }
 
+// Ce que fait « Télécharger ». Sur iPhone, appli installée, jamais le lien : le fichier déjà lu, partagé dans le même appui
+// (le partage exige un appui récent), ou un avis s'il n'est pas lu.
+export type IssueTelechargement = 'lien' | 'partage' | 'pas-pret' | 'introuvable' | 'impossible';
+export function issueDuTelechargement(
+	nav: { standalone?: boolean; canShare?: (donnees: { files: File[] }) => boolean },
+	fichier: File | null,
+	introuvable: boolean
+): IssueTelechargement {
+	if (moyenDeTelecharger(nav) === 'lien') return 'lien';
+	if (!fichier) return introuvable ? 'introuvable' : 'pas-pret';
+	return nav.canShare!({ files: [fichier] }) ? 'partage' : 'impossible';
+}
+export const INTROUVABLE = 'Ce PDF ne se charge pas. Vérifiez la connexion, puis rouvrez-le.';
+export const AVIS_TELECHARGEMENT: Record<'pas-pret' | 'introuvable' | 'impossible', string> = {
+	'pas-pret': 'Le fichier n’est pas encore prêt. Réessayez dans un instant.',
+	introuvable: INTROUVABLE,
+	impossible: 'Ce téléphone ne peut pas l’enregistrer depuis l’appli. Ouvrez Gyro Caserne dans Safari pour le télécharger.'
+};
+
 // Un glisser du doigt : l'axe qui domine décide, au-delà d'un seuil.
 const SEUIL_COTE = 60;
 const SEUIL_BAS = 90;
