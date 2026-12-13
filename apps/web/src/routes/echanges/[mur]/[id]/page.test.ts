@@ -18,6 +18,7 @@ const publication: PublicationVue = {
 	commentairesFermes: false,
 	annulee: false,
 	photos: [],
+	pdf: null,
 	jaime: 0,
 	commentaires: 3,
 	jaimeParMoi: false,

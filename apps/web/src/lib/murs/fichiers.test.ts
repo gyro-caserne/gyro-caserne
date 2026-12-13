@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
+import { detailsPdf, TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
 import { lirePdf } from './lire-pdf.ts';
 
 const fichier = (nom: string, type: string, taille = 10) => new File([new Uint8Array(taille)], nom, { type });
@@ -18,6 +18,14 @@ describe('les fichiers choisis dans « Publier »', () => {
 		expect(trierFichiers([fichier('a.pdf', 'application/pdf'), fichier('b.pdf', 'application/pdf')]).erreur).toBe('Un seul PDF par publication.');
 		expect(trierFichiers([fichier('a.pdf', 'application/pdf', TAILLE_PDF_MAX + 1)]).erreur).toBe('Ce PDF dépasse 1 Mo.');
 		expect(trierFichiers([fichier('a.pdf', 'application/pdf', TAILLE_PDF_MAX)]).erreur).toBeNull();
+	});
+});
+
+describe('detailsPdf', () => {
+	it('pages et poids en Ko, le poids seul sans pages', () => {
+		expect(detailsPdf({ pages: 1, taille: 245_000 })).toBe('1 page, 239 Ko');
+		expect(detailsPdf({ pages: 12, taille: 1_000_000 })).toBe('12 pages, 977 Ko');
+		expect(detailsPdf({ pages: null, taille: 10 })).toBe('1 Ko');
 	});
 });
 

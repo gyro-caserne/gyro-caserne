@@ -1,4 +1,6 @@
-// Les fichiers joints à une publication : photos et un PDF. Partagé par le formulaire et le serveur.
+import { pluriel } from '#lib/pluriel.ts';
+
+// Les fichiers joints à une publication : photos et un PDF. Partagé par le formulaire, le serveur et le mur.
 
 // Comme TAILLE_PDF_MAX du socle (refus au-delà côté serveur).
 export const TAILLE_PDF_MAX = 1_000_000;
@@ -13,3 +15,6 @@ export function trierFichiers(fichiers: File[]): { photos: File[]; pdf: File | n
 	const erreur = photos.some(estWord) ? 'Enregistrez-le d’abord en PDF.' : pdfs.length > 1 ? 'Un seul PDF par publication.' : pdfs.some((f) => f.size > TAILLE_PDF_MAX) ? 'Ce PDF dépasse 1 Mo.' : null;
 	return { photos, pdf: pdfs[0] ?? null, erreur };
 }
+
+// Sous le nom du PDF, sur le mur : « 3 pages, 240 Ko », ou le poids seul si les pages n'ont pas pu être lues.
+export const detailsPdf = (pdf: { pages: number | null; taille: number }) => [pdf.pages ? pluriel(pdf.pages, 'page') : null, `${Math.max(1, Math.round(pdf.taille / 1024))} Ko`].filter(Boolean).join(', ');
