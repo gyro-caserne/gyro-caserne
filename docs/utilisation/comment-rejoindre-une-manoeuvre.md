@@ -7,4 +7,4 @@
 
 Le chef de garde de l'équipe convoquée, le chef de centre et l'adjoint sont prévenus ; pour une manœuvre de tout le centre, le chef de centre et l'adjoint. Le premier qui répond décide.
 
-Accepté : vous n'êtes plus convoqué, ou vous l'êtes et vous êtes noté présent. La manœuvre et votre agenda suivent. Pour une manœuvre de tout le centre, vous restez dans la liste, noté absent.
+Accepté : vous n'êtes plus convoqué, ou vous l'êtes et vous êtes noté présent. La manœuvre et votre agenda suivent. Une manœuvre de tout le centre se quitte une fois annoncée sur « Le centre » : vous restez dans la liste, noté absent.

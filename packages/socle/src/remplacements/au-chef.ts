@@ -125,6 +125,11 @@ export async function demanderManoeuvreAuChef(base: Base, acteur: Acteur, d: { m
 	const convoque = estConvoqueA(ctx, m, moi);
 	if (d.sens === 'quitter' && !convoque) throw new DonneeInvalide('Vous n’êtes pas convoqué à cette manœuvre');
 	if (d.sens === 'rejoindre' && convoque) throw new DonneeInvalide('Vous êtes déjà convoqué à cette manœuvre');
+	// Tout le centre reste convoqué : celui qui la quitte est noté absent dans sa publication, qui doit donc exister.
+	if (d.sens === 'quitter' && convocationDe(m) === 'tous') {
+		if (m.publicationId === null) throw new DonneeInvalide('Cette manœuvre n’est pas encore annoncée. Revenez quand elle le sera');
+		if (ctx.demandes.some((x) => x.auChef === 'quitter' && x.etat === 'conclue' && x.demandeurId === moi && x.manoeuvreId === m.id)) throw new DonneeInvalide('Vous êtes déjà noté absent à cette manœuvre');
+	}
 	if (ctx.demandes.some((x) => x.auChef !== null && x.etat === 'a_valider' && x.demandeurId === moi && x.manoeuvreId === m.id)) throw new DonneeInvalide('Demande déjà envoyée pour cette manœuvre');
 	await base.batch(ecrireDemande(base, ctx, moi, { auChef: d.sens, periodes: [], creneau: false, manoeuvreId: m.id, equipeId: equipeDeLaManoeuvre(ctx, m, moi, d.sens), debut: m.debut, mot, raison, texte: `manœuvre « ${m.theme} »` }, maintenant) as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
 	return idCreee(base, moi, maintenant);
@@ -164,11 +169,13 @@ export async function accorder(base: Base, ctx: Contexte, d: LigneDemande, moi: 
 	if (d.auChef === 'partir') {
 		const periodes = aPartirDe(periodesDe(d.periodes), m);
 		if (periodes.length === 0) throw new DonneeInvalide('Période déjà finie');
-		const apres = { ...d, ...fixer, periodes: JSON.stringify(periodes), debut: periodes[0]!.debut };
+		// Coupée à maintenant : dite par ses heures, comme un créneau.
+		const coupee = periodes[0]!.debut !== periodesDe(d.periodes)[0]!.debut;
+		const apres = { ...d, ...fixer, periodes: JSON.stringify(periodes), debut: periodes[0]!.debut, creneau: coupee ? 1 : d.creneau };
 		await base.batch([
-			base.update(demandeRemplacement).set({ ...fixer, periodes: apres.periodes, debut: apres.debut }).where(decidee),
+			base.update(demandeRemplacement).set({ ...fixer, periodes: apres.periodes, debut: apres.debut, creneau: apres.creneau }).where(decidee),
 			ligneJournalSi(base, { acteur: `personne:${moi}`, action: 'accorder_au_chef', cibleType: 'demande_remplacement', cibleId: d.id }, maintenant, si),
-			...avis(base, [d.demandeurId], d.id, 'validee', `${nomDe(ctx, moi)} accepte, ${texteDemande(periodes, d.creneau === 1)}. Vous n’êtes plus prévu.`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef),
+			...avis(base, [d.demandeurId], d.id, 'validee', `${nomDe(ctx, moi)} accepte, ${texteDemande(periodes, apres.creneau === 1)}. Vous n’êtes plus prévu.`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef),
 			...gardesApresDemande(base, ctx, apres, maintenant, si)
 		]);
 		return;

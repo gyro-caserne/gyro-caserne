@@ -43,10 +43,10 @@ describe('vues du planning', () => {
 		expect(reperesDe(semaine('2026-11-06'), sans, 'moi').find((x) => x.genre === 'remplacement')!.texte).toBe('Bruno Petit me remplace, nuit du lundi 9 novembre');
 	});
 
-	it('un départ accordé sans remplaçant : « absent », sans le motif', () => {
+	it('un départ accordé sans remplaçant : « indisponible », sans le motif', () => {
 		const absent = { debut: '2026-11-09T18:00', fin: '2026-11-10T06:00', titulaire: 'Alice Martin', remplacant: '', absent: true };
-		expect(reperesDe(semaine('2026-11-06'), { ...d, remplacements: [{ ...absent, moi: 'cede' as const }] }, 'moi').find((x) => x.genre === 'remplacement')!.texte).toBe('je suis absent, nuit du lundi 9 novembre');
-		expect(reperesDe(semaine('2026-11-06'), { ...d, remplacements: [{ ...absent, moi: null }] }, 'equipes').find((x) => x.genre === 'remplacement')!.texte).toBe('Alice Martin absent, nuit du lundi 9 novembre');
+		expect(reperesDe(semaine('2026-11-06'), { ...d, remplacements: [{ ...absent, moi: 'cede' as const }] }, 'moi').find((x) => x.genre === 'remplacement')!.texte).toBe('je suis indisponible, nuit du lundi 9 novembre');
+		expect(reperesDe(semaine('2026-11-06'), { ...d, remplacements: [{ ...absent, moi: null }] }, 'equipes').find((x) => x.genre === 'remplacement')!.texte).toBe('Alice Martin indisponible, nuit du lundi 9 novembre');
 	});
 
 	it('un remplacement court : sa seule plage, « de 20 h à 22 h »', () => {

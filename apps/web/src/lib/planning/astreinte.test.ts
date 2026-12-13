@@ -73,10 +73,10 @@ describe('remplacements courts sur la plaque', () => {
 		expect(remplacantsCourts(a, apresMinuit, '2026-11-13T00:02')).toEqual(['Remplacé par Marc Petit de 0 h 15 à 2 h 15']);
 	});
 
-	it('parti sans remplaçant, accordé par un chef : « Absent », même sur une garde entière, sans le motif', () => {
+	it('parti sans remplaçant, accordé par un chef : « Indisponible » (épicène), même sur une garde entière, sans le motif', () => {
 		const a = { debut: '2026-11-06T18:00', fin: '2026-11-13T18:00' };
 		const nuit = { debut: '2026-11-09T18:00', fin: '2026-11-10T06:00', remplacant: '', moi: 'cede' as const, absent: true };
-		expect(remplacantsCourts(a, [nuit], '2026-11-08T10:00')).toEqual(['Absent nuit du lundi 9 novembre']);
-		expect(remplacantsCourts(a, [nuit], '2026-11-09T19:10')).toEqual(['Absent de 18 h à 6 h']);
+		expect(remplacantsCourts(a, [nuit], '2026-11-08T10:00')).toEqual(['Indisponible nuit du lundi 9 novembre']);
+		expect(remplacantsCourts(a, [nuit], '2026-11-09T19:10')).toEqual(['Indisponible de 18 h à 6 h']);
 	});
 });

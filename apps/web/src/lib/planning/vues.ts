@@ -23,7 +23,7 @@ const estNuit = (p: PeriodePlanning) => p.fin <= `${lendemain(p.debut.slice(0, 1
 
 function texteRemplacement(r: Remplacement, avecQuand: boolean): string {
 	const quand = avecQuand ? `, ${r.creneau ? texteCreneau(r) : texteTranche(r)}` : '';
-	if (r.absent) return r.moi === 'cede' ? `je suis absent${quand}` : `${r.titulaire} absent${quand}`;
+	if (r.absent) return r.moi === 'cede' ? `je suis indisponible${quand}` : `${r.titulaire} indisponible${quand}`;
 	if (r.moi === 'cede') return `${r.remplacant} me remplace${quand}`;
 	if (r.moi === 'prend') return `je remplace ${r.titulaire}${quand}`;
 	return `${r.remplacant} remplace ${r.titulaire}${quand}`;

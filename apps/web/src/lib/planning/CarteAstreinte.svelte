@@ -8,7 +8,7 @@
 	// À l'Accueil (`compacte`) : le grand compte à rebours, ou l'heure de la relève, et les gestes dans une bande en dessous.
 	// Au Planning : condensée, pour laisser le calendrier en haut. Les mêmes gestes au téléphone et à l'ordinateur.
 	// `priseOuverte` : la fenêtre de la relève, calculée sur le serveur.
-	// `remplacants` : qui me remplace quelques heures dans cette astreinte (« Remplacé par Marc Petit de 20 h à 22 h », « Absent de 20 h à 22 h »).
+	// `remplacants` : qui me remplace quelques heures dans cette astreinte (« Remplacé par Marc Petit de 20 h à 22 h », « Indisponible de 20 h à 22 h »).
 	// `renforts` : mes renforts confirmés à venir, dits par leurs heures (décision 0052).
 	let { a, maintenant, compacte = false, priseOuverte = false, remplacants = [], renforts = [] }: { a: Astreinte; maintenant: string; compacte?: boolean; priseOuverte?: boolean; remplacants?: string[]; renforts?: string[] } = $props();
 

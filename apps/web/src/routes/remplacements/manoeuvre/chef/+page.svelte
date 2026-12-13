@@ -34,7 +34,7 @@
 			<input type="hidden" name="sens" value={data.sens} />
 			<p class="chef-quoi">« {data.choisie.theme} », {momentLong(data.choisie.debut)}</p>
 			{#if data.sens === 'quitter'}
-				<p>Vous êtes convoqué. Si un chef accepte, vous ne l’êtes plus{data.choisie.tous ? ' et vous êtes noté absent' : ''}.</p>
+				<p>{data.choisie.tous ? 'Vous êtes convoqué avec tout le centre. Si un chef accepte, vous êtes noté absent.' : 'Vous êtes convoqué. Si un chef accepte, vous ne l’êtes plus.'}</p>
 				<ChoixMotif />
 			{:else}
 				<p>Vous n’êtes pas convoqué. Si un chef accepte, vous l’êtes, et vous êtes noté présent.</p>

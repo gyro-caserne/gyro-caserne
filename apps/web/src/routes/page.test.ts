@@ -206,9 +206,9 @@ describe('accueil', () => {
 			expect(accueil(carte({ enCours: true }), '2026-11-21T10:00')).not.toContain('Remplacé par');
 		});
 
-		it('un départ accordé sans remplaçant : « Absent » sur la plaque, sans le motif', () => {
+		it('un départ accordé sans remplaçant : « Indisponible » sur la plaque, sans le motif', () => {
 			const courtsCedes = [{ debut: '2026-11-21T18:00', fin: '2026-11-22T06:00', remplacant: '', absent: true }];
-			expect(texte(accueil(carte({ enCours: true, courtsCedes }), '2026-11-21T10:00'))).toContain('Absent de 18 h à 6 h');
+			expect(texte(accueil(carte({ enCours: true, courtsCedes }), '2026-11-21T10:00'))).toContain('Indisponible de 18 h à 6 h');
 		});
 
 		it('mes renforts confirmés : « En renfort » sur la plaque, à venir (compte à rebours), en cours, ou la semaine d’une autre équipe', () => {

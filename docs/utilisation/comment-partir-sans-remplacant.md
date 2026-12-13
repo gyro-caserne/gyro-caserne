@@ -9,7 +9,7 @@ Si personne ne peut vous remplacer, un chef peut accepter que vous partiez sans 
 
 Le chef de garde de votre équipe, le chef de centre et l'adjoint sont prévenus. Le premier qui répond décide. Jusque-là, vous restez prévu, même si la garde a commencé. Tant qu'aucun chef n'a répondu, vous pouvez annuler.
 
-Si un chef accepte, vous n'êtes plus prévu à partir de ce moment : le planning dit « Absent », sans le motif. Mettez à jour votre disponibilité dans l'appli du SDIS.
+Si un chef accepte, vous n'êtes plus prévu à partir de ce moment : le planning dit « Indisponible », sans le motif. Mettez à jour votre disponibilité dans l'appli du SDIS.
 
 Le motif n'est vu que par vous et les chefs.
 

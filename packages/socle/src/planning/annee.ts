@@ -210,7 +210,7 @@ async function demandesDeSemaines(base: Base, semaines: SemaineCalculee[]) {
 			if (dedans.length === 0) return [];
 			const quand = texteDemande(dedans, d.creneau === 1 || d.periodesDemandees !== null);
 			// Un départ sans remplaçant se dit sans son motif.
-			const qui = d.auChef === 'partir' ? (d.etat === 'conclue' ? `${d.demandeur} absent` : `${d.demandeur} part sans remplaçant (à trancher)`) : d.etat === 'conclue' ? (d.genre === 'echange' ? `${d.demandeur} échange avec ${d.remplacant}` : `${d.demandeur} remplacé par ${d.remplacant}`) : d.remplacantId !== null ? `${d.demandeur} remplacé par ${d.remplacant} (à valider)` : `${d.demandeur} cherche un remplaçant`;
+			const qui = d.auChef === 'partir' ? (d.etat === 'conclue' ? `${d.demandeur} indisponible` : `${d.demandeur} part sans remplaçant (à trancher)`) : d.etat === 'conclue' ? (d.genre === 'echange' ? `${d.demandeur} échange avec ${d.remplacant}` : `${d.demandeur} remplacé par ${d.remplacant}`) : d.remplacantId !== null ? `${d.demandeur} remplacé par ${d.remplacant} (à valider)` : `${d.demandeur} cherche un remplaçant`;
 			return [{ semaine: s.debut, quand, texte: `${quand[0]!.toUpperCase()}${quand.slice(1)} : ${qui}`, conclu: d.etat === 'conclue', personnes: d.remplacantId !== null ? [d.demandeurId, d.remplacantId] : [d.demandeurId] }];
 		});
 	});

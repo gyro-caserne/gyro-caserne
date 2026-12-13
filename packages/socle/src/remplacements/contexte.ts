@@ -35,7 +35,8 @@ export async function lireContexte(base: Base, maintenant: string, reglage: Regl
 		base
 			.select()
 			.from(demandeRemplacement)
-			.where(and(inArray(demandeRemplacement.etat, [...EN_COURS]), gte(demandeRemplacement.debut, ajouterJours(aujourdhui, -8)))),
+			// Un départ sans remplaçant peut courir sur des semaines : lu tant que sa dernière période n'est pas finie.
+			.where(and(inArray(demandeRemplacement.etat, [...EN_COURS]), or(gte(demandeRemplacement.debut, ajouterJours(aujourdhui, -8)), sql`(${demandeRemplacement.auChef} = 'partir' and json_extract(${demandeRemplacement.periodes}, '$[#-1].fin') >= ${aujourdhui})`))),
 		lecturesAgents(base, aujourdhui)[0],
 		base
 			.select({ personneId: aptitudeAgent.personneId, aptitudeId: aptitudeAgent.aptitudeId, obtenueLe: aptitudeAgent.obtenueLe, expireLe: aptitudeAgent.expireLe, nom: aptitude.nom, controlee: aptitude.controlee, ordre: aptitude.ordre })

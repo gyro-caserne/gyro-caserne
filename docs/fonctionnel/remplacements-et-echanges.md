@@ -129,15 +129,16 @@ Décision [0058](../decisions/0058-demandes-au-chef.md). Pour qu'un départ ne f
 - **Motif** toujours demandé, dans une liste (« Malade », « Imprévu professionnel », « Imprévu familial », « Autre »), avec une précision facultative. Vu du seul agent et des chefs qui tranchent ; jamais au planning, sur la plaque ni dans l'agenda.
 - **Qui tranche** : le chef de garde de l'équipe sur la période (s'il n'est pas le demandeur), le chef de centre et l'adjoint, tous prévenus (cloche, compteur « à traiter », onglet « À valider »). Le premier qui répond tranche, les autres lisent « Déjà traité par X ».
 - **Jusqu'à l'accord**, l'agent reste prévu : planning, composition et armement inchangés. Une garde commencée sans réponse : la demande reste ouverte jusqu'à sa fin, puis expire (l'agent est prévenu). Un accord en cours de période vaut à partir de ce moment.
-- **Accord** : l'agent sort de la composition, le planning et la plaque disent « Absent », l'armement de ces gardes est recalculé et l'alerte « Garde non armée » part si besoin. **Refus** : l'agent reste prévu et en est prévenu, avec le mot du chef s'il en laisse un ; ses heures peuvent de nouveau se demander. L'agent **annule** tant qu'aucun chef n'a répondu ; les chefs le savent.
+- **Accord** : l'agent sort de la composition, le planning et la plaque disent « Indisponible » (un mot qui vaut pour tous), l'armement de ces gardes est recalculé et l'alerte « Garde non armée » part si besoin. **Refus** : l'agent reste prévu et en est prévenu, avec le mot du chef s'il en laisse un ; ses heures peuvent de nouveau se demander. L'agent **annule** tant qu'aucun chef n'a répondu ; les chefs le savent.
 
-Exemple : Julie, malade, ne trouve personne pour sa nuit du mardi. Elle demande à partir sans remplaçant, motif « Malade ». À 21 h, la nuit a commencé ; le chef de garde accepte. Julie est absente à partir de 21 h, le planning dit « Julie Martin absent », et le chef de centre reçoit « Garde non armée » si le témoin ne peut plus partir.
+Exemple : Julie, malade, ne trouve personne pour sa nuit du mardi. Elle demande à partir sans remplaçant, motif « Malade ». À 21 h, la nuit a commencé ; le chef de garde accepte. Julie n’est plus prévue à partir de 21 h, le planning dit « Julie Martin indisponible », et le chef de centre reçoit « Garde non armée » si le témoin ne peut plus partir.
 
 ## Quitter ou rejoindre une manœuvre
 
 - **Quitter** une manœuvre où l'on est convoqué : motif demandé. **Rejoindre** une manœuvre où l'on ne l'est pas : sans motif ; pas pour une manœuvre de tout le centre.
 - **Entrées** : « Quitter ou rejoindre une manœuvre » dans le choix de « Me faire remplacer » (mes manœuvres, puis les autres), et « Ne pas venir » sous la prochaine manœuvre du Planning, à côté de « Échanger ma place ».
 - **Qui tranche** : le chef de garde de l'équipe convoquée (la sienne s'il quitte, la première convoquée s'il rejoint), le chef de centre et l'adjoint ; pour une manœuvre de tout le centre, le chef de centre et l'adjoint seuls.
+- **Tout le centre** : on ne la quitte qu'une fois annoncée sur « Le centre » (deux semaines avant), pour y être noté absent ; une seule fois.
 - **Accord** : quitter retire l'agent des convoqués (la manœuvre, sa publication et l'agenda suivent, sa réponse s'efface) ; rejoindre l'ajoute, noté présent. Une manœuvre de tout le centre garde tout le monde : celui qui la quitte y est noté absent. La demande expire au début de la manœuvre.
 
 ## Ce que la fonction ne fait pas

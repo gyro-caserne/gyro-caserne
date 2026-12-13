@@ -40,7 +40,7 @@ export function requeteCourtsCedes(base: Base, personneId: number, jour: string,
 			and(
 				eq(demandeRemplacement.demandeurId, personneId),
 				eq(demandeRemplacement.etat, 'conclue'),
-				or(and(eq(demandeRemplacement.court, 1), gte(demandeRemplacement.debut, `${veille}T21:00`)), and(or(eq(demandeRemplacement.creneau, 1), eq(demandeRemplacement.auChef, 'partir')), gte(demandeRemplacement.debut, ajouterJours(jour, -8)))),
+				or(and(eq(demandeRemplacement.court, 1), gte(demandeRemplacement.debut, `${veille}T21:00`)), and(eq(demandeRemplacement.creneau, 1), gte(demandeRemplacement.debut, ajouterJours(jour, -8))), and(eq(demandeRemplacement.auChef, 'partir'), sql`json_extract(${demandeRemplacement.periodes}, '$[#-1].fin') >= ${jour}`)),
 				lte(demandeRemplacement.debut, `${jour}T23:59`)
 			)
 		);
