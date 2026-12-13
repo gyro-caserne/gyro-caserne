@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { chargerPdfjs } from './pdfjs.ts';
 import { reduirePhoto } from './reduire-photo.ts';
 
 const RIEN = { pages: null, apercu: null };
@@ -27,8 +28,7 @@ async function lire(fichier: File, suivre: (tache: { destroy: () => Promise<void
 	let tache;
 	let document_;
 	try {
-		const [pdfjs, travailleur] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-		pdfjs.GlobalWorkerOptions.workerSrc = travailleur.default;
+		const pdfjs = await chargerPdfjs();
 		tache = pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) });
 		suivre(tache);
 		document_ = await tache.promise;
