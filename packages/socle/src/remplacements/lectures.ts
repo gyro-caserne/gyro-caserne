@@ -4,10 +4,11 @@ import type { Base } from '../base.ts';
 import { ajouterJours, exigerDateHeure } from '../dates.ts';
 import type { Acteur } from '../droits.ts';
 import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
-import type { EtatDemande, GenreDemande } from '../listes.ts';
+import type { AuChef, EtatDemande, GenreDemande } from '../listes.ts';
 import type { Periode, Reglage } from '../planning/calendrier.ts';
 import { avisRemplacement, demandeRemplacement, destinataireRemplacement, manoeuvre, personne } from '../schema.ts';
-import { aCouvrir, parHeures, bandesDe, candidats, debutsCourts, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, valideurs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
+import { aCouvrir, parHeures, bandesDe, candidats, debutsCourts, decideurs, disponible, disponibles, EN_COURS, exigerCreneau, libresSur, lireContexte, manque, morceaux, periodesDe, peutRemplacer, requeteChefs, type Chef, type Contexte, type LigneDemande } from './contexte.ts';
+import { finAuChef, texteAuChef } from './au-chef.ts';
 import { partiesDe } from './partage.ts';
 import { texteDemande } from './tranches.ts';
 
@@ -21,6 +22,9 @@ export type Partage = { demandees: Periode[]; parties: { id: number; periodes: P
 export type VueDemande = {
 	id: number;
 	genre: GenreDemande;
+	// Une demande au chef, sans remplaçant (décision 0058), et son motif : vu du seul demandeur et des chefs qui tranchent.
+	auChef: AuChef | null;
+	raison: string | null;
 	// Remplacement court : 2 ou 3 h, conclu dès l'acceptation.
 	court: boolean;
 	// Sur un créneau : début et fin libres, le circuit de la garde entière.
@@ -66,9 +70,10 @@ type Lu = { personnes: Qui[]; manoeuvres: { id: number; theme: string; debut: st
 function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte | null, maintenant: string, detail = false): VueDemande {
 	const qui = (id: number | null) => (id === null ? null : (lu.personnes.find((p) => p.id === id) ?? inconnu(id)));
 	const m = (id: number | null) => lu.manoeuvres.find((x) => x.id === id) ?? null;
-	const avenir = d.debut > maintenant;
+	// Un départ se tranche jusqu'à la fin de sa période.
+	const avenir = (d.auChef === null ? d.debut : finAuChef(d)) > maintenant;
 	const recue = lu.destinataires.some((x) => x.demandeId === d.id && x.personneId === moi && x.refuseLe === null);
-	const estValideur = valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId).includes(moi);
+	const estValideur = decideurs(chefs, d).includes(moi);
 	// Un non-opérationnel (stagiaire, inapte temporaire) ne se voit rien proposer, même une demande reçue avant.
 	const pourMoi = d.etat === 'attente' && avenir && recue && d.demandeurId !== moi && (d.cibleId === null || d.cibleId === moi) && (ctx === null || peutRemplacer(ctx, moi));
 	const periodes = periodesDe(d.periodes);
@@ -76,7 +81,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	const man = m(d.manoeuvreId);
 	const manCible = m(d.manoeuvreCibleId);
 	const texte =
-		d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes.length > 0 || d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees), parHeures(d));
+		d.auChef !== null ? texteAuChef(d, man?.theme ?? null) : d.genre === 'manoeuvre' ? `manœuvre « ${man?.theme ?? ''} » contre « ${manCible?.theme ?? ''} »` : d.genre === 'echange' ? `${texteDemande(periodes)} contre ${texteDemande(periodesCible)}` : texteDemande(periodes.length > 0 || d.periodesDemandees === null ? periodes : periodesDe(d.periodesDemandees), parHeures(d));
 	let manquePourMoi: string[] = [];
 	if (pourMoi && ctx && d.genre !== 'manoeuvre') {
 		manquePourMoi = manque(ctx, d.demandeurId, moi, d.debut.slice(0, 10));
@@ -88,7 +93,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	let partage: Partage | null = null;
 	let toutPourMoi = true;
 	let partageable = false;
-	if (ctx && d.genre === 'remplacement' && d.court !== 1 && d.origineId === null) {
+	if (ctx && d.genre === 'remplacement' && d.auChef === null && d.court !== 1 && d.origineId === null) {
 		const reste = d.etat === 'attente' ? periodes : [];
 		const aPrendre = reste.filter((p) => p.debut > maintenant);
 		const libresPourMoi = detail && pourMoi && aPrendre.length > 0 ? libresSur(ctx, moi, aPrendre, d.id) : [];
@@ -108,6 +113,8 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 	return {
 		id: d.id,
 		genre: d.genre,
+		auChef: d.auChef,
+		raison: d.demandeurId === moi || estValideur ? d.raison : null,
 		court: d.court === 1,
 		creneau: d.creneau === 1,
 		etat: d.etat,
@@ -137,7 +144,7 @@ function vue(d: LigneDemande, moi: number, lu: Lu, chefs: Chef[], ctx: Contexte 
 			prendrePartie: partageable,
 			refuser: pourMoi,
 			ouvrir: avenir && d.demandeurId === moi && d.genre === 'remplacement' && (d.cibleId !== null || d.choisis !== null) && ['attente', 'refusee'].includes(d.etat),
-			annuler: avenir && enCours && !pleine && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
+			annuler: d.auChef !== null ? avenir && d.demandeurId === moi && d.etat === 'a_valider' : avenir && enCours && !pleine && !((d.genre === 'manoeuvre' || d.court === 1) && d.etat === 'conclue') && ((d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat)) || estValideur),
 			desister: avenir && d.remplacantId === moi && d.genre !== 'manoeuvre' && ['a_valider', 'conclue'].includes(d.etat),
 			valider: avenir && estValideur && d.etat === 'a_valider',
 			// Court conclu : le demandeur, ou le chef si une aptitude manque, refuse le remplaçant avant le début.
@@ -233,7 +240,7 @@ export async function demandeVue(base: Base, acteur: Acteur, id: number, mainten
 	const d = lignes[0];
 	if (!d) throw new DonneeInvalide('Demande introuvable');
 	// Un destinataire qui n'a pas pris la demande la voit tant qu'elle attend ; ensuite, il n'en voit que l'issue.
-	const partie = d.demandeurId === moi || d.remplacantId === moi || d.cibleId === moi || valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).includes(moi);
+	const partie = d.demandeurId === moi || d.remplacantId === moi || d.cibleId === moi || decideurs(ctx.chefs, d).includes(moi);
 	const destinataire = destinataires.find((x) => x.personneId === moi);
 	if (!partie && destinataire && d.etat !== 'attente') return { reduite: reduite(d, personnes) };
 	if (!partie && (destinataire?.refuseLe !== null || d.etat !== 'attente')) throw new RefusDroit('DEMANDER_REMPLACEMENT', { type: 'centre' }, 'Cette demande ne vous concerne pas.');
@@ -247,9 +254,13 @@ export async function demandeVue(base: Base, acteur: Acteur, id: number, mainten
 		refuses: choisie ? destinataires.filter((x) => x.refuseLe !== null).map((x) => x.personneId) : [],
 		autresLibres: choisie ? disponibles(ctx, d.demandeurId, aCouvrir(ctx, d), d.id).filter((a) => !deja.has(a.id)).length : 0,
 		recue: d.cibleId === null ? destinataires.filter((x) => x.refuseLe === null).length : null,
-		valideurs: valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).map((x) => personnes.find((p) => p.id === x) ?? inconnu(x))
+		valideurs: decideurs(ctx.chefs, d).map((x) => personnes.find((p) => p.id === x) ?? inconnu(x))
 	};
 }
+
+// Un départ sans remplaçant pas encore fini : il se tranche jusqu'à la fin de sa période.
+const departEnCours = (maintenant: string) => sql`(${demandeRemplacement.auChef} = 'partir' and json_extract(${demandeRemplacement.periodes}, '$[#-1].fin') > ${maintenant.slice(0, 16)})`;
+export const TITRES_AU_CHEF: Record<AuChef, string> = { partir: 'Partir sans remplaçant', quitter: 'Quitter une manœuvre', rejoindre: 'Rejoindre une manœuvre' };
 
 // À valider, ou à revoir : un court conclu à qui une aptitude manque (le chef peut refuser jusqu'au début).
 const aRevoir = or(eq(demandeRemplacement.etat, 'a_valider'), and(eq(demandeRemplacement.court, 1), eq(demandeRemplacement.etat, 'conclue'), isNotNull(demandeRemplacement.manque)));
@@ -264,7 +275,7 @@ export async function remplacementsAValider(base: Base, acteur: Acteur, maintena
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	if (acteur.type !== 'personne') return [];
 	const [demandes, chefs, personnes] = await base.batch([
-		base.select().from(demandeRemplacement).where(and(aRevoir, gt(demandeRemplacement.debut, maintenant.slice(0, 16)))),
+		base.select().from(demandeRemplacement).where(and(aRevoir, or(gt(demandeRemplacement.debut, maintenant.slice(0, 16)), departEnCours(maintenant)))),
 		requeteChefs(base, aujourdhui),
 		base
 			.select({ id: personne.id, prenom: personne.prenom, nom: personne.nom })
@@ -285,12 +296,14 @@ export async function remplacementsAValider(base: Base, acteur: Acteur, maintena
 		return p ? `${p.prenom} ${p.nom}` : '';
 	};
 	return demandes
-		.filter((d) => valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId).includes(acteur.id))
+		.filter((d) => decideurs(chefs, d).includes(acteur.id))
 		.map((d) => ({
 			id: d.id,
 			equipeId: d.equipeId,
 			texte:
-				d.court === 1
+				d.auChef !== null
+					? `${TITRES_AU_CHEF[d.auChef]}, ${nom(d.demandeurId)}${d.auChef === 'partir' ? `, ${texteAuChef(d)}` : ''}`
+					: d.court === 1
 					? `Remplacement court, ${nom(d.demandeurId)}, ${texteDemande(periodesDe(d.periodes))}, il manque ${(JSON.parse(d.manque ?? '[]') as string[]).join(', ')} à ${nom(d.remplacantId)}`
 					: `Remplacement à valider, ${nom(d.demandeurId)}, ${texteDemande(periodesDe(d.periodes), d.creneau === 1)}`
 		}));

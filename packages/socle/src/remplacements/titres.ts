@@ -14,3 +14,13 @@ export const TITRES_AVIS: Record<AvisRemplacement, string> = {
 	relance: 'Toujours sans remplaçant',
 	informe: 'Remplacement conclu'
 };
+
+// Une demande au chef, sans remplaçant (décision 0058) : ses avis disent ce qu'elle est. Les autres gardent leur titre.
+export const TITRES_AVIS_AU_CHEF: Partial<Record<AvisRemplacement, string>> = {
+	a_valider: 'Demande au chef',
+	validee: 'Demande acceptée',
+	refus_chef: 'Demande refusée',
+	expiree: 'Demande expirée',
+	annulee: 'Demande annulée'
+};
+export const titreAvis = (quoi: AvisRemplacement, auChef: string | null) => (auChef !== null ? TITRES_AVIS_AU_CHEF[quoi] : undefined) ?? TITRES_AVIS[quoi];

@@ -176,6 +176,8 @@ function astreintesSur(ctx: Contexte, id: number, p: Periode): Periode[] {
 // Qui cède et qui prend quoi dans une demande : le demandeur cède dès qu'il demande ; le remplaçant prend une fois qu'il a accepté.
 // Échange : le collègue cède les siennes et le demandeur les prend, une fois accepté.
 export function engagements(d: LigneDemande): { personneId: number; periode: Periode; prend: boolean }[] {
+	// Une demande au chef refusée est close : ses heures se redemandent.
+	if (d.auChef !== null && d.etat === 'refusee') return [];
 	const liste = periodesDe(d.periodes).map((periode) => ({ personneId: d.demandeurId, periode, prend: false }));
 	if (d.remplacantId === null || d.etat === 'attente' || d.etat === 'refusee') return liste;
 	liste.push(...periodesDe(d.periodes).map((periode) => ({ personneId: d.remplacantId!, periode, prend: true })));
@@ -268,6 +270,14 @@ export function valideurs(chefs: Chef[], equipeId: number | null, demandeurId: n
 	const deLEquipe = ids((c) => c.systeme === 'chef_equipe' && c.equipeId === equipeId);
 	return deLEquipe.length > 0 ? deLEquipe : ids((c) => c.systeme === 'chef_centre' || c.systeme === 'chef_centre_adjoint');
 }
+
+// Qui tranche une demande au chef (partir, quitter ou rejoindre une manœuvre) : le chef de garde de l'équipe, le chef de centre
+// et l'adjoint, ensemble, jamais le demandeur. Les autres demandes : valideurs().
+export function quiTranche(chefs: Chef[], d: { equipeId: number | null; demandeurId: number }): number[] {
+	return [...new Set(chefs.filter((c) => c.personneId !== d.demandeurId && ((c.systeme === 'chef_equipe' && c.equipeId === d.equipeId) || c.systeme === 'chef_centre' || c.systeme === 'chef_centre_adjoint')).map((c) => c.personneId))];
+}
+// Qui tranche ou valide cette demande.
+export const decideurs = (chefs: Chef[], d: { auChef: string | null; equipeId: number | null; demandeurId: number; remplacantId: number | null }) => (d.auChef ? quiTranche(chefs, d) : valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId));
 
 // Les tranches d'astreinte de la personne dans les douze semaines à venir, par semaine ; `prise` : déjà dans une demande en cours.
 export function mesTranches(ctx: Contexte, id: number): { semaine: string; equipeId: number; tranches: (Periode & { prise: boolean })[] }[] {

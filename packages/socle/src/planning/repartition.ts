@@ -214,8 +214,8 @@ export async function eteAPreparer(base: Base, acteur: Acteur, annee: number, ma
 			if (!s) continue;
 			const ecarts = lu.plages.filter((x) => dansLaSemaine(s, x));
 			const heures = heuresDe(s, equipeLe(lu.affectationsDe(r.titulaireId), s.debut), r.titulaireId, ecarts);
-			if (!heures.some((h) => chevauche(h, r))) conflits.push(`${quand} : ${r.titulaire} est remplacé par ${r.remplacant}, mais n’est plus d’astreinte`);
-			else if (enVacances(lu.vacances, r.remplacantId, r)) conflits.push(`${quand} : ${r.remplacant} remplace ${r.titulaire}, mais est en vacances`);
+			if (!heures.some((h) => chevauche(h, r))) conflits.push(`${quand} : ${r.absent ? `${r.titulaire} est absent` : `${r.titulaire} est remplacé par ${r.remplacant}`}, mais n’est plus d’astreinte`);
+			else if (r.remplacantId !== null && enVacances(lu.vacances, r.remplacantId, r)) conflits.push(`${quand} : ${r.remplacant} remplace ${r.titulaire}, mais est en vacances`);
 		}
 	}
 	// Un agent en vacances qui se retrouve présent (équipe changée, vacances données après la proposition).

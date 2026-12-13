@@ -13,10 +13,11 @@ import type { Convocation } from '../murs.ts';
 import { convoque, equipeLe } from '../planning/annee.ts';
 import { anneePlanning, demandeRemplacement, destinataireRemplacement, manoeuvre, personne, publication, reponseEvenement } from '../schema.ts';
 import { avis } from './avis.ts';
-import { aCouvrir, parHeures, astreintesDe, disponible, disponibles, exigerCreneau, libresEnPartie, libresSur, lireContexte, manque, mesTranches, morceaux, periodesDe, exigerRemplacants, peutRemplacer, sansEngagement, tranchesDuJour, valideurs, type Contexte, type LigneDemande } from './contexte.ts';
+import { aCouvrir, parHeures, astreintesDe, disponible, disponibles, exigerCreneau, libresEnPartie, libresSur, lireContexte, manque, mesTranches, morceaux, periodesDe, exigerRemplacants, peutRemplacer, quiTranche, sansEngagement, tranchesDuJour, valideurs, type Contexte, type LigneDemande } from './contexte.ts';
 import { fermerOrigines, libererPartie, prendre } from './partage.ts';
 import { heure, texteDemande } from './tranches.ts';
 import { texteDurees } from './court.ts';
+import { accorder, ecrituresRefus, exigerQuiTranche, finAuChef } from './au-chef.ts';
 
 // Les gestes d'une demande de remplacement ou d'échange. Chaque écriture vérifie l'état attendu : deux gestes simultanés
 // ne s'appliquent jamais tous les deux (une seule acceptation d'une demande ouverte).
@@ -48,7 +49,7 @@ export const nomDe = (ctx: Contexte, id: number | null) => {
 };
 
 // Les périodes demandées doivent être des tranches à venir de son astreinte, libres de toute autre demande.
-function exigerTranches(ctx: Contexte, id: number, periodes: Periode[]): Periode[] {
+export function exigerTranches(ctx: Contexte, id: number, periodes: Periode[]): Periode[] {
 	if (!Array.isArray(periodes) || periodes.length === 0) throw new DonneeInvalide('Choisissez au moins une période');
 	if (periodes.length > PERIODES_MAX) throw new DonneeInvalide('Trop de périodes');
 	const siennes = mesTranches(ctx, id).flatMap((s) => s.tranches);
@@ -144,20 +145,31 @@ async function envoyerRemplacement(base: Base, ctx: Contexte, moi: number, d: { 
 	return lignes[0]!.id;
 }
 
-// Un remplacement court : une des durées du centre (2 ou 3 h par défaut) dans une tranche de son astreinte du jour, début au quart d'heure,
-// à venir. Ouvert à tous les disponibles, ou à des collègues libres choisis.
-export async function demanderRemplacementCourt(base: Base, acteur: Acteur, d: { debut: string; duree: number; mot?: string | null } & Pour, maintenant: string, reglage: Reglage): Promise<number> {
-	const moi = await exigerDemander(base, acteur, maintenant);
-	if (typeof d.debut !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45)$/.test(d.debut) || Number.isNaN(Date.parse(`${d.debut}:00Z`))) throw new DonneeInvalide('Début au quart d’heure');
-	if (d.debut <= maintenant.slice(0, 16)) throw new DonneeInvalide('Début déjà passé');
-	if (!existeAParis(d.debut)) throw new DonneeInvalide('Cette heure n’existe pas cette nuit-là (passage à l’heure d’été)');
-	const ctx = await lireContexte(base, maintenant, reglage, true);
+export function exigerDebutCourt(debut: unknown, maintenant: string): asserts debut is string {
+	if (typeof debut !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45)$/.test(debut) || Number.isNaN(Date.parse(`${debut}:00Z`))) throw new DonneeInvalide('Début au quart d’heure');
+	if (debut <= maintenant.slice(0, 16)) throw new DonneeInvalide('Début déjà passé');
+	if (!existeAParis(debut)) throw new DonneeInvalide('Cette heure n’existe pas cette nuit-là (passage à l’heure d’été)');
+}
+
+// Une plage de quelques heures (une des durées du centre) dans une tranche de son astreinte du jour, libre de toute demande.
+// Le contexte est lu avec les durées du remplacement court.
+export function exigerPlageCourte(ctx: Contexte, moi: number, d: { debut: string; duree: number }): Periode {
 	if (!ctx.durees.includes(d.duree)) throw new DonneeInvalide(`Durée de ${texteDurees(ctx.durees)}`);
 	const plage = { debut: d.debut, fin: new Date(Date.parse(`${d.debut}:00Z`) + d.duree * 3_600_000).toISOString().slice(0, 16) };
 	const tranche = tranchesDuJour(ctx, moi).find((t) => t.debut <= plage.debut && plage.debut < t.fin);
 	if (!tranche) throw new DonneeInvalide('La plage doit tenir dans votre astreinte du jour');
 	if (plage.fin > tranche.fin) throw new DonneeInvalide(`La plage doit finir à ${heure(tranche.fin)} au plus tard`);
 	if (!sansEngagement(ctx, moi, [plage])) throw new DonneeInvalide('Période déjà dans une demande');
+	return plage;
+}
+
+// Un remplacement court : une des durées du centre (2 ou 3 h par défaut) dans une tranche de son astreinte du jour, début au quart d'heure,
+// à venir. Ouvert à tous les disponibles, ou à des collègues libres choisis.
+export async function demanderRemplacementCourt(base: Base, acteur: Acteur, d: { debut: string; duree: number; mot?: string | null } & Pour, maintenant: string, reglage: Reglage): Promise<number> {
+	const moi = await exigerDemander(base, acteur, maintenant);
+	exigerDebutCourt(d.debut, maintenant);
+	const ctx = await lireContexte(base, maintenant, reglage, true);
+	const plage = exigerPlageCourte(ctx, moi, d);
 	const mot = motDe(d.mot);
 	const { cibleId, choisis } = exigerPour(ctx, moi, d, [plage], new DonneeInvalide('Collègue indisponible sur ces heures'));
 	const destinataires = cibleId !== null ? [cibleId] : (choisis ?? disponibles(ctx, moi, [plage]).map((a) => a.id));
@@ -219,13 +231,13 @@ export async function proposerEchange(base: Base, acteur: Acteur, d: { periodes:
 }
 
 // Les manœuvres à venir, non annulées, d'une année publiée : les seules qui s'échangent. Un brouillon reste invisible des agents.
-const lireManoeuvres = (base: Base, maintenant: string) =>
+export const lireManoeuvres = (base: Base, maintenant: string) =>
 	base
 		.select({ id: manoeuvre.id, debut: manoeuvre.debut, theme: manoeuvre.theme, convoques: manoeuvre.convoques, publicationId: manoeuvre.publicationId })
 		.from(manoeuvre)
 		.innerJoin(anneePlanning, and(eq(anneePlanning.annee, sql`cast(substr(${manoeuvre.debut}, 1, 4) as integer)`), isNotNull(anneePlanning.publieeLe)))
 		.where(and(isNull(manoeuvre.annuleeLe), gt(manoeuvre.debut, maintenant.slice(0, 16))));
-type ManoeuvreLue = Awaited<ReturnType<typeof lireManoeuvres>>[number];
+export type ManoeuvreLue = Awaited<ReturnType<typeof lireManoeuvres>>[number];
 
 const convoqueA = (ctx: Contexte, m: ManoeuvreLue, id: number) => {
 	const c = JSON.parse(m.convoques) as Convocation;
@@ -603,6 +615,30 @@ export async function desister(base: Base, acteur: Acteur, id: number, maintenan
 	if (origine) await exigerTranchee(base, ctx, id, moi, maintenant, true);
 }
 
+// Une demande au chef encore à trancher, par l'un de ceux qui le peuvent. Un départ se tranche jusqu'à la fin de sa période.
+function exigerAuChefOuvert(ctx: Contexte, d: LigneDemande, moi: number, maintenant: string) {
+	exigerQuiTranche(ctx, d, moi);
+	if (d.etat !== 'a_valider') throw dejaTraitee(ctx, d.trancheePar);
+	if (finAuChef(d) <= maintenant.slice(0, 16)) throw new DonneeInvalide(d.auChef === 'partir' ? 'Période déjà finie' : 'Manœuvre déjà commencée');
+}
+
+// L'agent annule sa demande au chef tant qu'elle n'est pas tranchée ; les chefs le savent.
+async function annulerAuChef(base: Base, ctx: Contexte, d: LigneDemande, moi: number, maintenant: string) {
+	if (d.demandeurId !== moi) throw new DonneeInvalide('Seul l’agent annule sa demande. Refusez-la');
+	if (d.etat !== 'a_valider') throw dejaTraitee(ctx, d.trancheePar);
+	if (finAuChef(d) <= maintenant.slice(0, 16)) throw new DonneeInvalide('Période déjà finie');
+	const si = decidee(d.id, 'annulee', maintenant, moi);
+	await base.batch([
+		base
+			.update(demandeRemplacement)
+			.set({ etat: 'annulee', trancheePar: `personne:${moi}`, trancheeLe: maintenant })
+			.where(and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, 'a_valider'))),
+		journalDemandeSi(base, moi, 'annuler_au_chef', d.id, {}, maintenant, si),
+		...avis(base, quiTranche(ctx.chefs, d), d.id, 'annulee', `${nomDe(ctx, moi)} a annulé sa demande`, url(d.id), maintenant, si, 'remplacements', false, undefined, d.auChef)
+	]);
+	await exigerTranchee(base, ctx, d.id, moi, maintenant);
+}
+
 function exigerValideur(ctx: Contexte, d: LigneDemande, moi: number) {
 	if (!valideurs(ctx.chefs, d.equipeId, d.demandeurId, d.remplacantId).includes(moi)) throw new RefusDroit('VALIDER_REMPLACEMENT', d.equipeId === null ? { type: 'centre' } : { type: 'equipe', id: d.equipeId }, 'Réservé au chef de garde');
 }
@@ -611,6 +647,11 @@ export async function valider(base: Base, acteur: Acteur, id: number, maintenant
 	const moi = moiDe(acteur);
 	exigerDateHeure(maintenant, 'Date');
 	const { d, ctx } = await lireDemande(base, id, maintenant, reglage);
+	if (d.auChef !== null) {
+		exigerAuChefOuvert(ctx, d, moi, maintenant);
+		await accorder(base, ctx, d, moi, maintenant);
+		return exigerTranchee(base, ctx, id, moi, maintenant);
+	}
 	exigerValideur(ctx, d, moi);
 	if (d.etat !== 'a_valider') throw dejaTraitee(ctx, d.trancheePar);
 	if (commencee(d, maintenant)) throw new DonneeInvalide('Période déjà commencée');
@@ -633,6 +674,13 @@ export async function refuserValidation(base: Base, acteur: Acteur, id: number, 
 	const moi = moiDe(acteur);
 	exigerDateHeure(maintenant, 'Date');
 	const { d, ctx, destinataires, origine, destinatairesOrigine } = await lireDemande(base, id, maintenant, reglage);
+	if (d.auChef !== null) {
+		exigerAuChefOuvert(ctx, d, moi, maintenant);
+		const mot = motDe(motif);
+		const [man] = d.manoeuvreId === null ? [] : await base.select({ theme: manoeuvre.theme }).from(manoeuvre).where(eq(manoeuvre.id, d.manoeuvreId));
+		await base.batch(ecrituresRefus(base, ctx, d, moi, mot, man?.theme ?? null, maintenant));
+		return exigerTranchee(base, ctx, id, moi, maintenant);
+	}
 	exigerValideur(ctx, d, moi);
 	if (d.etat !== 'a_valider') throw dejaTraitee(ctx, d.trancheePar);
 	if (commencee(d, maintenant)) throw new DonneeInvalide('Période déjà commencée');
@@ -687,6 +735,7 @@ export async function annulerDemande(base: Base, acteur: Acteur, id: number, mai
 	const moi = moiDe(acteur);
 	exigerDateHeure(maintenant, 'Date');
 	const { d, ctx } = await lireDemande(base, id, maintenant, reglage);
+	if (d.auChef !== null) return annulerAuChef(base, ctx, d, moi, maintenant);
 	const parLeDemandeur = d.demandeurId === moi && ['attente', 'refusee'].includes(d.etat);
 	// Entièrement partagée : chaque partie prise s'annule à part.
 	if (d.etat === 'conclue' && d.remplacantId === null && d.genre === 'remplacement') throw new DonneeInvalide(d.demandeurId === moi ? 'Tout est pris. Demandez aux remplaçants de se désister' : 'Tout est pris. Annulez les parties une par une');
