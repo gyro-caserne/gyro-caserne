@@ -34,7 +34,7 @@ describe('Me faire remplacer : le choix', () => {
 			.slice(1)
 			.map((a) => [a.match(/href="([^"]+)"/)?.[1], a.match(/class="titre[^"]*">([^<]+)/)?.[1], a.match(/class="sous[^"]*">([^<]+)/)?.[1], a.match(/<span class="tuile[^"]*" aria-hidden="true"[\s\S]*?<path d="([^"]+)"/)?.[1]]);
 
-	it('d’astreinte aujourd’hui : cinq lignes, quelques heures en tête, le créneau après les gardes', () => {
+	it('d’astreinte aujourd’hui : sept lignes, quelques heures en tête, le créneau après les gardes, puis les demandes au chef', () => {
 		const html = choix(true);
 		expect(html).toMatch(/<h1[^>]*>Me faire remplacer<\/h1>/);
 		expect(lignes(html)).toEqual([
@@ -42,13 +42,15 @@ describe('Me faire remplacer : le choix', () => {
 			['/remplacements/demander?gardes', 'Une ou plusieurs gardes', 'Choisir la semaine, puis les jours', ICONES_ROLES.calendrier],
 			['/remplacements/creneau', 'Un créneau', 'Le début et la fin, dans une astreinte à venir', DESSINS.creneau],
 			['/remplacements/demander?mode=echange', 'Échanger avec un collègue', 'Sa garde contre la vôtre', DESSINS.remplacer],
-			['/remplacements/manoeuvre', 'Échanger ma place à une manœuvre', 'Votre place contre celle d’un collègue', ICONES_ROLES.casque]
+			['/remplacements/manoeuvre', 'Échanger ma place à une manœuvre', 'Votre place contre celle d’un collègue', ICONES_ROLES.casque],
+			['/remplacements/partir', 'Partir sans remplaçant', 'Personne n’est libre, un chef décide', DESSINS.sortir],
+			['/remplacements/manoeuvre/chef', 'Quitter ou rejoindre une manœuvre', 'Un chef décide', ICONES_ROLES.casque]
 		]);
 		expect(html.match(/class="lignes/g)).toHaveLength(1);
 		// Ni étapes, ni phrase d'introduction ; les icônes, à l'encre, sont décoratives : le texte porte le sens.
 		expect(html).not.toContain('Étape');
 		expect(html).not.toContain('class="phrase');
-		expect(html.match(/<span class="tuile[^"]*" aria-hidden="true"/g)).toHaveLength(5);
+		expect(html.match(/<span class="tuile[^"]*" aria-hidden="true"/g)).toHaveLength(7);
 		expect(html).toMatch(/href="\/remplacements"[^>]*>[\s\S]*?Remplacements/);
 	});
 
@@ -59,7 +61,25 @@ describe('Me faire remplacer : le choix', () => {
 	it('pas d’astreinte aujourd’hui : pas de « Quelques heures »', () => {
 		const html = choix(false);
 		expect(html).not.toContain('/remplacements/court');
-		expect(lignes(html).map((l) => l[1])).toEqual(['Une ou plusieurs gardes', 'Un créneau', 'Échanger avec un collègue', 'Échanger ma place à une manœuvre']);
+		expect(lignes(html).map((l) => l[1])).toEqual(['Une ou plusieurs gardes', 'Un créneau', 'Échanger avec un collègue', 'Échanger ma place à une manœuvre', 'Partir sans remplaçant', 'Quitter ou rejoindre une manœuvre']);
+	});
+});
+
+describe('Partir sans remplaçant : les gardes', () => {
+	it('deux étapes ; à la fin, le motif dans la liste et « Envoyer au chef », sans collègue à prévenir', () => {
+		const quand = page({ mode: 'partir' });
+		expect(quand).toMatch(/<h1[^>]*>Partir sans remplaçant<\/h1>/);
+		expect(quand).toContain('Étape 1 sur 2');
+		expect(quand).toMatch(/href="\/remplacements\/partir"[^>]*>[\s\S]*?Partir sans remplaçant/);
+		const html = page({ mode: 'partir', etape: 'verifier', semaine, choisies: [nuit] });
+		expect(html).toContain('Étape 2 sur 2');
+		expect(html).toContain('Vous demandez à partir sans remplaçant');
+		expect(html).toContain('Un chef doit accepter. Jusque-là, vous restez prévu.');
+		expect(html).toContain('<input type="hidden" name="mode" value="partir"');
+		expect(html).toMatch(/<input[^>]*name="raison"[^>]*required/);
+		expect(html).toContain('Envoyer au chef');
+		expect(html).not.toContain('name="pour"');
+		expect(html).not.toContain('Un mot pour');
 	});
 });
 

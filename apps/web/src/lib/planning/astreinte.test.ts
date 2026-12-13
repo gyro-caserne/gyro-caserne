@@ -58,18 +58,25 @@ describe('remplacements courts sur la plaque', () => {
 			r('2026-11-12T20:00', '2026-11-12T22:00', 'prend'),
 			r('2026-11-20T20:00', '2026-11-20T22:00')
 		];
-		expect(remplacantsCourts(a, liste, '2026-11-09T19:10')).toEqual(['Marc Petit de 20 h à 22 h', 'Marc Petit mardi 10 novembre, de 22 h à minuit']);
+		expect(remplacantsCourts(a, liste, '2026-11-09T19:10')).toEqual(['Remplacé par Marc Petit de 20 h à 22 h', 'Remplacé par Marc Petit mardi 10 novembre, de 22 h à minuit']);
 		expect(remplacantsCourts(a, [], '2026-11-09T19:10')).toEqual([]);
 	});
 	it('un créneau cédé s’y voit quelle que soit sa durée, dit par ses heures ; une garde entière toujours pas', () => {
 		const creneau = { ...r('2026-11-10T21:00', '2026-11-11T07:00'), creneau: true };
 		const garde = r('2026-11-10T18:00', '2026-11-11T06:00');
-		expect(remplacantsCourts(a, [creneau, garde], '2026-11-09T19:10')).toEqual(['Marc Petit du mardi 10 novembre, 21 h au mercredi 11 novembre, 7 h']);
-		expect(remplacantsCourts(a, [creneau, garde], '2026-11-10T19:10')).toEqual(['Marc Petit de 21 h à 7 h']);
+		expect(remplacantsCourts(a, [creneau, garde], '2026-11-09T19:10')).toEqual(['Remplacé par Marc Petit du mardi 10 novembre, 21 h au mercredi 11 novembre, 7 h']);
+		expect(remplacantsCourts(a, [creneau, garde], '2026-11-10T19:10')).toEqual(['Remplacé par Marc Petit de 21 h à 7 h']);
 	});
 	it('après minuit, la dernière nuit : la veille au soir avec son jour, puis l’heure seule', () => {
 		const apresMinuit = [r('2026-11-13T00:15', '2026-11-13T02:15')];
-		expect(remplacantsCourts(a, apresMinuit, '2026-11-12T23:30')).toEqual(['Marc Petit vendredi 13 novembre, de 0 h 15 à 2 h 15']);
-		expect(remplacantsCourts(a, apresMinuit, '2026-11-13T00:02')).toEqual(['Marc Petit de 0 h 15 à 2 h 15']);
+		expect(remplacantsCourts(a, apresMinuit, '2026-11-12T23:30')).toEqual(['Remplacé par Marc Petit vendredi 13 novembre, de 0 h 15 à 2 h 15']);
+		expect(remplacantsCourts(a, apresMinuit, '2026-11-13T00:02')).toEqual(['Remplacé par Marc Petit de 0 h 15 à 2 h 15']);
+	});
+
+	it('parti sans remplaçant, accordé par un chef : « Absent », même sur une garde entière, sans le motif', () => {
+		const a = { debut: '2026-11-06T18:00', fin: '2026-11-13T18:00' };
+		const nuit = { debut: '2026-11-09T18:00', fin: '2026-11-10T06:00', remplacant: '', moi: 'cede' as const, absent: true };
+		expect(remplacantsCourts(a, [nuit], '2026-11-08T10:00')).toEqual(['Absent nuit du lundi 9 novembre']);
+		expect(remplacantsCourts(a, [nuit], '2026-11-09T19:10')).toEqual(['Absent de 18 h à 6 h']);
 	});
 });

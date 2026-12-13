@@ -8,7 +8,8 @@ import { dansLaSemaine, finDeSemaine, jourLong } from './dates.ts';
 
 export type Mode = 'moi' | 'equipes';
 // `creneau` : un remplacement sur un créneau, dit par ses heures.
-export type Remplacement = { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: boolean };
+// `absent` : parti sans remplaçant, accordé par un chef (décision 0058), dit sans le motif.
+export type Remplacement = { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: boolean; absent?: boolean };
 // Un renfort « Je peux venir » confirmé (décision 0052) : `moi` s'il s'agit de moi.
 export type Renfort = { debut: string; fin: string; nom: string; moi: boolean };
 export type Donnees = { annee: number; feries: { date: string; nom: string }[]; vacances: Vacances[]; manoeuvres: { id: number; debut: string; theme: string; convoque: boolean }[]; remplacements: Remplacement[]; renforts?: Renfort[]; equipes?: { id: number; nom: string }[] };
@@ -22,6 +23,7 @@ const estNuit = (p: PeriodePlanning) => p.fin <= `${lendemain(p.debut.slice(0, 1
 
 function texteRemplacement(r: Remplacement, avecQuand: boolean): string {
 	const quand = avecQuand ? `, ${r.creneau ? texteCreneau(r) : texteTranche(r)}` : '';
+	if (r.absent) return r.moi === 'cede' ? `je suis absent${quand}` : `${r.titulaire} absent${quand}`;
 	if (r.moi === 'cede') return `${r.remplacant} me remplace${quand}`;
 	if (r.moi === 'prend') return `je remplace ${r.titulaire}${quand}`;
 	return `${r.remplacant} remplace ${r.titulaire}${quand}`;

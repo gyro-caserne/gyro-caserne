@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import centre from '$centre';
-import { demanderRemplacement, pourDemander, proposerEchange } from '@gyro-caserne/socle';
+import { demanderRemplacement, partirSansRemplacant, pourDemander, proposerEchange } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { cle, lireDestinataires, lirePeriodes, lirePour, type Etape } from '#lib/remplacements/guide.ts';
 import { ouRefus } from '#lib/server/planning.ts';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (acteur.type !== 'personne') redirect(303, '/remplacements');
 	const maintenant = maintenantParis().slice(0, 16);
 	const q = url.searchParams;
-	const mode = q.get('mode') === 'echange' ? ('echange' as const) : ('remplacement' as const);
+	const mode = q.get('mode') === 'echange' ? ('echange' as const) : q.get('mode') === 'partir' ? ('partir' as const) : ('remplacement' as const);
 	const avecId = entier(q.get('avec'));
 	const lu = await ouRefus(
 		pourDemander(locals.base, acteur, maintenant, centre.astreinte, { periodes: lirePeriodes(q.getAll('p')), echange: mode === 'echange', avec: mode === 'echange' ? avecId : null, periodesAvec: lirePeriodes(q.getAll('ps')) }),
@@ -47,7 +47,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// L'étape montrée : celle demandée, si les précédentes sont faites ; sinon la première qui manque. Le raccourci reste à « À qui ? ».
 	const demandee = aptes ? 'qui' : (q.get('etape') as Etape | null);
-	const ordre: Etape[] = mode === 'echange' ? ['quand', 'avec', 'sienne', 'verifier'] : ['quand', 'qui', 'verifier'];
+	const ordre: Etape[] = mode === 'echange' ? ['quand', 'avec', 'sienne', 'verifier'] : mode === 'partir' ? ['quand', 'verifier'] : ['quand', 'qui', 'verifier'];
 	const faite: Record<Etape, boolean> = { quand: choisies.length > 0, qui: pour !== null || choisis.length > 0, avec: lu.avec !== null, sienne: choisiesAvec.length > 0, verifier: false };
 	const index = Math.max(0, ordre.indexOf(demandee ?? 'quand'));
 	const manquante = ordre.slice(0, index).find((e) => !faite[e]);
@@ -78,7 +78,11 @@ export const actions: Actions = {
 		if (periodes.length === 0) return fail(400, { message: 'Choisissez au moins un jour.' });
 		let id: number;
 		try {
-			if (f.get('mode') === 'echange') {
+			if (f.get('mode') === 'partir') {
+				const raison = f.get('raison');
+				const precision = f.get('precision');
+				id = await partirSansRemplacant(locals.base, acteur, { periodes, raison, precision: typeof precision === 'string' ? precision : null }, maintenant, centre.astreinte);
+			} else if (f.get('mode') === 'echange') {
 				const collegue = entier(typeof f.get('avec') === 'string' ? (f.get('avec') as string) : null);
 				const periodesCible = lirePeriodes(textes(f, 'periodeCible'));
 				if (collegue === null) return fail(400, { message: 'Choisissez le collègue avec qui échanger.' });

@@ -31,7 +31,7 @@ export function requeteConclues(base: Base, du: string, au: string, personneId: 
 }
 
 // Mes plages courtes cédées (2 ou 3 h, conclues) qui commencent aujourd'hui, ou hier soir et courent encore. Pour la plaque de l'Accueil.
-// Avec mes créneaux cédés, qui peuvent avoir commencé jusqu'à une semaine avant.
+// Avec mes créneaux cédés et mes départs accordés sans remplaçant, qui peuvent avoir commencé jusqu'à une semaine avant.
 export function requeteCourtsCedes(base: Base, personneId: number, jour: string, veille: string) {
 	return base
 		.select({ periodes: demandeRemplacement.periodes, creneau: demandeRemplacement.creneau, auChef: demandeRemplacement.auChef, remplacant: sql<string>`coalesce((select p.prenom || ' ' || p.nom from personne p where p.id = ${demandeRemplacement.remplacantId}), '')` })
@@ -40,7 +40,7 @@ export function requeteCourtsCedes(base: Base, personneId: number, jour: string,
 			and(
 				eq(demandeRemplacement.demandeurId, personneId),
 				eq(demandeRemplacement.etat, 'conclue'),
-				or(and(eq(demandeRemplacement.court, 1), gte(demandeRemplacement.debut, `${veille}T21:00`)), and(eq(demandeRemplacement.creneau, 1), gte(demandeRemplacement.debut, ajouterJours(jour, -8)))),
+				or(and(eq(demandeRemplacement.court, 1), gte(demandeRemplacement.debut, `${veille}T21:00`)), and(or(eq(demandeRemplacement.creneau, 1), eq(demandeRemplacement.auChef, 'partir')), gte(demandeRemplacement.debut, ajouterJours(jour, -8)))),
 				lte(demandeRemplacement.debut, `${jour}T23:59`)
 			)
 		);

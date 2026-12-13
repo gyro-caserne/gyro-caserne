@@ -22,8 +22,15 @@ export function phraseIssue(r: VueReduite): string {
 	return 'Cette demande n’est plus ouverte.';
 }
 
+const AU_CHEF = {
+	partir: { moi: 'Partir sans remplaçant', lui: 'part sans remplaçant', reste: ' Jusque-là, vous restez prévu.' },
+	quitter: { moi: 'Quitter une manœuvre', lui: 'demande à quitter une manœuvre', reste: ' Jusque-là, vous restez convoqué.' },
+	rejoindre: { moi: 'Rejoindre une manœuvre', lui: 'demande à rejoindre une manœuvre', reste: '' }
+} as const;
+
 // Le titre d'une demande, vu par l'agent.
 export function titreDemande(v: VueDemande): string {
+	if (v.auChef) return v.moi === 'demandeur' ? AU_CHEF[v.auChef].moi : `${nom(v.demandeur)} ${AU_CHEF[v.auChef].lui}`;
 	if (v.genre === 'manoeuvre') return v.moi === 'demandeur' ? `Échange de manœuvre avec ${nom(v.cible)}` : `${nom(v.demandeur)} propose d’échanger une manœuvre`;
 	if (v.genre === 'echange') return v.moi === 'demandeur' ? `Échange avec ${nom(v.cible)}` : `${nom(v.demandeur)} propose un échange`;
 	// Partagée entre plusieurs collègues (décision 0055).
@@ -35,6 +42,7 @@ export function titreDemande(v: VueDemande): string {
 
 // Ce qui reste à faire, dit en clair.
 export function suite(v: VueDemande): string | null {
+	if (v.auChef) return v.etat !== 'a_valider' ? null : v.moi === 'demandeur' ? `Un chef doit répondre.${AU_CHEF[v.auChef].reste}` : 'Le premier chef qui répond tranche.';
 	if (v.etat === 'a_valider') return `Il manque ${v.manque.join(', ')} au remplaçant. Le chef de garde doit valider.`;
 	if (v.court && v.manque.length > 0 && v.gestes.refuserApresCoup) return `Il manque ${v.manque.join(', ')} au remplaçant. Le chef de garde peut refuser jusqu’au début.`;
 	if (v.etat === 'refusee' && v.moi === 'demandeur') return v.gestes.ouvrir ? 'Refusée. Vous pouvez l’ouvrir à tous les disponibles.' : 'Refusée.';
@@ -47,6 +55,12 @@ export type Pas = { libelle: string; etat: 'fait' | 'en-cours' | 'a-venir' | 'ar
 // La frise d'une demande : Envoyée → Acceptée par X → Validée par le chef (si une aptitude manque) → Conclue ;
 // ou elle s'arrête : Refusée, Annulée, Expirée.
 export function frise(v: VueDemande): Pas[] {
+	// Une demande au chef : envoyée, puis la réponse du premier chef.
+	if (v.auChef) {
+		const fin = { annulee: 'Annulée', expiree: 'Expirée sans réponse', refusee: 'Refusée par le chef' } as Partial<Record<EtatDemande, string>>;
+		if (fin[v.etat]) return [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: fin[v.etat]!, etat: 'arret' }];
+		return v.etat === 'conclue' ? [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: 'Acceptée', etat: 'fait' }] : [{ libelle: 'Envoyée', etat: 'fait' }, { libelle: 'En attente d’un chef', etat: 'en-cours' }, { libelle: 'Acceptée', etat: 'a-venir' }];
+	}
 	const qui = v.remplacant ?? v.cible;
 	const pas: Pas[] = [{ libelle: v.genre === 'remplacement' ? 'Envoyée' : 'Proposée', etat: 'fait' }];
 	// Partagée : les parties prises, puis le reste.

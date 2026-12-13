@@ -45,11 +45,12 @@ export function phraseAstreinte(a: Astreinte, maintenant: string): { titre: stri
 }
 
 // Sur la plaque : qui me remplace quelques heures (3 h au plus, ou sur un créneau, quelle que soit sa durée) dans cette astreinte, tant que ce n'est pas fini.
-// « Marc Petit de 20 h à 22 h » aujourd'hui, avec le jour sinon. Lu dans les remplacements du planning, sans lecture de plus.
-export function remplacantsCourts(a: { debut: string; fin: string }, remplacements: { debut: string; fin: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: boolean }[], maintenant: string): string[] {
+// « Remplacé par Marc Petit de 20 h à 22 h » aujourd'hui, avec le jour sinon ; « Absent de 20 h à 22 h » pour un départ accordé sans remplaçant.
+// Lu dans les remplacements du planning, sans lecture de plus.
+export function remplacantsCourts(a: { debut: string; fin: string }, remplacements: { debut: string; fin: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: boolean; absent?: boolean }[], maintenant: string): string[] {
 	const heures = (r: { debut: string; fin: string }) => (Date.parse(`${r.fin}:00Z`) - Date.parse(`${r.debut}:00Z`)) / 3_600_000;
 	return remplacements
-		.filter((r) => r.moi === 'cede' && (r.creneau || heures(r) <= 3) && r.fin > maintenant && a.debut <= r.debut && r.debut < a.fin)
+		.filter((r) => r.moi === 'cede' && (r.absent || r.creneau || heures(r) <= 3) && r.fin > maintenant && a.debut <= r.debut && r.debut < a.fin)
 		.sort((x, y) => x.debut.localeCompare(y.debut))
-		.map((r) => `${r.remplacant} ${r.debut.slice(0, 10) === maintenant.slice(0, 10) ? dePlage(r) : r.creneau ? texteCreneau(r) : texteTranche(r)}`);
+		.map((r) => `${r.absent ? 'Absent' : `Remplacé par ${r.remplacant}`} ${r.debut.slice(0, 10) === maintenant.slice(0, 10) ? dePlage(r) : r.creneau ? texteCreneau(r) : texteTranche(r)}`);
 }

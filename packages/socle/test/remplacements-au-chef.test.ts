@@ -205,6 +205,8 @@ describe('partir depuis une demande de remplacement restée sans preneur', () =>
 		const ouverte = await demanderRemplacement(base, alice, { periodes: [nuitLundi9] }, maintenant, reglage);
 		await expect(partirApresDemande(base, bruno, ouverte, malade, maintenant, reglage)).rejects.toThrow(RefusDroit);
 		await expect(partirApresDemande(base, alice, ouverte, { raison: null }, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('Choisissez un motif'));
+		const vue = await demandeVue(base, alice, ouverte, maintenant, reglage);
+		expect('demande' in vue && vue.demande?.gestes.partir).toBe(true);
 		const id = await partirApresDemande(base, alice, ouverte, malade, maintenant, reglage);
 		expect(await demande(ouverte)).toMatchObject({ etat: 'annulee', motif: null, trancheePar: `personne:${n.alice}` });
 		expect(await demande(id)).toMatchObject({ auChef: 'partir', etat: 'a_valider', periodes: JSON.stringify([nuitLundi9]), raison: 'Malade' });

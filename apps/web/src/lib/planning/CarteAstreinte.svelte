@@ -8,7 +8,7 @@
 	// À l'Accueil (`compacte`) : le grand compte à rebours, ou l'heure de la relève, et les gestes dans une bande en dessous.
 	// Au Planning : condensée, pour laisser le calendrier en haut. Les mêmes gestes au téléphone et à l'ordinateur.
 	// `priseOuverte` : la fenêtre de la relève, calculée sur le serveur.
-	// `remplacants` : qui me remplace quelques heures dans cette astreinte (« Marc Petit de 20 h à 22 h »).
+	// `remplacants` : qui me remplace quelques heures dans cette astreinte (« Remplacé par Marc Petit de 20 h à 22 h », « Absent de 20 h à 22 h »).
 	// `renforts` : mes renforts confirmés à venir, dits par leurs heures (décision 0052).
 	let { a, maintenant, compacte = false, priseOuverte = false, remplacants = [], renforts = [] }: { a: Astreinte; maintenant: string; compacte?: boolean; priseOuverte?: boolean; remplacants?: string[]; renforts?: string[] } = $props();
 
@@ -61,7 +61,7 @@
 				</div>
 				<p class="grand">{#if forme === 'releve'}<span class="masque">{'Début de l’astreinte : '}</span>{/if}{forme === 'encours' ? 'En cours' : quandRelatif(a.debut, maintenant)}</p>
 				{#if p.plage}<p class="plage">{p.plage}</p>{/if}
-				{#each remplacants as qui (qui)}<p class="plage">Remplacé par {qui}</p>{/each}
+				{#each remplacants as qui (qui)}<p class="plage">{qui}</p>{/each}
 			{/if}
 			<!-- Mes renforts, quelle que soit la forme : à venir, en cours, ou la semaine d'une autre équipe. -->
 			{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
@@ -74,7 +74,7 @@
 				<p class="titre">{p.titre}</p>
 				<p class="plage">{p.quand.charAt(0).toUpperCase() + p.quand.slice(1)}, {a.equipe.nom}</p>
 				{#if p.plage}<p class="plage">{p.plage}</p>{/if}
-				{#each remplacants as qui (qui)}<p class="plage">Remplacé par {qui}</p>{/each}
+				{#each remplacants as qui (qui)}<p class="plage">{qui}</p>{/each}
 				{#each renforts as quand (quand)}<p class="plage">En renfort, {quand}</p>{/each}
 				{#each a.fetes ?? [] as f (f)}<p class="plage">{f}</p>{/each}
 			</div>

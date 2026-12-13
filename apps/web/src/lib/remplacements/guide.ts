@@ -6,7 +6,8 @@ import { jourLong } from '../planning/dates.ts';
 
 export type Periode = { debut: string; fin: string };
 export type Tranche = Periode & { etat: EtatTranche };
-export type Mode = 'remplacement' | 'echange';
+// `partir` : partir sans remplaçant (décision 0058), le motif à l'étape « Vérifier ».
+export type Mode = 'remplacement' | 'echange' | 'partir';
 export type Etape = 'quand' | 'qui' | 'avec' | 'sienne' | 'verifier';
 
 export const cle = (p: Periode) => `${p.debut}|${p.fin}`;
@@ -22,7 +23,12 @@ export function etapes(mode: Mode): { id: Etape; titre: string }[] {
 				{ id: 'sienne', titre: 'Sa période' },
 				{ id: 'verifier', titre: 'Vérifier et envoyer' }
 			]
-		: [
+		: mode === 'partir'
+			? [
+					{ id: 'quand', titre: 'Quand ?' },
+					{ id: 'verifier', titre: 'Motif et envoi' }
+				]
+			: [
 				{ id: 'quand', titre: 'Quand ?' },
 				{ id: 'qui', titre: 'À qui ?' },
 				{ id: 'verifier', titre: 'Vérifier et envoyer' }
