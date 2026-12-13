@@ -46,7 +46,7 @@ export const actions: Actions = {
 		const telephone = f.get('oui') === '1';
 		return changer(locals, sujet, !telephone, `${NOMS_SUJETS[sujet].libelle}, ${telephone ? 'de nouveau au téléphone' : 'dans la cloche seulement'}.`);
 	},
-	// Le renfort polyvalent : `oui` = les murs de l'équipe sonnent.
+	// Le renfort polyvalent : `oui` = le mur de l'équipe sonne.
 	suivreEquipe: async ({ locals, request }) => {
 		const acteur = exigerActeur(locals);
 		const f = await request.formData();
@@ -60,7 +60,7 @@ export const actions: Actions = {
 			throw erreur;
 		}
 		const nom = (await mesNotifications(locals.base, acteur, aujourdhuiParis())).renfort?.find((e) => e.id === id)?.nom ?? 'L’équipe';
-		return { succes: `${nom}, ${oui ? 'ses murs sonnent sur votre téléphone' : 'ses murs ne sonnent plus'}.` };
+		return { succes: `${nom}, ${oui ? 'son mur sonne sur votre téléphone' : 'son mur ne sonne plus'}.` };
 	},
 	reactiver: async ({ locals, request }) => {
 		const lieu = (await request.formData()).get('lieu');

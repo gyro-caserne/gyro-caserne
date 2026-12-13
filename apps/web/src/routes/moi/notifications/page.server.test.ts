@@ -68,9 +68,9 @@ describe('/moi/notifications', () => {
 		await base.insert(responsabiliteDroit).values({ responsabiliteId: role!.id, droit: 'RENFORT_POLYVALENT' });
 		await base.insert(attribution).values({ personneId: alice.id, responsabiliteId: role!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
 		expect((await charger(locaux(base, alice))).renfort.find((e: { id: number }) => e.id === e2.id)).toEqual({ id: e2.id, nom: e2.nom, suivie: false });
-		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '1']])).toEqual({ succes: `${e2.nom}, ses murs sonnent sur votre téléphone.` });
+		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '1']])).toEqual({ succes: `${e2.nom}, son mur sonne sur votre téléphone.` });
 		expect((await charger(locaux(base, alice))).renfort.find((e: { id: number }) => e.id === e2.id).suivie).toBe(true);
-		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '0']])).toEqual({ succes: `${e2.nom}, ses murs ne sonnent plus.` });
+		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '0']])).toEqual({ succes: `${e2.nom}, son mur ne sonne plus.` });
 		expect(await agir('suivreEquipe', locaux(base, bruno), [['equipe', String(e2.id)], ['oui', '1']])).toMatchObject({ status: 400 });
 		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', 'x'], ['oui', '1']])).toMatchObject({ status: 400 });
 	});

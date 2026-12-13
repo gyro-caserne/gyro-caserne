@@ -8,7 +8,7 @@ import { rejoindreGarde, retirerRenfort } from '../src/gardes/renforts.ts';
 import { besoinsDe, gardesARejoindre, requeteBesoins, requeteRenforts } from '../src/gardes/lectures.ts';
 import { candidats, disponible, lireContexte } from '../src/remplacements/contexte.ts';
 import { demanderRemplacement } from '../src/remplacements/demandes.ts';
-import { affectationEquipe, attribution, avisArmement, envoiPush, abonnementPush, gardeArmement, journal, personne, renfortGarde, responsabilite, responsabiliteDroit, vacancesAgent } from '../src/schema.ts';
+import { affectationEquipe, attribution, avisArmement, equipeSuivie, envoiPush, abonnementPush, gardeArmement, journal, personne, renfortGarde, responsabilite, responsabiliteDroit, vacancesAgent } from '../src/schema.ts';
 import { jeuGardes, maintenant, reglage } from './gardes-jeu.ts';
 
 // L'équipe 2 est d'astreinte du vendredi 13 novembre à 18 h ; sa nuit de vendredi n'est pas armée (il manque un agent).
@@ -36,8 +36,9 @@ async function jeu() {
 }
 
 describe('renfort polyvalent : jamais d’astreinte par son rôle', () => {
-	it('ne compte dans aucune composition, reste libre pour les remplacements et candidat aux renforts', async () => {
-		const { base, p, jules } = await jeu();
+	it('ne compte dans aucune composition, reste libre pour les remplacements et candidat aux renforts, même s’il suit les équipes', async () => {
+		const { base, p, jules, equipes } = await jeu();
+		await base.insert(equipeSuivie).values(equipes.map((equipeId) => ({ personneId: jules, equipeId })));
 		const ctx = await lireContexte(base, maintenant, reglage);
 		const tranches = gardesDe(ctx);
 		expect(tranches.flatMap((t) => t.morceaux.flatMap((m) => m.presents))).not.toContain(jules);
@@ -130,6 +131,26 @@ describe('rejoindre une garde', () => {
 		await expect(rejoindreGarde(base, a(jules), { debut: '2026-11-20T18:00', fin: '2026-11-21T06:00' }, maintenant, reglage)).rejects.toThrow(new DonneeInvalide('Vous êtes d’astreinte à ces heures'));
 	});
 
+	it('une garde commencée : il en rejoint le reste', async () => {
+		const { base, a, jules } = await jeu();
+		await rejoindreGarde(base, a(jules), { debut: '2026-11-10T20:30', fin: MARDI.fin }, '2026-11-10T20:00', reglage);
+		expect((await base.select().from(renfortGarde)).map((r) => [r.debut, r.fin, r.tranche])).toEqual([['2026-11-10T20:30', MARDI.fin, MARDI.debut]]);
+	});
+
+	it('deux envois au même début : un seul renfort, l’autre refusé clairement', async () => {
+		const { base, a, jules } = await jeu();
+		const essais = await Promise.allSettled([rejoindreGarde(base, a(jules), VENDREDI, maintenant, reglage), rejoindreGarde(base, a(jules), VENDREDI, maintenant, reglage)]);
+		expect(essais.filter((e) => e.status === 'fulfilled')).toHaveLength(1);
+		expect(essais.find((e) => e.status === 'rejected')).toMatchObject({ reason: new DonneeInvalide('Vous venez déjà en renfort à ces heures') });
+		expect(await base.select().from(renfortGarde)).toHaveLength(1);
+	});
+
+	it('fin d’année : la nuit du 31 décembre, jusqu’au matin du 1er janvier', async () => {
+		const { base, a, jules } = await jeu();
+		await rejoindreGarde(base, a(jules), { debut: '2026-12-31T18:00', fin: '2027-01-01T06:00' }, '2026-12-30T10:00', reglage);
+		expect((await base.select().from(renfortGarde)).map((r) => [r.tranche, r.trancheFin])).toEqual([['2026-12-31T18:00', '2027-01-01T06:00']]);
+	});
+
 	it('heures refusées : passées, de moins d’une heure, hors d’une garde ou au-delà de sa fin', async () => {
 		const { base, a, jules } = await jeu();
 		const essai = (debut: string, fin: string) => rejoindreGarde(base, a(jules), { debut, fin }, maintenant, reglage);
@@ -139,6 +160,7 @@ describe('rejoindre une garde', () => {
 		await expect(essai('2026-11-10T08:00', '2026-11-10T12:00')).rejects.toThrow(new DonneeInvalide('Aucune garde à ces heures'));
 		await expect(essai('2026-11-11T05:00', '2026-11-11T08:00')).rejects.toThrow(new DonneeInvalide('Le renfort doit finir mercredi 11 novembre à 6 h au plus tard'));
 		await expect(essai('2026-11-10T19:00', 'n’importe quoi')).rejects.toThrow(new DonneeInvalide('Indiquez le début et la fin du renfort'));
+		await expect(essai('2027-03-28T02:30', '2027-03-28T05:00')).rejects.toThrow(new DonneeInvalide('Cette heure n’existe pas cette nuit-là (passage à l’heure d’été)'));
 		expect(await base.select().from(renfortGarde)).toEqual([]);
 	});
 });
@@ -167,9 +189,11 @@ describe('les gardes à rejoindre', () => {
 		expect(gardes[4]).toMatchObject({ manque: ['agent'], miens: [] });
 	});
 
-	it('réservé au titulaire du droit', async () => {
-		const { base, a, p } = await jeu();
+	it('réservé au titulaire du droit ; sans les gardes de sa propre équipe', async () => {
+		const { base, a, p, jules, equipes } = await jeu();
 		await expect(gardesARejoindre(base, a(p.chloe), maintenant)).rejects.toBeInstanceOf(RefusDroit);
+		await base.insert(affectationEquipe).values({ personneId: jules, equipeId: equipes[1]!, debut: '2026-11-01' });
+		expect((await gardesARejoindre(base, a(jules), maintenant)).gardes.map((g) => g.equipe)).toEqual(['Équipe 1', 'Équipe 1', 'Équipe 1', 'Équipe 1']);
 	});
 
 	it('la carte « Gardes à armer » le dit polyvalent : il rejoint au lieu de proposer', async () => {

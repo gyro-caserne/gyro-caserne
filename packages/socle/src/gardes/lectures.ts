@@ -103,7 +103,7 @@ export function besoinsDe(lignes: Awaited<ReturnType<typeof requeteBesoins>>, mo
 // Une garde que le renfort polyvalent peut rejoindre : ses heures, son équipe, son état, et ses renforts à lui dessus.
 export type GardeARejoindre = { debut: string; fin: string; equipe: string; arme: boolean; manque: Poste[]; miens: { id: number; debut: string; fin: string }[] };
 
-// Les gardes des 7 prochains jours, toutes équipes (l'état gardé, jamais recalculé), et les durées du remplacement court. Une requête,
+// Les gardes des 7 prochains jours, des autres équipes que la sienne (l'état gardé, jamais recalculé), et les durées du remplacement court. Une requête,
 // après les droits déjà lus. Réservé au titulaire du renfort polyvalent.
 export async function gardesARejoindre(base: Base, acteur: Acteur, maintenant: string): Promise<{ gardes: GardeARejoindre[]; durees: number[] }> {
 	if (acteur.type !== 'personne') throw new DonneeInvalide('Réservé aux personnes ayant une fiche');
@@ -114,7 +114,8 @@ export async function gardesARejoindre(base: Base, acteur: Acteur, maintenant: s
 			.select({ tranche: gardeArmement.tranche, trancheFin: gardeArmement.trancheFin, arme: gardeArmement.arme, manque: gardeArmement.manque, equipe: equipe.nom })
 			.from(gardeArmement)
 			.leftJoin(equipe, eq(equipe.id, gardeArmement.equipeId))
-			.where(gt(gardeArmement.trancheFin, m))
+			// Sans les gardes de sa propre équipe, où il est déjà d'astreinte.
+			.where(and(gt(gardeArmement.trancheFin, m), sql`not exists (select 1 from affectation_equipe a where a.personne_id = ${acteur.id} and a.equipe_id = ${gardeArmement.equipeId} and a.debut <= ${m.slice(0, 10)} and (a.fin is null or a.fin >= ${m.slice(0, 10)}))`))
 			.orderBy(asc(gardeArmement.debut)),
 		base
 			.select({ id: renfortGarde.id, debut: renfortGarde.debut, fin: renfortGarde.fin, tranche: renfortGarde.tranche })

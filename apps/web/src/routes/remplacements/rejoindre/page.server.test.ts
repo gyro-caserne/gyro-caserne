@@ -23,11 +23,13 @@ async function jeu() {
 }
 
 describe('Rejoindre une garde', () => {
-	it('liste les gardes des 7 jours de toutes les équipes ; la garde choisie, avec ses débuts au quart d’heure et les durées du centre', async () => {
+	it('liste les gardes des 7 jours des autres équipes ; la garde choisie, avec ses débuts au quart d’heure et les durées du centre', async () => {
 		const { base, alice } = await jeu();
 		const page = await charger(load, locaux(base, alice), `/remplacements/rejoindre?garde=${NUIT.debut}`);
 		expect(page.gardes[0]).toMatchObject({ ...NUIT, arme: false });
-		expect(new Set(page.gardes.map((g: { equipe: string }) => g.equipe)).size).toBeGreaterThan(1);
+		// L'équipe 1 d'Alice prend la semaine suivante : ses gardes n'y sont pas.
+		expect(page.gardes.map((g: { equipe: string }) => g.equipe)).not.toContain('Équipe 1');
+		expect(page.gardes.length).toBeGreaterThan(0);
 		expect(page.choisie).toMatchObject(NUIT);
 		expect(page.durees).toEqual([2, 3]);
 		expect(page.debuts[0]).toBe('2026-12-03T18:00');
@@ -47,6 +49,11 @@ describe('Rejoindre une garde', () => {
 		const liste = await charger(remplacements, locaux(base, alice), '/remplacements?fait=rejoint');
 		expect(liste.fait).toBe('Vous venez en renfort. Le chef de garde est prévenu.');
 		expect(liste.polyvalent).toBe(true);
+	});
+
+	it('Remplacements ne dit polyvalent que le titulaire du droit', async () => {
+		const { base, bruno } = await jeu();
+		expect((await charger(remplacements, locaux(base, bruno), '/remplacements')).polyvalent).toBe(false);
 	});
 
 	it('quelques heures : un début et une durée ; un refus du socle se dit en phrase', async () => {

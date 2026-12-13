@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import centre from '$centre';
 import { gardesARejoindre, rejoindreGarde } from '@gyro-caserne/socle';
+import { existeAParis } from '@gyro-caserne/socle/dates';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { ouRefus } from '#lib/server/planning.ts';
 import { exigerConnecte, refus } from '#lib/server/remplacements.ts';
@@ -12,10 +13,11 @@ const QUART = 15 * 60_000;
 const decaler = (m: string, ms: number) => new Date(Date.parse(`${m}:00Z`) + ms).toISOString().slice(0, 16);
 
 // Les débuts de « quelques heures » : au quart d'heure, à venir, dans la garde, avec au moins la plus courte des durées avant sa fin.
+// Sans les heures qui n'existent pas (passage à l'heure d'été).
 function debutsDe(garde: { debut: string; fin: string }, maintenant: string, plusCourte: number): string[] {
 	const apres = new Date(Math.floor(Date.parse(`${maintenant}:00Z`) / QUART) * QUART + QUART).toISOString().slice(0, 16);
 	const debuts: string[] = [];
-	for (let d = garde.debut > apres ? garde.debut : apres; decaler(d, plusCourte * 3_600_000) <= garde.fin; d = decaler(d, QUART)) debuts.push(d);
+	for (let d = garde.debut > apres ? garde.debut : apres; decaler(d, plusCourte * 3_600_000) <= garde.fin; d = decaler(d, QUART)) if (existeAParis(d)) debuts.push(d);
 	return debuts;
 }
 

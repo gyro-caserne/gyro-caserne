@@ -14,11 +14,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const acteur = exigerConnecte(locals);
 	if (acteur.type !== 'personne') return { personne: false as const };
 	const maintenant = maintenantParis();
-	const [listes, , polyvalent] = await Promise.all([
+	const [polyvalent, listes] = await Promise.all([
+		// Le renfort polyvalent rejoint une garde. En premier : les droits lus par le layout servent avant que l'écriture ne vide le cache.
+		aLeDroit(locals.base, acteur, 'RENFORT_POLYVALENT', { type: 'centre' }, maintenant.slice(0, 10)),
 		ouRefus(remplacementsDe(locals.base, acteur, maintenant, centre.astreinte), 'Les remplacements sont réservés aux agents du centre.'),
-		locals.base.batch([marquerAvisRemplacementLus(locals.base, acteur.id, maintenant)]),
-		// Le renfort polyvalent rejoint une garde (droits déjà lus pour la page).
-		aLeDroit(locals.base, acteur, 'RENFORT_POLYVALENT', { type: 'centre' }, maintenant.slice(0, 10))
+		locals.base.batch([marquerAvisRemplacementLus(locals.base, acteur.id, maintenant)])
 	]);
 	const demande = ONGLETS.find((o) => o === url.searchParams.get('onglet'));
 	const avecValider = listes.valideur || listes.aValider.length > 0;

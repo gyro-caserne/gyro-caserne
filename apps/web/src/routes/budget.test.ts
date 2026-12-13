@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import centre from '$centre';
-import { ancienneteDuMatin, journal, affectationEquipe, engin, typeEngin, ajouterRessource, pourDemander, attribution, chargerJeuDeDepart, semaineChangee, comite, periodeParDefaut, plageEte, reglerEte, enregistrerManoeuvre, equipe, preparerAnnee, publierAnnee, reglerRoulement, reserver, ressource, commentaire, creerGroupe, envoyer, message, notification, personne, prendreConnaissance, profil, publication, publier, responsabilite, signaler } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, journal, affectationEquipe, engin, typeEngin, ajouterRessource, pourDemander, attribution, chargerJeuDeDepart, semaineChangee, comite, periodeParDefaut, plageEte, reglerEte, enregistrerManoeuvre, equipe, preparerAnnee, publierAnnee, reglerRoulement, reserver, ressource, commentaire, creerGroupe, envoyer, message, notification, personne, prendreConnaissance, profil, publication, publier, responsabilite, responsabiliteDroit, signaler } from '@gyro-caserne/socle';
 import { baseDeTest } from '@gyro-caserne/socle/base-de-test';
 import { aujourdhuiParis, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
 import { jpeg, requeteFormulaire } from './echanges/de-test.ts';
@@ -47,6 +47,7 @@ import { actions as actionsDemander, load as pageDemander } from './remplacement
 import { load as pageEchangeManoeuvre } from './remplacements/manoeuvre/+page.server';
 import { load as pageCourt } from './remplacements/court/+page.server';
 import { actions as actionsCreneau, load as pageCreneau } from './remplacements/creneau/+page.server';
+import { load as pageRejoindre } from './remplacements/rejoindre/+page.server';
 import { load as reglagesAptitudes } from './reglages/aptitudes/+page.server';
 import { load as eteDeLAnnee } from './planning/ete/+layout.server';
 import { actions as actionsEte, load as pageEte } from './planning/ete/+page.server';
@@ -955,7 +956,12 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 			await expect((actionsDemander as any).default({ locals: deLAgent, request: new Request('http://x', { method: 'POST', body: new URLSearchParams([['periode', p3], ...coches]) }) })).rejects.toMatchObject({ status: 303 });
 		});
 		expect(demanderCoches, 'demander à des collègues cochés').toBeLessThanOrEqual(demander);
+		// Le chef tient aussi le rôle « Renfort polyvalent » : la liste et la page « Rejoindre une garde ».
+		const [joker] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: joker!.id, droit: 'RENFORT_POLYVALENT' });
+		await base.insert(attribution).values({ personneId: locals.acteur.id, responsabiliteId: joker!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
 		for (const [nom, page, l, url] of [
+			['rejoindre une garde', pageRejoindre, locals, '/remplacements/rejoindre'],
 			['quelques heures, à qui ?', pageCourt, deLAgent, '/remplacements/court?debut=2026-11-09T20:00&duree=2&etape=qui'],
 			['demander, le choix', pageDemander, deLAgent, '/remplacements/demander'],
 			['demander, des gardes', pageDemander, deLAgent, '/remplacements/demander?gardes'],
