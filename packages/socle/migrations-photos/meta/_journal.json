@@ -15,6 +15,13 @@
       "when": 1797159371746,
       "tag": "0001_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797187610245,
+      "tag": "0002_fichiers_en_texte",
+      "breakpoints": true
     }
   ]
 }

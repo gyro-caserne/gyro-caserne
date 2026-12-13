@@ -8,6 +8,10 @@ import { oublierMurs } from '../src/murs.ts';
 type Requete = { sql: string; params: unknown[] };
 type Compteurs = { requetes: number; parametresMax: number; misEnFile?: boolean; jouees: Requete[] };
 
+// Garde : la liaison D1 change des octets passés en paramètre en liste de nombres, puis en JSON (environ 200 ms de calcul pour
+// 1 Mo, la requête est coupée). Un fichier s'écrit en texte base64 (enTexte, schema-photos.ts).
+export const OCTETS_EN_PARAMETRE = 'Octets passés en paramètre de requête : écrire le fichier en texte base64 (enTexte)';
+
 // La base principale et, dans `photos`, la base des photos, comme les deux bases D1 de l'appli.
 // `requetes` compte les appels aux deux bases (un batch compte pour un) ; `parametresMax` retient le plus de paramètres liés par une requête (D1 : 100 au plus) ;
 // `misEnFile` passe à vrai quand une requête met des envois au téléphone en file, comme le signale creerBaseD1.
@@ -35,6 +39,7 @@ function ouvrir(dossierMigrations: URL, avant: (requetes: string[]) => void, com
 	}
 
 	const executer = (requete: string, params: unknown[], methode: 'run' | 'all' | 'values' | 'get') => {
+		if (params.some((p) => ArrayBuffer.isView(p) || p instanceof ArrayBuffer || p instanceof SharedArrayBuffer)) throw new Error(OCTETS_EN_PARAMETRE);
 		cpt().parametresMax = Math.max(cpt().parametresMax, params.length);
 		if (!compteurs) base.jouees.push({ sql: requete, params });
 		const instruction = sqlite.prepare(requete);

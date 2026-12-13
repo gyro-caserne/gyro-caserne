@@ -5,7 +5,7 @@ import { lireFiche } from '../src/fiches.ts';
 import { effacerPdfOrphelins, effacerPhotosOrphelines, FENETRE_ORPHELINES } from '../src/photos-orphelines.ts';
 import { commencerPrise, gestePrise } from '../src/prises.ts';
 import { anomalie, conversation, message, pdfPublication, photoMessage, photoPublication, publication, signalementMessage } from '../src/schema.ts';
-import { pdf, photo as octets } from '../src/schema-photos.ts';
+import { enTexte, pdf, photo as octets } from '../src/schema-photos.ts';
 import { jeuEngins } from './de-test-engins.ts';
 
 const reglage = centreExemple.astreinte;
@@ -17,7 +17,7 @@ const jpeg = () => ({ type: 'image/jpeg' as const, donnees: new Uint8Array([0xff
 async function jeu() {
 	const j = await jeuEngins();
 	const ajouter = async (n: number, creeLe = VIEILLE) =>
-		(await j.base.photos.insert(octets).values(Array.from({ length: n }, () => ({ type: 'image/jpeg' as const, donnees: new Uint8Array([1]), taille: 1, creeLe }))).returning({ id: octets.id })).map((p) => p.id);
+		(await j.base.photos.insert(octets).values(Array.from({ length: n }, () => ({ type: 'image/jpeg' as const, ...enTexte(new Uint8Array([1])), creeLe }))).returning({ id: octets.id })).map((p) => p.id);
 	const restantes = async () => (await j.base.photos.select({ id: octets.id }).from(octets)).map((p) => p.id);
 	return { ...j, ajouter, restantes };
 }
@@ -109,7 +109,7 @@ describe('ménage des photos orphelines (tâche de nuit)', () => {
 
 describe('ménage des PDF orphelins (tâche de nuit)', () => {
 	const ajouterPdf = async (j: Awaited<ReturnType<typeof jeu>>, n: number, creeLe = VIEILLE) =>
-		(await j.base.photos.insert(pdf).values(Array.from({ length: n }, () => ({ donnees: new Uint8Array([0x25]), taille: 1, creeLe }))).returning({ id: pdf.id })).map((p) => p.id);
+		(await j.base.photos.insert(pdf).values(Array.from({ length: n }, () => ({ ...enTexte(new Uint8Array([0x25])), creeLe }))).returning({ id: pdf.id })).map((p) => p.id);
 	const restants = async (j: Awaited<ReturnType<typeof jeu>>) => (await j.base.photos.select({ id: pdf.id }).from(pdf)).map((p) => p.id);
 
 	it('efface un PDF que plus aucune publication ne joint ; l’aperçu d’un PDF joint garde sa photo', async () => {

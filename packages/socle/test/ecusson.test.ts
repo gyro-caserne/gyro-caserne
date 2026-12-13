@@ -8,7 +8,7 @@ import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { enTeteDe } from '../src/notifications.ts';
 import { effacerPhotosOrphelines } from '../src/photos-orphelines.ts';
 import { ecusson, journal } from '../src/schema.ts';
-import { photo as octets } from '../src/schema-photos.ts';
+import { enTexte, photo as octets } from '../src/schema-photos.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const M = '2026-11-11T10:00';
@@ -44,7 +44,7 @@ describe('écusson du centre', () => {
 		const { base, chef, agent } = await jeu();
 		const id = await deposerEcusson(base, base.photos, chef, webp(), M);
 		expect(await ecussonDuCentre(base)).toBe(id);
-		expect(await base.photos.select({ type: octets.type, taille: octets.taille }).from(octets)).toContainEqual({ type: 'image/webp', taille: 100 });
+		expect(await base.photos.select({ type: octets.type, taille: octets.taille }).from(octets)).toContainEqual({ type: 'image/webp', taille: 136 });
 		base.requetes = 0;
 		expect((await enTeteDe(base, agent, J, M)).ecusson).toBe(id);
 		expect(base.requetes).toBe(1);
@@ -98,7 +98,7 @@ describe('écusson du centre', () => {
 	it('une autre photo n’est jamais servie comme écusson (l’adresse est publique)', async () => {
 		const { base, chef } = await jeu();
 		const id = await deposerEcusson(base, base.photos, chef, webp(), M);
-		const [autre] = await base.photos.insert(octets).values({ type: 'image/jpeg', donnees: jpeg().donnees, taille: 100, creeLe: M }).returning({ id: octets.id });
+		const [autre] = await base.photos.insert(octets).values({ type: 'image/jpeg', ...enTexte(jpeg().donnees), creeLe: M }).returning({ id: octets.id });
 		await expect(octetsEcusson(base, base.photos, autre!.id)).rejects.toThrow(DonneeInvalide);
 		await expect(octetsEcusson(base, base.photos, id + 100)).rejects.toThrow(DonneeInvalide);
 	});
