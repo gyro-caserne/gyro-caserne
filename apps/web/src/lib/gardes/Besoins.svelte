@@ -32,6 +32,9 @@
 								<input type="hidden" name="id" value={b.mien.id} />
 								<Bouton type="submit" variante="secondaire">Ne plus venir</Bouton>
 							</form>
+						{:else if b.peutVenir && b.polyvalent}
+							<!-- Le renfort polyvalent vient sans accord : il choisit ses heures. -->
+							<a class="lien-secondaire" href="/remplacements/rejoindre?garde={b.tranche.debut}">Rejoindre cette garde</a>
 						{:else if b.peutVenir}
 							<form method="POST" action="?/peuxVenir" use:enhance={garder}>
 								<input type="hidden" name="debut" value={b.debut} />

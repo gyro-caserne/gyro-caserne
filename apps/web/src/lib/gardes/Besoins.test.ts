@@ -13,6 +13,7 @@ const besoin = (b: Partial<Besoin> = {}): Besoin => ({
 	manque: ['ca1'],
 	chef: false,
 	peutVenir: false,
+	polyvalent: false,
 	demande: null,
 	mien: null,
 	renforts: [],
@@ -29,6 +30,13 @@ describe('la carte « Gardes à armer »', () => {
 		expect(body).toContain('action="?/peuxVenir"');
 		expect(body).toContain('value="2026-12-04T18:00"');
 		expect(body).not.toMatch(/·|—/);
+	});
+
+	it('le renfort polyvalent rejoint la garde, sans proposer de venir', () => {
+		const { body } = render(Besoins, { props: { besoins: [besoin({ peutVenir: true, polyvalent: true })] } });
+		expect(body).toContain('href="/remplacements/rejoindre?garde=2026-12-04T18:00"');
+		expect(texte(body)).toContain('Rejoindre cette garde');
+		expect(body).not.toContain('action="?/peuxVenir"');
 	});
 
 	it('une demande qui la couvre : le lien vers elle ; le chef voit les renforts à confirmer, nommés pour les lecteurs d’écran', () => {

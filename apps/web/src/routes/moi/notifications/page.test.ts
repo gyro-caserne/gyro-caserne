@@ -5,7 +5,7 @@ import Page from './+page.svelte';
 import CeTelephone, { issue } from './CeTelephone.svelte';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const html = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { clePublique: 'BPub', tout: false, coupes: [], appareils: 0, urgences: null, courriel: null, sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: false }, ...data }, form } }).body;
+const html = (data: Record<string, unknown>, form: unknown = null) => render(Page as any, { props: { data: { clePublique: 'BPub', tout: false, coupes: [], appareils: 0, urgences: null, courriel: null, renfort: null, sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: false }, ...data }, form } }).body;
 const telephone = (etat: string, appareils = 0, echec: string | null = null) => render(CeTelephone as any, { props: { etat, appareils, echec, activer: () => {}, desactiver: () => {} } }).body;
 
 describe('page Mes notifications', () => {
@@ -26,7 +26,7 @@ describe('page Mes notifications', () => {
 
 	it('chaque interrupteur passe par le composant commun, sa description reliée', () => {
 		const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
-		expect(source.match(/<Interrupteur /g)).toHaveLength(4);
+		expect(source.match(/<Interrupteur /g)).toHaveLength(5);
 		expect(source).not.toContain('role="switch"');
 		expect(html({ urgences: true })).toMatch(/aria-describedby="[^"]+-aide"/);
 	});
@@ -124,5 +124,13 @@ describe('appli installable', () => {
 		const html = readFileSync(new URL('../../../app.html', import.meta.url), 'utf8');
 		expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
 		expect(html).toContain('<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />');
+	});
+
+	it('le renfort polyvalent : une équipe par interrupteur, coché quand ses murs sonnent ; pas pour les autres', () => {
+		const page = html({ renfort: [{ id: 2, nom: 'Équipe 2', suivie: true }, { id: 3, nom: 'Équipe 3', suivie: false }] });
+		expect(page).toContain('Équipes en renfort');
+		expect(page).toMatch(/name="equipe" value="2"[\s\S]*?Équipe 2[\s\S]*?name="equipe" value="3"/);
+		expect(page.match(/action="\?\/suivreEquipe"/g)).toHaveLength(2);
+		expect(html({})).not.toContain('suivreEquipe');
 	});
 });

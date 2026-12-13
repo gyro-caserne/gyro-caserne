@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { abonner, couper, mesNotifications } from '@gyro-caserne/socle';
+import { abonner, attribution, couper, mesNotifications, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { locaux, preparer, requeteFormulaire } from '../../echanges/de-test.ts';
 import { actions, load } from './+page.server';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const charger = (locals: unknown) => (load as any)({ locals });
-const agir = async (nom: 'toutCouper' | 'reactiver' | 'urgences' | 'courriel' | 'sujet', locals: unknown, champs: [string, string][]) => (actions[nom] as any)({ locals, request: await requeteFormulaire(champs) });
+const agir = async (nom: 'toutCouper' | 'reactiver' | 'urgences' | 'courriel' | 'sujet' | 'suivreEquipe', locals: unknown, champs: [string, string][]) => (actions[nom] as any)({ locals, request: await requeteFormulaire(champs) });
 
 describe('/moi/notifications', () => {
 	it('demande la connexion ; le super administrateur, sans fiche, retourne à Moi', async () => {
@@ -18,7 +18,7 @@ describe('/moi/notifications', () => {
 		const { base, e1, alice } = await preparer();
 		await couper(base, alice, `mur:equipe:${e1.id}`, true, maintenantParis());
 		await abonner(base, alice, { endpoint: 'https://fcm.googleapis.com/fcm/send/a', p256dh: 'BCle', auth: 'secret', appareil: '' }, maintenantParis());
-		expect(await charger({ ...locaux(base, alice), clePublique: 'BPub' })).toEqual({ clePublique: 'BPub', tout: false, coupes: [{ lieu: `mur:equipe:${e1.id}`, nom: e1.nom }], appareils: 1, urgences: null, courriel: null, sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: true } });
+		expect(await charger({ ...locaux(base, alice), clePublique: 'BPub' })).toEqual({ clePublique: 'BPub', tout: false, coupes: [{ lieu: `mur:equipe:${e1.id}`, nom: e1.nom }], appareils: 1, urgences: null, courriel: null, renfort: null, sujets: { remplacements: true, mentions: true, engins: true, demandes: true, planning: true, vie: true } });
 		expect((await charger(locaux(base, alice))).clePublique).toBeNull();
 	});
 
@@ -60,5 +60,18 @@ describe('/moi/notifications', () => {
 		expect((await charger(locals)).sujets.remplacements).toBe(true);
 		expect(await agir('sujet', locals, [['sujet', 'tout']])).toMatchObject({ status: 400 });
 		expect((await mesNotifications(base, alice, aujourdhuiParis())).tout).toBe(false);
+	});
+
+	it('le renfort polyvalent choisit les équipes qui le font sonner ; refusé à qui n’a pas le droit', async () => {
+		const { base, alice, bruno, e2 } = await preparer();
+		const [role] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: role!.id, droit: 'RENFORT_POLYVALENT' });
+		await base.insert(attribution).values({ personneId: alice.id, responsabiliteId: role!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
+		expect((await charger(locaux(base, alice))).renfort.find((e: { id: number }) => e.id === e2.id)).toEqual({ id: e2.id, nom: e2.nom, suivie: false });
+		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '1']])).toEqual({ succes: `${e2.nom}, ses murs sonnent sur votre téléphone.` });
+		expect((await charger(locaux(base, alice))).renfort.find((e: { id: number }) => e.id === e2.id).suivie).toBe(true);
+		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', String(e2.id)], ['oui', '0']])).toEqual({ succes: `${e2.nom}, ses murs ne sonnent plus.` });
+		expect(await agir('suivreEquipe', locaux(base, bruno), [['equipe', String(e2.id)], ['oui', '1']])).toMatchObject({ status: 400 });
+		expect(await agir('suivreEquipe', locaux(base, alice), [['equipe', 'x'], ['oui', '1']])).toMatchObject({ status: 400 });
 	});
 });

@@ -100,6 +100,12 @@ describe('liste des murs', () => {
 		expect(page).not.toContain('<details');
 	});
 
+	it('renfort polyvalent : les équipes qu’il ne suit pas, repliées sous « Autres équipes »', () => {
+		const page = texte(html({ polyvalent: true }, 'sobre'));
+		expect(page).toContain('Autres équipes (1)');
+		expect(page).not.toContain('Supervision');
+	});
+
 	it('Supervision : ses nouveautés écrites dans le résumé, hors de la phrase d’en-tête', () => {
 		etat.page.params = {};
 		const supervision = [{ ...sections.supervision[0], nouveautes: 4 }];

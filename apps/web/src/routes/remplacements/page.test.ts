@@ -98,4 +98,9 @@ describe('page Remplacements', () => {
 		expect(html).not.toContain('/remplacements/demander');
 		expect(html).not.toContain('/remplacements/manoeuvre');
 	});
+
+	it('le renfort polyvalent : un lien pour rejoindre une garde ; personne d’autre ne l’a', () => {
+		expect(page({ polyvalent: true })).toMatch(/href="\/remplacements\/rejoindre"[^>]*>Rejoindre une garde<\/a>/);
+		expect(page({ polyvalent: false })).not.toContain('/remplacements/rejoindre');
+	});
 });

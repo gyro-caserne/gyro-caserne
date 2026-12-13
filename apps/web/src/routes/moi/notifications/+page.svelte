@@ -69,6 +69,23 @@
 		</ul>
 	</Carte>
 
+	{#if data.renfort}
+		<!-- Le renfort polyvalent lit tous les murs d'équipe : il choisit ceux qui le font sonner. Les gardes non armées sonnent toujours. -->
+		<Carte titre="Équipes en renfort">
+			<p class="doux">Vous lisez tous les murs d’équipe. Choisissez ceux qui sonnent. Une garde non armée sonne toujours, quelle que soit l’équipe.</p>
+			<ul role="list" class="sujets notifications-renfort">
+				{#each data.renfort as e (e.id)}
+					<li>
+						<form method="POST" action="?/suivreEquipe" use:enhance={garder}>
+							<input type="hidden" name="equipe" value={e.id} />
+							<Interrupteur libelle={e.nom} description="Ses publications et commentaires sonnent sur votre téléphone." nom="oui" coche={e.suivie} envoyer />
+						</form>
+					</li>
+				{/each}
+			</ul>
+		</Carte>
+	{/if}
+
 	{#if data.courriel !== null && data.courriel !== undefined}
 		<Carte titre="Par e-mail">
 			<form method="POST" action="?/courriel" use:enhance={garder}>

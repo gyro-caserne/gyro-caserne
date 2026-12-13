@@ -1,4 +1,4 @@
-import { aNePasManquer, apercusDesMurs, fetesDuJourAuCentre, exigerMessagerie, mursDe, RefusDroit, type ApercuMur, type Mur } from '@gyro-caserne/socle';
+import { aNePasManquer, apercusDesMurs, fetesDuJourAuCentre, exigerMessagerie, mursEtAppartenances, RefusDroit, type ApercuMur, type Mur } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { exigerActeur } from '#lib/server/formulaire-mur.ts';
 import type { LayoutServerLoad } from './$types';
@@ -11,10 +11,10 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 	const surMessages = url.pathname === '/echanges/messages' || url.pathname.startsWith('/echanges/messages/');
 	const acteur = exigerActeur(locals);
 	// Les messages ont leur propre chargement : les murs ne sont pas lus.
-	if (surMessages) return { messagerie: true, avis: null, sections: { centre: null, groupes: [], autres: [], supervision: [] }, aujourdhui: { anniversaires: [], paliers: [], evenement: null }, aVenir: [] };
+	if (surMessages) return { messagerie: true, polyvalent: false, avis: null, sections: { centre: null, groupes: [], autres: [], supervision: [] }, aujourdhui: { anniversaires: [], paliers: [], evenement: null }, aVenir: [] };
 	const aujourdhui = aujourdhuiParis();
-	const [murs, apercus, { annonces, evenements, nouveautes }, { anniversaires, paliers }, messagerie] = await Promise.all([
-		mursDe(locals.base, acteur, aujourdhui),
+	const [{ murs, appartenances }, apercus, { annonces, evenements, nouveautes }, { anniversaires, paliers }, messagerie] = await Promise.all([
+		mursEtAppartenances(locals.base, acteur, aujourdhui),
 		apercusDesMurs(locals.base, acteur, aujourdhui),
 		aNePasManquer(locals.base, acteur, aujourdhui, maintenantParis()),
 		// Les anniversaires et les paliers d'ancienneté du jour, en une requête.
@@ -46,6 +46,8 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 	return {
 		// Les filtres « Murs » | « Messages » ne s'affichent qu'à qui a la messagerie.
 		messagerie,
+		// Le renfort polyvalent (hors chef et adjoint) : les équipes qu'il ne suit pas sont « Autres équipes », pas une supervision.
+		polyvalent: appartenances.polyvalent && !appartenances.tous,
 		avis: url.searchParams.get('refus') === 'messagerie' ? 'La messagerie n’est pas ouverte à votre profil.' : null,
 		sections: {
 			centre: tuiles.find((t) => t.type === 'centre') ?? null,

@@ -48,6 +48,10 @@
 	{:else}
 		<!-- Les gardes non armées où agir ; le retour d'un geste s'affiche en haut de la page, comme les autres. -->
 		<Besoins besoins={data.besoins ?? []} />
+		{#if data.polyvalent}
+			<!-- Le renfort polyvalent : toutes les gardes des 7 jours, pas seulement celles à armer. -->
+			<a class="remplacements-rejoindre lien-secondaire" href="/remplacements/rejoindre">Rejoindre une garde</a>
+		{/if}
 		<nav class="segments onglets" aria-label="Remplacements">
 			{#each onglets as o (o.id)}
 				<a href="?onglet={o.id}" aria-current={data.onglet === o.id ? 'page' : undefined}>{o.libelle}{#if o.n > 0}<span class="compte"><span class="masque"> : </span>{o.n}</span>{/if}</a>

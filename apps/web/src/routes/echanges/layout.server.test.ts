@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { attribution, comite, lireMur, personne, profil, publication, publier, repondreEvenement, responsabilite } from '@gyro-caserne/socle';
+import { attribution, comite, lireMur, personne, profil, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from '#lib/aujourdhui.ts';
 import { locaux, preparer } from './de-test.ts';
 import { load } from './+layout.server';
@@ -67,6 +67,17 @@ describe('liste des murs', () => {
 		expect(supervision).not.toContain('centre');
 		expect(supervision).not.toContain('vie');
 		expect(sections.supervision.every((t: Tuile) => t.membre === false)).toBe(true);
+	});
+
+	it('renfort polyvalent : les équipes qu’il ne suit pas vont dans « Autres équipes » ; il est dit polyvalent', async () => {
+		const { base, alice, bruno, e2 } = await preparer();
+		const [role] = await base.insert(responsabilite).values({ nom: 'Renfort polyvalent', nature: 'mission', typePerimetre: 'centre' }).returning();
+		await base.insert(responsabiliteDroit).values({ responsabiliteId: role!.id, droit: 'RENFORT_POLYVALENT' });
+		await base.insert(attribution).values({ personneId: alice.id, responsabiliteId: role!.id, perimetreType: 'centre', perimetreId: null, debut: '2026-01-01', saisiePar: 'super:a@b.fr', saisieLe: '2026-01-01' });
+		const data = await charger(locaux(base, alice));
+		expect(data.polyvalent).toBe(true);
+		expect(data.sections.supervision.map((t: Tuile) => t.cle)).toContain(`equipe:${e2.id}`);
+		expect((await charger(locaux(base, bruno))).polyvalent).toBe(false);
 	});
 
 	it('super administrateur : Mes groupes vide, tout ce qu’il voit dans Supervision, Aujourd’hui sans événement', async () => {
