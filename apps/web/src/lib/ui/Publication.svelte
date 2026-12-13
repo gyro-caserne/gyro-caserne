@@ -234,11 +234,11 @@
 
 	{#if p.pdf}
 		<!-- Ouvert hors de l'appli (visionneuse du téléphone) : dans l'appli installée, il n'y aurait pas de retour. -->
-		<a class="carte-pdf" href="/echanges/pdf/{p.id}" target="_blank" rel="noopener" aria-label="{p.pdf.nom}, {detailsPdf(p.pdf)}, PDF, dans un nouvel onglet">
+		<a class="carte-pdf" href="/echanges/pdf/{p.id}" target="_blank" rel="noopener">
 			{#if p.pdf.apercu}<img src="/echanges/pdf/{p.id}/apercu" alt="" loading="lazy" />{/if}
 			<span class="carte-pdf-ligne">
 				<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.fichier} /></svg>
-				<span class="carte-pdf-texte"><span class="carte-pdf-nom">{p.pdf.nom}</span><span class="carte-pdf-details">{detailsPdf(p.pdf)}</span></span>
+				<span class="carte-pdf-texte"><span class="carte-pdf-nom">{p.pdf.nom}</span><span class="carte-pdf-details"><span class="masque">{', '}</span>{detailsPdf(p.pdf)}</span><span class="masque">, PDF, dans un nouvel onglet</span></span>
 			</span>
 		</a>
 	{/if}
