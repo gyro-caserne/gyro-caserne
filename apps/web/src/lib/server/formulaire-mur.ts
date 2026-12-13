@@ -3,7 +3,7 @@ import { DEJA_PREVENU, DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit
 
 // 4 photos de 200 Ko et 0,1 Mo pour le texte et les autres champs.
 const ENVOI_MAX = 4 * TAILLE_PHOTO_MAX + 100 * 1024;
-// « Publier » : en plus, un PDF de 2 Mo et l'aperçu de sa page 1.
+// « Publier » : en plus, un PDF de 1 Mo et l'aperçu de sa page 1.
 export const ENVOI_PUBLIER_MAX = ENVOI_MAX + TAILLE_PDF_MAX + TAILLE_PHOTO_MAX;
 
 export function exigerActeur(locals: App.Locals): Acteur {
@@ -75,7 +75,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	// Sans JavaScript, le PDF arrive avec les photos ; avec, à part (champ « pdf »), avec l'aperçu et le nombre de pages lus par le navigateur.
 	const pdfs = [...f.getAll('pdf').filter((v): v is File => typeof v !== 'string' && v.size > 0), ...envoyes.filter(estPdf)];
 	const fichiers = envoyes.filter((p) => !estPdf(p));
-	const refus = fichiers.some(estWord) ? 'Enregistrez-le d’abord en PDF.' : pdfs.length > 1 ? 'Un seul PDF par publication.' : pdfs.some((p) => p.size > TAILLE_PDF_MAX) ? 'Ce PDF dépasse 2 Mo.' : null;
+	const refus = fichiers.some(estWord) ? 'Enregistrez-le d’abord en PDF.' : pdfs.length > 1 ? 'Un seul PDF par publication.' : pdfs.some((p) => p.size > TAILLE_PDF_MAX) ? 'Ce PDF dépasse 1 Mo.' : null;
 	if (refus) return { valeurs, erreurs: { photos: refus } };
 	if (fichiers.some((p) => p.size > TAILLE_PHOTO_MAX))
 		return { valeurs, erreurs: { photos: `Photo trop lourde, 200 Ko au plus.${js ? '' : ' Sans JavaScript, les photos ne sont pas réduites. Réduisez-les avant de les envoyer.'}` } };
@@ -118,7 +118,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Photo trop lourde (200 Ko au plus)': { champ: 'photos', texte: 'Photo trop lourde, 200 Ko au plus.' },
 	'PDF seulement': { champ: 'photos', texte: 'Ce fichier n’est pas un PDF valide.' },
 	'PDF invalide': { champ: 'photos', texte: 'Ce fichier n’est pas un PDF valide.' },
-	'PDF trop lourd': { champ: 'photos', texte: 'Ce PDF dépasse 2 Mo.' },
+	'PDF trop lourd': { champ: 'photos', texte: 'Ce PDF dépasse 1 Mo.' },
 	'Un seul PDF': { champ: 'photos', texte: 'Un seul PDF par publication.' },
 	'Question vide': { champ: 'sondage', texte: 'Indiquez la question du sondage.' },
 	'Question trop longue': { champ: 'sondage', texte: 'La question ne peut pas dépasser 200 caractères.' },

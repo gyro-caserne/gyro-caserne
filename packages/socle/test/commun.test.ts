@@ -30,8 +30,8 @@ describe('PDF d’une publication', () => {
 		expect(() => exigerPdf({ nom: 'note.pdf', donnees: 'texte' as never })).toThrow('PDF seulement');
 	});
 
-	it('refuse au-delà de 2 Mo (limite d’une ligne D1)', () => {
-		expect(TAILLE_PDF_MAX).toBeLessThan(2_000_000);
+	it('refuse au-delà de 1 Mo (temps de calcul de l’envoi mesuré ; une ligne D1 tient 2 Mo)', () => {
+		expect(TAILLE_PDF_MAX).toBe(1_000_000);
 		expect(exigerPdf({ nom: 'a', donnees: pdf(TAILLE_PDF_MAX) })!.donnees.length).toBe(TAILLE_PDF_MAX);
 		expect(() => exigerPdf({ nom: 'a', donnees: pdf(TAILLE_PDF_MAX + 1) })).toThrow('PDF trop lourd');
 	});

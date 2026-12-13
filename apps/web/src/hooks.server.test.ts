@@ -3,6 +3,7 @@ import { ENTETES, personne, session } from '@gyro-caserne/socle';
 import { baseDeTest } from '@gyro-caserne/socle/base-de-test';
 import { creerAuth } from '#lib/server/auth.ts';
 import { envoiRefuse } from '#lib/server/taille-envoi.ts';
+import { ENVOI_PUBLIER_MAX } from '#lib/server/formulaire-mur.ts';
 import { handle, handleError } from './hooks.server.ts';
 
 const SECRET = 'secret-de-test-assez-long-pour-better-auth';
@@ -42,6 +43,13 @@ describe('taille des envois, pour toutes les routes', () => {
 		expect(envoiRefuse(new Request('http://x/'), '/')).toBeNull();
 		expect(envoiRefuse(new Request('http://x/', { method: 'HEAD' }), '/')).toBeNull();
 		expect(envoiRefuse(new Request('http://x/deconnexion', { method: 'POST' }), '/deconnexion')).toBeNull();
+	});
+
+	it('« Publier » : 3 Mo, au-dessus du plafond de l’action (4 photos, un PDF et son aperçu), qui donne un message plus précis', () => {
+		expect(ENVOI_PUBLIER_MAX).toBeGreaterThan(2 * MO);
+		expect(ENVOI_PUBLIER_MAX).toBeLessThan(3 * MO);
+		expect(envoiRefuse(envoi(ENVOI_PUBLIER_MAX + 1), '/echanges/publier')).toBeNull();
+		expect(envoiRefuse(envoi(3 * MO + 1), '/echanges/publier')?.status).toBe(413);
 	});
 
 	it('aperçu du fichier des agents : 4 Mo, réponse en JSON', async () => {

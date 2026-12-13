@@ -23,7 +23,7 @@ export const photo = sqliteTable(
 	() => [check('photo_type', checkDans('type', TYPES_PHOTO))]
 );
 
-// Le PDF d'une publication, tel quel (moins de 2 Mo, voir TAILLE_PDF_MAX) ; sa référence est dans pdf_publication.
+// Le PDF d'une publication, tel quel (1 Mo au plus, voir TAILLE_PDF_MAX) ; sa référence est dans pdf_publication.
 export const pdf = sqliteTable('pdf', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	donnees: octets('donnees').notNull(),

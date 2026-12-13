@@ -57,9 +57,10 @@ export function exigerPhotos(valeur: Photo[] | undefined, max = PHOTOS_MAX): Pho
 	return photos as PhotoValide[];
 }
 
-// Un PDF par publication, gardé tel quel dans la base des photos : sous 2 Mo, la limite d'une ligne D1 (2 000 000 octets, avec la place
-// des autres colonnes). L'aperçu est la page 1 en photo, faite par le navigateur ; le nom est gardé sans chemin ni extension.
-export const TAILLE_PDF_MAX = 1_990_000;
+// Un PDF par publication, gardé tel quel dans la base des photos. 1 Mo au plus : à 2 Mo (la limite d'une ligne D1), l'envoi
+// coûtait trop de calcul au serveur (banc de la PR #157). L'aperçu est la page 1 en photo, faite par le navigateur ; le nom est
+// gardé sans chemin ni extension.
+export const TAILLE_PDF_MAX = 1_000_000;
 
 export type Pdf = { nom: string; donnees: Uint8Array; pages?: number | null; apercu?: Photo | null };
 export type PdfValide = { nom: string; donnees: Uint8Array; pages: number | null; apercu: PhotoValide | null };
