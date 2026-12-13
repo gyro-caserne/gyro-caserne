@@ -1,8 +1,11 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { DEJA_PREVENU, DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PHOTO_MAX, TOUS_REFUSE, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
+import { trierFichiers } from '#lib/murs/fichiers.ts';
+import { DEJA_PREVENU, DonneeInvalide, encoderMentions, MENTIONS_MAX, RefusDroit, TAILLE_PDF_MAX, TAILLE_PHOTO_MAX, TOUS_REFUSE, type Acteur, type DonneesPublication, type IdMention } from '@gyro-caserne/socle';
 
 // 4 photos de 200 Ko et 0,1 Mo pour le texte et les autres champs.
 const ENVOI_MAX = 4 * TAILLE_PHOTO_MAX + 100 * 1024;
+// « Publier » : en plus, un PDF de 1 Mo et l'aperçu de sa page 1.
+export const ENVOI_PUBLIER_MAX = ENVOI_MAX + TAILLE_PDF_MAX + TAILLE_PHOTO_MAX;
 
 export function exigerActeur(locals: App.Locals): Acteur {
 	if (!locals.acteur) redirect(303, '/connexion');
@@ -44,9 +47,9 @@ export function texteMentionne(f: FormData, cle = 'texte'): string {
 }
 
 // Avant toute lecture du corps : un envoi sans longueur annoncée ou trop lourd est refusé, pour ne pas saturer la mémoire du serveur.
-export function envoiTropLourd(request: Request): boolean {
+export function envoiTropLourd(request: Request, max = ENVOI_MAX): boolean {
 	const longueur = Number(request.headers.get('content-length') ?? NaN);
-	return !Number.isFinite(longueur) || longueur > ENVOI_MAX;
+	return !Number.isFinite(longueur) || longueur > max;
 }
 
 // Envoi fait avec JavaScript : SvelteKit ajoute cet en-tête, et les photos ont été réduites dans le navigateur.
@@ -69,7 +72,11 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 		ouverture: texte(f, 'ouverture'),
 		cloture: texte(f, 'cloture')
 	};
-	const fichiers = f.getAll('photos').filter((v): v is File => typeof v !== 'string' && v.size > 0);
+	// Le type déclaré ou l'extension : le socle vérifie ensuite la signature du PDF. Sans JavaScript, le PDF arrive avec les photos ;
+	// avec, à part (champ « pdf »), avec l'aperçu et le nombre de pages lus par le navigateur.
+	const envoyes = [...f.getAll('pdf'), ...f.getAll('photos')].filter((v): v is File => typeof v !== 'string' && v.size > 0);
+	const { photos: fichiers, pdf: lePdf, erreur } = trierFichiers(envoyes);
+	if (erreur) return { valeurs, erreurs: { photos: erreur } };
 	if (fichiers.some((p) => p.size > TAILLE_PHOTO_MAX))
 		return { valeurs, erreurs: { photos: `Photo trop lourde, 200 Ko au plus.${js ? '' : ' Sans JavaScript, les photos ne sont pas réduites. Réduisez-les avant de les envoyer.'}` } };
 
@@ -82,9 +89,16 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	if (type === 'evenement') donnees.evenement = { debut: valeurs.debut!, lieu: valeurs.lieu!, convoques: valeurs.equipes!.length > 0 ? valeurs.equipes!.map(Number) : 'tous' };
 	// « Moi » : la valeur vide.
 	if (valeurs.auNomDe) donnees.comiteId = Number(valeurs.auNomDe);
-	if (fichiers.length > 0) donnees.photos = await Promise.all(fichiers.map(async (p) => ({ type: p.type, donnees: new Uint8Array(await p.arrayBuffer()) })));
+	if (fichiers.length > 0) donnees.photos = await Promise.all(fichiers.map(octetsPhoto));
+	if (lePdf) {
+		const apercu = f.get('pdfApercu');
+		const pages = texte(f, 'pdfPages');
+		donnees.pdf = { nom: lePdf.name, donnees: new Uint8Array(await lePdf.arrayBuffer()), pages: pages ? Number(pages) : null, apercu: typeof apercu !== 'string' && apercu && apercu.size > 0 ? await octetsPhoto(apercu) : null };
+	}
 	return { donnees, valeurs };
 }
+
+const octetsPhoto = async (p: File) => ({ type: p.type, donnees: new Uint8Array(await p.arrayBuffer()) });
 
 // Message du socle -> champ du formulaire et phrase claire. Un message absent de la table s'affiche tel quel.
 const DONNEES: Record<string, { champ?: string; texte: string }> = {
@@ -98,6 +112,10 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'4 photos au plus': { champ: 'photos', texte: '4 photos au plus.' },
 	'Photo JPEG ou WebP seulement': { champ: 'photos', texte: 'Les photos doivent être en JPEG ou WebP.' },
 	'Photo trop lourde (200 Ko au plus)': { champ: 'photos', texte: 'Photo trop lourde, 200 Ko au plus.' },
+	'PDF seulement': { champ: 'photos', texte: 'Ce fichier n’est pas un PDF valide.' },
+	'PDF invalide': { champ: 'photos', texte: 'Ce fichier n’est pas un PDF valide.' },
+	'PDF trop lourd': { champ: 'photos', texte: 'Ce PDF dépasse 1 Mo.' },
+	'Un seul PDF': { champ: 'photos', texte: 'Un seul PDF par publication.' },
 	'Question vide': { champ: 'sondage', texte: 'Indiquez la question du sondage.' },
 	'Question trop longue': { champ: 'sondage', texte: 'La question ne peut pas dépasser 200 caractères.' },
 	'Réponse trop longue': { champ: 'sondage', texte: 'Une réponse ne peut pas dépasser 100 caractères.' },

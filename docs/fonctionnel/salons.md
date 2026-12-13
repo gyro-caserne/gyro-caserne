@@ -41,7 +41,7 @@ En tête de chaque mur, une bande à sa couleur dit à quoi il sert (sur le mur 
 
 ## Une publication
 
-Elle se prépare sur sa propre page (« Écrire », ou « Publier dans … » depuis un mur) : on y choisit le mur, puis le genre. Un texte, jusqu'à 4 photos, et un **type** :
+Elle se prépare sur sa propre page (« Écrire », ou « Publier dans … » depuis un mur) : on y choisit le mur, puis le genre. Un texte, jusqu'à 4 photos, un PDF, et un **type** :
 
 - **Message** (par défaut) ;
 - **Annonce** : peut demander une **prise de connaissance**, réservée aux modérateurs du mur ;
@@ -114,6 +114,16 @@ Exemple : Zoé a 30 ans. Paul ouvre Échanges, voit « Zoé Bernard fête son an
 - Un appui sur une photo l'ouvre en grand, sans quitter la page. Les photos d'une même publication s'enchaînent : glisser du doigt à gauche ou à droite, flèches à l'écran sur ordinateur, touches gauche et droite ; « 2 sur 4 » dit où l'on en est, et le changement est annoncé aux lecteurs d'écran. Glisser vers le bas, « Fermer », Échap ou le retour du téléphone ferment, et toute la visite ne compte que pour un pas d'historique (l'appli installée sur iPhone n'a pas de bouton retour). Avec « Réduire les animations », on passe d'une photo à l'autre sans mouvement. Le contour de focus ne se montre qu'au clavier. Sans JavaScript, le lien mène à la photo. Les photos des messages, de la prise de garde et des anomalies s'ouvrent de même, une par une.
 - Supprimer une publication supprime ses photos.
 
+## PDF
+
+- Un PDF par publication au plus (note de service, compte rendu), avec ou sans photos, sur tous les murs où l'on publie. Pas dans un commentaire ni dans la messagerie. **1 Mo au plus** : au-delà, « Ce PDF dépasse 1 Mo. ». Un fichier Word est refusé : « Enregistrez-le d'abord en PDF. ». Un seul PDF : « Un seul PDF par publication. ».
+- Le PDF est gardé tel quel, dans la base des photos ; la jauge de Réglages le compte. Avant l'envoi, le téléphone fait une photo de sa page 1 (l'aperçu) et compte ses pages. Un PDF protégé, ou un envoi sans JavaScript, part sans aperçu.
+- Sur le mur, une carte sous le texte : l'aperçu, le nom du fichier, le nombre de pages et le poids (« Note de service, 3 pages, 240 Ko »). Un appui l'ouvre dans la visionneuse du téléphone (hors de l'appli sur certains Android), dans un nouvel onglet sur ordinateur.
+- **Privé**, comme les photos : seuls ceux qui voient le mur l'ouvrent. Supprimer la publication l'efface ; la conservation de 24 mois aussi.
+- Pourquoi 1 Mo et pas 2 : voir [0010](../decisions/0010-photos-dans-leur-base.md).
+
+Exemple : le chef de centre publie sur « Le centre » une annonce avec la note de service du mois en PDF (3 pages, 240 Ko). Chacun voit la première page sur le mur et ouvre le PDF d'un appui.
+
 ## Conservation
 
 - Les publications sont **effacées après 24 mois** (réglage du centre, `conservationPublicationsMois`), chaque nuit : avec leurs photos, commentaires, « J'aime », réponses aux événements, votes, prises de connaissance et les lignes de la cloche qui y mènent. Les **épinglées** restent ; un événement reste 24 mois après sa date.
@@ -127,7 +137,7 @@ Exemple : le 7 novembre 2026, la nuit efface ce qui a été publié avant le 7 n
 ## Ce que la fonction ne fait pas (pour l'instant)
 
 - Messages privés : voir [Messagerie](messagerie.md).
-- Mentions (@nom), recherche, fichiers autres que des photos.
+- Recherche, fichiers autres que des photos et un PDF (Word, tableurs).
 - Ouvrir un mur à d'autres agents (un référent qui publie dans « Le centre »), fermer un mur aux agents, ouvrir un mur d'équipe.
 
 ## Exemple

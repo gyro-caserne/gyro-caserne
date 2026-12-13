@@ -6,8 +6,9 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import GyroDuMoment from '#lib/gyro/GyroDuMoment.svelte';
 	import { lireAffichageContexte } from '#lib/gyro/niveau.ts';
+	import { detailsPdf } from '#lib/murs/fichiers.ts';
 	import { deNom, heure, leEtHeure, quand as quandBref } from '#lib/murs/quand.ts';
-	import { ICONES_ROLES } from './icones-roles.ts';
+	import { DESSINS, ICONES_ROLES } from './icones-roles.ts';
 	import { aReplier, surveillerRepli } from './repli.ts';
 	import Pastille from './Pastille.svelte';
 	import PhotosCommentaire from './PhotosCommentaire.svelte';
@@ -229,6 +230,17 @@
 				<li><a href="/echanges/photo/{id}" data-visionneuse><img src="/echanges/photo/{id}" alt="Photo {i + 1} sur {p.photos.length}, publiée par {auteur}" loading="lazy" /></a></li>
 			{/each}
 		</ul>
+	{/if}
+
+	{#if p.pdf}
+		<!-- Ouvert hors de l'appli (visionneuse du téléphone) : dans l'appli installée, il n'y aurait pas de retour. -->
+		<a class="carte-pdf" href="/echanges/pdf/{p.id}" target="_blank" rel="noopener">
+			{#if p.pdf.apercu}<img src="/echanges/pdf/{p.id}/apercu" alt="" loading="lazy" />{/if}
+			<span class="carte-pdf-ligne">
+				<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={DESSINS.fichier} /></svg>
+				<span class="carte-pdf-texte"><span class="carte-pdf-nom">{p.pdf.nom}</span><span class="carte-pdf-details"><span class="masque">{', '}</span>{detailsPdf(p.pdf)}</span><span class="masque">, PDF, dans un nouvel onglet</span></span>
+			</span>
+		</a>
 	{/if}
 
 	<div class="pied">
@@ -600,6 +612,53 @@
 	.mosaique:not(.mosaique-1) img {
 		height: 100%;
 		object-fit: cover;
+	}
+
+	/* Le PDF joint : sa page 1 (le haut, là où est le titre), puis son nom ; plat, sur le fond de la page. */
+	.carte-pdf {
+		display: block;
+		margin: 0 var(--espace-16);
+		border-radius: var(--rayon-bouton);
+		overflow: hidden;
+		background: var(--fond);
+		color: var(--encre);
+		text-decoration: none;
+	}
+	.carte-pdf img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+		object-position: top;
+		background: var(--surface);
+	}
+	.carte-pdf-ligne {
+		display: flex;
+		align-items: center;
+		gap: var(--espace-12);
+		min-height: var(--cible);
+		padding: var(--espace-12);
+	}
+	.carte-pdf-ligne svg {
+		flex: none;
+	}
+	.carte-pdf-texte {
+		min-width: 0;
+	}
+	.carte-pdf-nom {
+		display: block;
+		font-weight: 700;
+		overflow-wrap: anywhere;
+	}
+	.carte-pdf-details {
+		display: block;
+		color: var(--doux);
+		font-size: var(--texte-14);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.carte-pdf:hover .carte-pdf-nom {
+			text-decoration: underline;
+		}
 	}
 
 	/* Gérer, Répondre en privé : de petits boutons du style de « Commenter », sur la même ligne ; la cible reste grande. */

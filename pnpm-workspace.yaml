@@ -10,3 +10,7 @@ allowBuilds:
 
 # Versions exactes à chaque ajout de dépendance
 saveExact: true
+
+# pdf.js n'a besoin de @napi-rs/canvas que sous Node : l'appli l'utilise dans le navigateur seulement
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { clotureParDefaut, maintenantParis, septJoursPlusTard } from '#lib/aujourdhui.ts';
-import { attribution, comite, photoPublication, publication, responsabilite } from '@gyro-caserne/socle';
-import { jpeg, locaux, preparer, requeteFormulaire } from '../de-test.ts';
+import { attribution, comite, pdfPublication, photoPublication, publication, responsabilite, TAILLE_PDF_MAX } from '@gyro-caserne/socle';
+import { jpeg, locaux, pdf, preparer, requeteFormulaire } from '../de-test.ts';
+import { TAILLE_PDF_MAX as PLAFOND_NAVIGATEUR } from '#lib/murs/fichiers.ts';
 import { actions, load } from './+page.server';
 
 const champsDates = (): [string, string][] => {
@@ -133,9 +134,9 @@ describe('publier', () => {
 		expect(sans.data.erreurs.photos).toBe('Photo trop lourde, 200 Ko au plus. Sans JavaScript, les photos ne sont pas réduites. Réduisez-les avant de les envoyer.');
 		const avec = await envoyer(locaux(base, alice), await requeteFormulaire(corps, { 'x-sveltekit-action': 'true' }));
 		expect(avec.data.erreurs.photos).toBe('Photo trop lourde, 200 Ko au plus.');
-		const lourd = (enTetes: Record<string, string>) => new Request('http://x', { method: 'POST', body: 'x', headers: { ...enTetes, 'content-type': 'multipart/form-data; boundary=a', 'content-length': String(2 * 1024 * 1024) } });
+		const lourd = (enTetes: Record<string, string>) => new Request('http://x', { method: 'POST', body: 'x', headers: { ...enTetes, 'content-type': 'multipart/form-data; boundary=a', 'content-length': String(4 * 1024 * 1024) } });
 		expect((await envoyer(locaux(base, alice), lourd({}))).data.message).toContain('Sans JavaScript');
-		expect((await envoyer(locaux(base, alice), lourd({ 'x-sveltekit-action': 'true' }))).data.message).toBe('Envoi trop lourd, 4 photos de 200 Ko au plus.');
+		expect((await envoyer(locaux(base, alice), lourd({ 'x-sveltekit-action': 'true' }))).data.message).toBe('Envoi trop lourd, 4 photos de 200 Ko et un PDF de 1 Mo au plus.');
 	});
 
 	it('refus affichés sur le formulaire, saisie et mur gardés', async () => {
@@ -222,10 +223,18 @@ describe('taille des envois', () => {
 		expect(await base.select().from(publication)).toHaveLength(0);
 	});
 
-	it('refuse en 413 un envoi au-delà de 4 photos de 200 Ko et 100 Ko pour le reste', async () => {
+	it('refuse en 413 un envoi au-delà de 4 photos de 200 Ko, un PDF avec son aperçu et 100 Ko pour le reste', async () => {
 		const { base, alice } = await preparer();
 		const longueur = (n: number) => new Request('http://x', { method: 'POST', body: 'x', headers: { 'content-type': 'multipart/form-data; boundary=a', 'content-length': String(n) } });
-		expect(await envoyer(locaux(base, alice), longueur(4 * 200 * 1024 + 100 * 1024 + 1))).toMatchObject({ status: 413, data: { message: expect.stringContaining('4 photos de 200 Ko') } });
+		expect(await envoyer(locaux(base, alice), longueur(5 * 200 * 1024 + TAILLE_PDF_MAX + 100 * 1024 + 1))).toMatchObject({ status: 413, data: { message: expect.stringContaining('4 photos de 200 Ko et un PDF de 1 Mo') } });
+	});
+
+	it('accepte 4 photos de 200 Ko, un PDF de 1 Mo avec son aperçu, et le texte', async () => {
+		const { base, alice } = await preparer();
+		const photos = Array.from({ length: 4 }, (_, i): [string, File] => ['photos', jpeg(200 * 1024, `p${i}.jpg`)]);
+		const r = await reussir(locaux(base, alice), [['mur', 'vie'], ['type', 'message'], ['texte', 'x'.repeat(4000)], ...photos, ['pdf', pdf(TAILLE_PDF_MAX)], ['pdfApercu', jpeg(200 * 1024, 'apercu.jpg')], ['pdfPages', '12']]);
+		expect(r.status).toBe(303);
+		expect(await base.select({ taille: pdfPublication.taille, pages: pdfPublication.pages }).from(pdfPublication)).toEqual([{ taille: TAILLE_PDF_MAX, pages: 12 }]);
 	});
 
 	it('accepte 4 photos de 200 Ko et le texte', async () => {
@@ -272,5 +281,42 @@ describe('publier au nom d’un comité', () => {
 			status: 403,
 			data: { message: 'Seul le rapporteur du comité publie en son nom.', erreurs: { auNomDe: 'Seul le rapporteur du comité publie en son nom.' } }
 		});
+	});
+});
+
+describe('PDF', () => {
+	const champs = (...fichiers: [string, string | File][]): [string, string | File][] => [['mur', 'vie'], ['type', 'message'], ['texte', 'Note'], ...fichiers];
+
+	it('avec JavaScript : le PDF, son aperçu et ses pages, à côté des photos', async () => {
+		const { base, alice } = await preparer();
+		const r = await reussir(locaux(base, alice), champs(['photos', jpeg()], ['pdf', pdf(1500)], ['pdfApercu', jpeg(800, 'apercu.jpg')], ['pdfPages', '3']));
+		expect(r.status).toBe(303);
+		const [lien] = await base.select().from(pdfPublication);
+		expect(lien).toMatchObject({ nom: 'Note de service', pages: 3, taille: 1500, apercuId: expect.any(Number) });
+		expect(await base.select().from(photoPublication)).toHaveLength(1);
+	});
+
+	it('sans JavaScript : le PDF arrive avec les photos, il part sans aperçu', async () => {
+		const { base, alice } = await preparer();
+		const r = await reussir(locaux(base, alice), champs(['photos', pdf(300 * 1024, 'Compte rendu.pdf')], ['photos', jpeg()]));
+		expect(r.status).toBe(303);
+		expect(await base.select().from(pdfPublication)).toMatchObject([{ nom: 'Compte rendu', pages: null, apercuId: null, taille: 300 * 1024 }]);
+		expect(await base.select().from(photoPublication)).toHaveLength(1);
+	});
+
+	it('le navigateur a le même plafond que le socle', () => {
+		expect(PLAFOND_NAVIGATEUR).toBe(TAILLE_PDF_MAX);
+	});
+
+	it('refus sur le champ des photos : Word, deux PDF, plus de 1 Mo, faux PDF', async () => {
+		const { base, alice } = await preparer();
+		const refus = async (...fichiers: [string, string | File][]) => (await agir(locaux(base, alice), champs(...fichiers))).data.erreurs.photos;
+		expect(await refus(['photos', new File([new Uint8Array([0x50, 0x4b, 3, 4])], 'note.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })])).toBe('Enregistrez-le d’abord en PDF.');
+		expect(await refus(['photos', new File([new Uint8Array([0xd0, 0xcf])], 'note.doc', { type: '' })])).toBe('Enregistrez-le d’abord en PDF.');
+		expect(await refus(['pdf', pdf()], ['photos', pdf()])).toBe('Un seul PDF par publication.');
+		expect(await refus(['photos', pdf(TAILLE_PDF_MAX + 1)])).toBe('Ce PDF dépasse 1 Mo.');
+		expect(await refus(['pdf', new File([jpeg().slice()], 'faux.pdf', { type: 'application/pdf' })])).toBe('Ce fichier n’est pas un PDF valide.');
+		expect(await refus(['pdf', pdf()], ['pdfPages', 'abc'])).toBe('Ce fichier n’est pas un PDF valide.');
+		expect(await base.select().from(publication)).toHaveLength(0);
 	});
 });

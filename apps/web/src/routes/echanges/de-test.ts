@@ -48,3 +48,10 @@ export function jpeg(taille = 1000, nom = 'photo.jpg') {
 	octets.set([0xff, 0xd8, 0xff, 0xe0]);
 	return new File([octets], nom, { type: 'image/jpeg' });
 }
+
+// Un fichier PDF fictif (la signature %PDF- suffit au contrôle).
+export function pdf(taille = 1000, nom = 'Note de service.pdf') {
+	const octets = new Uint8Array(taille);
+	octets.set(new TextEncoder().encode('%PDF-1.7\n'));
+	return new File([octets], nom, { type: 'application/pdf' });
+}

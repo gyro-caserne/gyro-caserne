@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ancienneteDuMatin, gardesDuMatin, effacerAgentsPartis, effacerAnciens, equipeSansChefDemain, fileDEnvoisVide, effacerPhotosOrphelines, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, gardesDuMatin, effacerAgentsPartis, effacerAnciens, equipeSansChefDemain, fileDEnvoisVide, effacerPdfOrphelins, effacerPhotosOrphelines, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment } from '@gyro-caserne/socle';
 import { envoyerCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
 import { avecPlanifie, limiteDeConservation } from './planifie.ts';
 
-vi.mock('@gyro-caserne/socle', async (original) => ({ ...(await original<typeof import('@gyro-caserne/socle')>()), effacerAgentsPartis: vi.fn(async () => 0), effacerAnciens: vi.fn(async () => {}), fileDEnvoisVide: vi.fn(async () => false), effacerPhotosOrphelines: vi.fn(async () => 0), effacerSouhaitsPasses: vi.fn(async () => {}), effacerVieillesPublications: vi.fn(async () => 0), effacerVieillesNotifications: vi.fn(async () => {}), effacerVieillesReservations: vi.fn(async () => {}), effacerVieillesDemandesReferents: vi.fn(async () => {}), mettreAJourReleves: vi.fn(async () => {}), planningDuMatin: vi.fn(async () => ({ publiees: 0, relances: 0 })), rappelsEte: vi.fn(async () => 0), remplacementsDuMoment: vi.fn(async () => ({ expirees: 0, relances: 0 })), equipeSansChefDemain: vi.fn(async () => 0), ancienneteDuMatin: vi.fn(async () => []), gardesDuMatin: vi.fn(async () => 0) }));
+vi.mock('@gyro-caserne/socle', async (original) => ({ ...(await original<typeof import('@gyro-caserne/socle')>()), effacerAgentsPartis: vi.fn(async () => 0), effacerAnciens: vi.fn(async () => {}), fileDEnvoisVide: vi.fn(async () => false), effacerPhotosOrphelines: vi.fn(async () => 0), effacerPdfOrphelins: vi.fn(async () => 0), effacerSouhaitsPasses: vi.fn(async () => {}), effacerVieillesPublications: vi.fn(async () => 0), effacerVieillesNotifications: vi.fn(async () => {}), effacerVieillesReservations: vi.fn(async () => {}), effacerVieillesDemandesReferents: vi.fn(async () => {}), mettreAJourReleves: vi.fn(async () => {}), planningDuMatin: vi.fn(async () => ({ publiees: 0, relances: 0 })), rappelsEte: vi.fn(async () => 0), remplacementsDuMoment: vi.fn(async () => ({ expirees: 0, relances: 0 })), equipeSansChefDemain: vi.fn(async () => 0), ancienneteDuMatin: vi.fn(async () => []), gardesDuMatin: vi.fn(async () => 0) }));
 vi.mock('./lib/server/courriel.ts', () => ({ envoyerCourriel: vi.fn(async () => {}) }));
 vi.mock('./lib/server/envoi-push.ts', () => ({ envoyerLot: vi.fn(async () => ({ envoyes: 0, perimes: 0 })) }));
 
@@ -69,6 +69,7 @@ describe('avecPlanifie', () => {
 		expect(vi.mocked(effacerAgentsPartis).mock.calls[0]!.slice(1)).toEqual(['2025-10-29', '2026-10-29', []]);
 		// Le ménage des photos orphelines, à l'heure de Paris.
 		expect(vi.mocked(effacerPhotosOrphelines).mock.calls[0]![2]).toBe('2026-10-29T04:30:00');
+		expect(vi.mocked(effacerPdfOrphelins).mock.calls[0]![2]).toBe('2026-10-29T04:30:00');
 		// Les souhaits d'anniversaire de la veille, au jour de Paris.
 		expect(vi.mocked(effacerSouhaitsPasses).mock.calls[0]![1]).toBe('2026-10-29');
 		expect(envoyerLot).not.toHaveBeenCalled();
@@ -86,6 +87,7 @@ describe('avecPlanifie', () => {
 		expect(effacerAnciens).not.toHaveBeenCalled();
 		expect(effacerVieillesPublications).not.toHaveBeenCalled();
 		expect(effacerPhotosOrphelines).not.toHaveBeenCalled();
+		expect(effacerPdfOrphelins).not.toHaveBeenCalled();
 		expect(effacerAgentsPartis).not.toHaveBeenCalled();
 	});
 

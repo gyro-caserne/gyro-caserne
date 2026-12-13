@@ -147,7 +147,7 @@ Spec : [2026-10-29-messagerie-design.md](../superpowers/specs/2026-10-29-message
 
 ## Taille des envois
 
-`hooks.server.ts` appelle `envoiRefuse` (`lib/server/taille-envoi.ts`) **avant** la session et la route : toute requête hors GET et HEAD sans `Content-Length` ou au-delà de **2 Mo** reçoit 413 et un texte court (JSON `{ message }` pour une requête JSON). Une requête sans corps passe. Exception : `/agents/fichier/apercu`, **4 Mo** (2 000 lignes : 2,14 Mo au pire mesuré). `?/publier` garde sa limite plus fine, **0,9 Mo** (4 photos de 200 Ko et 100 Ko pour le reste), avec son message dans le formulaire. Les navigateurs annoncent toujours la longueur d'un formulaire (vérifié en CI).
+`hooks.server.ts` appelle `envoiRefuse` (`lib/server/taille-envoi.ts`) **avant** la session et la route : toute requête hors GET et HEAD sans `Content-Length` ou au-delà de **2 Mo** reçoit 413 et un texte court (JSON `{ message }` pour une requête JSON). Une requête sans corps passe. Exception : `/agents/fichier/apercu`, **4 Mo** (2 000 lignes : 2,14 Mo au pire mesuré). `/echanges/publier` : **3 Mo** dans les hooks, et l'action garde sa limite plus fine, environ **2 Mo** (4 photos de 200 Ko, un PDF de 1 Mo et son aperçu de 200 Ko, 100 Ko pour le reste, `ENVOI_PUBLIER_MAX`), avec son message dans le formulaire. Les navigateurs annoncent toujours la longueur d'un formulaire (vérifié en CI).
 
 ## Composants
 

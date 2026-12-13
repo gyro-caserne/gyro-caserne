@@ -24,11 +24,11 @@ export { accueilDe, aDecider, casquettesDe, type Accueil, type ADecider, type Ca
 export { apercusDesMurs, type Apercu as ApercuMur } from './apercus.ts';
 export { ouvreQuiFaitQuoi, quiFaitQuoi, roleCourt, type QuiFaitQuoi, type RoleTenu } from './qui-fait-quoi.ts';
 export { audiences, equipesConvoquees, exigerMur, lireMursOuverts, mursDe, mursEtAppartenances, NIVEAUX_OUVERTS, type CleMur, type Convocation, type Mur, type NiveauOuvert } from './murs.ts';
-export { TAILLE_PHOTO_MAX, type Photo } from './commun.ts';
-export { effacerPhotosOrphelines } from './photos-orphelines.ts';
+export { TAILLE_PDF_MAX, TAILLE_PHOTO_MAX, type Pdf, type Photo } from './commun.ts';
+export { effacerPdfOrphelins, effacerPhotosOrphelines } from './photos-orphelines.ts';
 export { dateDEffacement, effacerAgent, effacerAgentsPartis, PARTIS_PAR_NUIT } from './partis.ts';
 export { deposerEcusson, ecussonDuCentre, octetsEcusson, retirerEcusson } from './ecusson.ts';
-export { effacerVieillesPublications, epingler, fermerCommentaires, lireMur, lirePublication, modifierPublication, photo, publier, remplissagePhotos, supprimerPublication, textePublication, type DonneesPublication, type RemplissagePhotos, type PublicationVue } from './actions/publications.ts';
+export { apercuPdf, effacerVieillesPublications, epingler, fermerCommentaires, lireMur, lirePublication, modifierPublication, pdfDePublication, photo, publier, remplissagePhotos, supprimerPublication, textePublication, type DonneesPublication, type RemplissagePhotos, type PublicationVue } from './actions/publications.ts';
 export { aimer, commenter, lireCommentaires, PHOTOS_COMMENTAIRE_MAX, prendreConnaissance, relancer, repondreEvenement, suiviPublication, supprimerCommentaire, voter, type CommentaireVue, type Personne, type Suivi } from './actions/interactions.ts';
 export { aNePasManquer, anniversairesDuJour, fetesDuJourAuCentre, fetesPourMoi, monAnniversaire, type ANePasManquer, type AnniversaireDuJour, type FetesDuJour, type FetesPourMoi, type ItemANePasManquer, type PalierDuJour } from './a-ne-pas-manquer.ts';
 export { anciennete, ans, ECHELONS, echelonDe, NOMS_ECHELON, PALIER_MAX, PALIER_MIN, PALIERS_PAR_DEFAUT, type Anciennete, type Echelon } from './anciennete-calcul.ts';

@@ -20,6 +20,7 @@ const pub = (p: Partial<PublicationVue> = {}): PublicationVue => ({
 	commentairesFermes: false,
 	annulee: false,
 	photos: [],
+	pdf: null,
 	jaime: 0,
 	commentaires: 0,
 	jaimeParMoi: false,
@@ -72,6 +73,23 @@ describe('page d’un mur', () => {
 		expect(page).toContain('href="?avant=1"');
 		expect(page).not.toContain('Revenir aux plus récentes');
 		expect(html({ plusAnciennes: true })).toContain('Revenir aux plus récentes');
+	});
+
+	it('un PDF : carte avec l’aperçu, le nom, les pages et le poids, qui l’ouvre dans un nouvel onglet', () => {
+		const page = html({ publications: [pub({ id: 4, pdf: { nom: 'Note de service', pages: 3, taille: 240 * 1024, apercu: true } })] });
+		const carte = page.match(/<a[^>]*class="carte-pdf[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+		expect(carte).toMatch(/href="\/echanges\/pdf\/4"/);
+		expect(carte).toMatch(/target="_blank"/);
+		expect(carte).toMatch(/rel="noopener"/);
+		expect(carte).not.toContain('data-visionneuse');
+		// L'aperçu est décoratif : la carte se nomme par son texte.
+		expect(carte).toMatch(/<img src="\/echanges\/pdf\/4\/apercu" alt=""/);
+		expect(carte.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).toBe('Note de service, 3 pages, 240 Ko, PDF, dans un nouvel onglet');
+		// Sans aperçu ni pages (PDF protégé, envoyé sans JavaScript) : l'icône et le poids seuls.
+		const sans = html({ publications: [pub({ id: 5, pdf: { nom: 'Scan', pages: null, taille: 300, apercu: false } })] });
+		expect(sans).not.toContain('/echanges/pdf/5/apercu');
+		expect(sans.match(/<a[^>]*class="carte-pdf[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).toBe('Scan, 1 Ko, PDF, dans un nouvel onglet');
+		expect(html({ publications: [pub()] })).not.toContain('carte-pdf');
 	});
 
 	it('montre l’événement, le sondage, les photos privées et les comptes, en texte', () => {

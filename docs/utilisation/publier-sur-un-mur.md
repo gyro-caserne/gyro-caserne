@@ -8,7 +8,7 @@ Ouvert à tout agent, sur les murs où il peut publier : « Vie du centre », le
 4. Écrivez votre texte dans « Votre message ». Pour mentionner un collègue, tapez @ puis le début de son prénom ou de son nom : choisissez-le dans la liste (flèches puis Entrée au clavier, ou appuyez sur son nom). Il sera prévenu. Seuls ceux qui voient le mur sont proposés.
 5. Pour un événement, indiquez la « Date et heure » et le « Lieu ». Cochez les « Équipes convoquées » ; sans case cochée, tout le mur est convoqué. Sur le mur d'une équipe, toute l'équipe est convoquée.
 6. Pour poser une question, voir [Comment créer un sondage ?](comment-creer-un-sondage.md).
-7. Pour ajouter des photos, appuyez sur « Ajouter des photos » et choisissez-en 4 au plus. Elles sont réduites avant l'envoi.
+7. Pour ajouter des photos ou un PDF, appuyez sur « Ajouter des photos ou un PDF ». Choisissez 4 photos au plus, réduites avant l'envoi, et un PDF de 1 Mo au plus (une note de service, un compte rendu). Un fichier Word est refusé : enregistrez-le d'abord en PDF.
 8. Appuyez sur « Publier dans … ». Vous revenez sur le mur, votre publication en tête.
 
 Si un champ est mal rempli, son message s'affiche dessous et le curseur s'y place : corrigez-le, puis appuyez de nouveau sur « Publier dans … ».
@@ -30,5 +30,7 @@ Chef de centre, adjoint, et rapporteur sur le mur de son comité : @tous prévie
 Une mention s'affiche « @Chloé Durand », en gras. La personne mentionnée la reçoit dans sa cloche et sur son téléphone (sauf de 22 h à 7 h : la cloche seule). Si vous ajoutez une mention en modifiant le texte, seule la personne ajoutée est prévenue.
 
 Les photos s'affichent en mosaïque. Appuyez sur une photo pour l'ouvrir en grand ; glissez du doigt à gauche ou à droite pour passer aux autres (« 2 sur 4 » dit où vous en êtes), vers le bas pour fermer. Sur ordinateur, utilisez les flèches à l'écran ou celles du clavier.
+
+Un PDF s'affiche sous le texte, avec sa première page, son nom, son nombre de pages et son poids (« Note de service, 3 pages, 240 Ko »). Appuyez dessus pour l'ouvrir dans la visionneuse du téléphone ; elle s'ouvre hors de l'appli sur certains téléphones Android. Seuls ceux qui voient le mur peuvent l'ouvrir.
 
 Les publications sont effacées au bout de 24 mois (durée réglée par le centre), sauf les épinglées.
