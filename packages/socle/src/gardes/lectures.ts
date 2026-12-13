@@ -1,11 +1,14 @@
-import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import type { Poste } from '../armement.ts';
-import { aLeDroitAuCentreSql } from '../droits.ts';
+import { aLeDroit, aLeDroitAuCentreSql, type Acteur } from '../droits.ts';
+import { DonneeInvalide, RefusDroit } from '../erreurs.ts';
+import { requeteDureesCourt, dureesDe } from '../remplacements/court.ts';
+import { manqueDe } from './ecritures.ts';
 
 // Les colonnes du morceau, nommées avec leur table : dans une sous-requête, un nom seul serait pris à la table de la sous-requête.
 const g = (colonne: string) => sql.raw(`"garde_armement"."${colonne}"`);
-import { gardeArmement, personne, renfortGarde } from '../schema.ts';
+import { equipe, gardeArmement, personne, renfortGarde } from '../schema.ts';
 
 // Ce que les pages lisent de l'armement des gardes : l'état stocké, jamais recalculé (décision 0052). Une requête, à placer dans un batch existant.
 
@@ -47,6 +50,8 @@ export function requeteBesoins(base: Base, moi: number, maintenant: string) {
 			// Une demande en attente qui couvre le morceau : reçue par moi (ou à moi), sinon n'importe laquelle (pour les chefs).
 			demandePourMoi: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${g('fin')} and ${couvre} and (d.cible_id = ${moi} or (d.cible_id is null and exists (select 1 from destinataire_remplacement x where x.demande_id = d.id and x.personne_id = ${moi} and x.refuse_le is null))) order by d.debut limit 1)`.as('demande_pour_moi'),
 			demande: sql<number | null>`(select d.id from demande_remplacement d where d.etat = 'attente' and d.debut < ${g('fin')} and ${couvre} order by d.debut limit 1)`.as('demande'),
+			// Le renfort polyvalent rejoint la garde sans accord, au lieu de proposer de venir.
+			polyvalent: sql<number>`${aLeDroitAuCentreSql(sql`${moi}`, 'RENFORT_POLYVALENT', aujourdhui)}`.as('polyvalent'),
 			renforts: sql<string>`(select json_group_array(json_object('id', r.id, 'personneId', r.personne_id, 'etat', r.etat, 'nom', p.prenom || ' ' || p.nom)) from renfort_garde r join personne p on p.id = r.personne_id where r.debut < ${g('fin')} and r.fin > ${g('debut')} and r.etat in ('propose', 'confirme'))`.as('renforts')
 		})
 		.from(gardeArmement)
@@ -66,6 +71,7 @@ export type Besoin = {
 	manque: Poste[];
 	chef: boolean;
 	peutVenir: boolean;
+	polyvalent: boolean;
 	demande: number | null;
 	mien: RenfortVu | null;
 	renforts: RenfortVu[];
@@ -85,10 +91,49 @@ export function besoinsDe(lignes: Awaited<ReturnType<typeof requeteBesoins>>, mo
 				manque: JSON.parse(l.manque) as Poste[],
 				chef,
 				peutVenir: l.peutVenir === 1,
+				polyvalent: l.polyvalent === 1,
 				demande: l.demandePourMoi ?? (chef ? l.demande : null),
 				mien: renforts.find((r) => r.personneId === moi) ?? null,
 				renforts: chef ? renforts.filter((r) => r.personneId !== moi) : []
 			};
 		})
 		.filter((b) => b.chef || b.peutVenir || b.demande !== null || b.mien !== null);
+}
+
+// Une garde que le renfort polyvalent peut rejoindre : ses heures, son équipe, son état, et ses renforts à lui dessus.
+export type GardeARejoindre = { debut: string; fin: string; equipe: string; arme: boolean; manque: Poste[]; miens: { id: number; debut: string; fin: string }[] };
+
+// Les gardes des 7 prochains jours, toutes équipes (l'état gardé, jamais recalculé), et les durées du remplacement court. Une requête,
+// après les droits déjà lus. Réservé au titulaire du renfort polyvalent.
+export async function gardesARejoindre(base: Base, acteur: Acteur, maintenant: string): Promise<{ gardes: GardeARejoindre[]; durees: number[] }> {
+	if (acteur.type !== 'personne') throw new DonneeInvalide('Réservé aux personnes ayant une fiche');
+	if (!(await aLeDroit(base, acteur, 'RENFORT_POLYVALENT', { type: 'centre' }, maintenant.slice(0, 10)))) throw new RefusDroit('RENFORT_POLYVALENT', { type: 'centre' });
+	const m = maintenant.slice(0, 16);
+	const [morceaux, miens, court] = await base.batch([
+		base
+			.select({ tranche: gardeArmement.tranche, trancheFin: gardeArmement.trancheFin, arme: gardeArmement.arme, manque: gardeArmement.manque, equipe: equipe.nom })
+			.from(gardeArmement)
+			.leftJoin(equipe, eq(equipe.id, gardeArmement.equipeId))
+			.where(gt(gardeArmement.trancheFin, m))
+			.orderBy(asc(gardeArmement.debut)),
+		base
+			.select({ id: renfortGarde.id, debut: renfortGarde.debut, fin: renfortGarde.fin, tranche: renfortGarde.tranche })
+			.from(renfortGarde)
+			.where(and(eq(renfortGarde.personneId, acteur.id), inArray(renfortGarde.etat, ['propose', 'confirme']), gt(renfortGarde.fin, m))),
+		requeteDureesCourt(base)
+	]);
+	const gardes: GardeARejoindre[] = [];
+	for (const x of morceaux) {
+		if (gardes.at(-1)?.debut === x.tranche) continue;
+		const siens = morceaux.filter((y) => y.tranche === x.tranche).map((y) => ({ arme: y.arme === 1, manque: JSON.parse(y.manque) as Poste[] }));
+		gardes.push({
+			debut: x.tranche,
+			fin: x.trancheFin,
+			equipe: x.equipe ?? '',
+			arme: siens.every((y) => y.arme),
+			manque: manqueDe({ morceaux: siens }),
+			miens: miens.filter((r) => r.tranche === x.tranche).map(({ id, debut, fin }) => ({ id, debut, fin }))
+		});
+	}
+	return { gardes, durees: dureesDe(court) };
 }

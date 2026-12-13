@@ -41,7 +41,7 @@ export function texteDesPlaces(manque: Poste[]): string {
 }
 const majuscule = (t: string) => `${t[0]!.toUpperCase()}${t.slice(1)}`;
 // Ce qui manque sur la tranche : pour chaque poste, le plus grand manque d'un morceau.
-const manqueDe = (t: TrancheGarde): Poste[] => {
+export const manqueDe = (t: { morceaux: { arme: boolean; manque: Poste[] }[] }): Poste[] => {
 	const non = t.morceaux.filter((m) => !m.arme);
 	const postes = [...new Set(non.flatMap((m) => m.manque))];
 	return postes.flatMap((p) => Array.from({ length: Math.max(...non.map((m) => m.manque.filter((x) => x === p).length)) }, () => p));

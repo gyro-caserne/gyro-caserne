@@ -107,6 +107,6 @@ export { fenetreGardes, gardesDe, type Morceau, type TrancheGarde } from './gard
 export { joursTouches, recalculerGardes, texteDesPlaces, urlGarde } from './gardes/ecritures.ts';
 export { gardesDuMatin } from './gardes/reveil.ts';
 export { deciderRenfort, proposerRenfort, rejoindreGarde, retirerRenfort } from './gardes/renforts.ts';
-export { besoinsDe, requeteBesoins, type Besoin, type RenfortVu } from './gardes/lectures.ts';
+export { besoinsDe, gardesARejoindre, requeteBesoins, type Besoin, type GardeARejoindre, type RenfortVu } from './gardes/lectures.ts';
 export { encoderMentions, mentionsDe, morceaux, texteSimple, type IdMention, type Morceau as MorceauTexte } from './mentions.ts';
 export { DEJA_PREVENU, MENTIONS_MAX, personnesDuMur, TOUS_REFUSE } from './mentions-murs.ts';

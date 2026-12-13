@@ -5,7 +5,7 @@ import { gardesDuMatin } from '../src/gardes/reveil.ts';
 import { recalculerGardes } from '../src/gardes/ecritures.ts';
 import { gardesDe } from '../src/gardes/calcul.ts';
 import { rejoindreGarde, retirerRenfort } from '../src/gardes/renforts.ts';
-import { requeteRenforts } from '../src/gardes/lectures.ts';
+import { besoinsDe, gardesARejoindre, requeteBesoins, requeteRenforts } from '../src/gardes/lectures.ts';
 import { candidats, disponible, lireContexte } from '../src/remplacements/contexte.ts';
 import { demanderRemplacement } from '../src/remplacements/demandes.ts';
 import { affectationEquipe, attribution, avisArmement, envoiPush, abonnementPush, gardeArmement, journal, personne, renfortGarde, responsabilite, responsabiliteDroit, vacancesAgent } from '../src/schema.ts';
@@ -140,5 +140,43 @@ describe('rejoindre une garde', () => {
 		await expect(essai('2026-11-11T05:00', '2026-11-11T08:00')).rejects.toThrow(new DonneeInvalide('Le renfort doit finir mercredi 11 novembre à 6 h au plus tard'));
 		await expect(essai('2026-11-10T19:00', 'n’importe quoi')).rejects.toThrow(new DonneeInvalide('Indiquez le début et la fin du renfort'));
 		expect(await base.select().from(renfortGarde)).toEqual([]);
+	});
+});
+
+describe('les gardes à rejoindre', () => {
+	it('les gardes des 7 jours, toutes équipes, avec leur état et ses renforts ; les durées du remplacement court', async () => {
+		const { base, a, jules } = await jeu();
+		await rejoindreGarde(base, a(jules), { debut: '2026-11-10T19:00', fin: '2026-11-10T22:00' }, maintenant, reglage);
+		// Les droits déjà lus (par le layout, dans une page) : une requête.
+		await gardesARejoindre(base, a(jules), maintenant);
+		base.requetes = 0;
+		const { gardes, durees } = await gardesARejoindre(base, a(jules), maintenant);
+		expect(base.requetes).toBe(1);
+		expect(durees).toEqual([2, 3]);
+		expect(gardes.map((g) => [g.debut, g.equipe, g.arme])).toEqual([
+			['2026-11-09T18:00', 'Équipe 1', true],
+			[MARDI.debut, 'Équipe 1', true],
+			// Le 11 novembre est férié : 24 h.
+			['2026-11-11T06:00', 'Équipe 1', true],
+			['2026-11-12T18:00', 'Équipe 1', true],
+			[VENDREDI.debut, 'Équipe 2', false],
+			['2026-11-14T06:00', 'Équipe 2', false],
+			['2026-11-15T06:00', 'Équipe 2', false]
+		]);
+		expect(gardes[1]).toMatchObject({ fin: MARDI.fin, miens: [{ debut: '2026-11-10T19:00', fin: '2026-11-10T22:00' }] });
+		expect(gardes[4]).toMatchObject({ manque: ['agent'], miens: [] });
+	});
+
+	it('réservé au titulaire du droit', async () => {
+		const { base, a, p } = await jeu();
+		await expect(gardesARejoindre(base, a(p.chloe), maintenant)).rejects.toBeInstanceOf(RefusDroit);
+	});
+
+	it('la carte « Gardes à armer » le dit polyvalent : il rejoint au lieu de proposer', async () => {
+		const { base, p, jules } = await jeu();
+		const [mien] = besoinsDe(await requeteBesoins(base, jules, maintenant), jules);
+		expect(mien).toMatchObject({ debut: VENDREDI.debut, peutVenir: true, polyvalent: true });
+		const [autre] = besoinsDe(await requeteBesoins(base, p.chloe, maintenant), p.chloe);
+		expect(autre).toMatchObject({ peutVenir: true, polyvalent: false });
 	});
 });
