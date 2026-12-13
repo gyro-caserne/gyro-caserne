@@ -86,6 +86,7 @@ Versions exactes : dans les `package.json` (pnpm les fixe à chaque ajout, `save
 | Brevo | API v3 | Envoi des courriels (lien et code de connexion), par simple requête HTTP, sans bibliothèque ([0007](../decisions/0007-brevo.md)) |
 | write-excel-file | 4.1.1 | Écrit le fichier de l'effectif (`.xlsx`, listes déroulantes), dans le navigateur |
 | read-excel-file | 9.3.12 | Relit le fichier de l'effectif, dans le navigateur |
+| pdf.js (`pdfjs-dist`) | 6.5.438 | Lit un PDF joint à une publication, dans le navigateur : nombre de pages et page 1 en photo (l'aperçu) |
 | age | 1.3.2 | Chiffre la copie hebdomadaire de la base pour la clé publique du porteur. Binaire officiel téléchargé par le workflow à une adresse fixe, empreinte SHA-256 vérifiée (la même que celle publiée par GitHub pour la version). Choisi plutôt que gpg pour sa simplicité côté porteur ([0030](../decisions/0030-copie-hebdomadaire.md)) |
 | Vitest | 5 | Tests |
 | Playwright (`@playwright/test`) | 1.64.1 | Tests dans un vrai navigateur (Chromium), aux tailles téléphone et ordinateur |
@@ -93,5 +94,7 @@ Versions exactes : dans les `package.json` (pnpm les fixe à chaque ajout, `save
 | Wrangler | 4 | Cloudflare (local et déploiement) |
 
 Fichier de l'effectif : write-excel-file et read-excel-file sont petits, maintenus et s'appuient sur fflate (zip) ; ExcelJS est écarté (21 Mo, plus maintenu, flux propres à Node). Le classeur est écrit et lu dans le navigateur, car l'offre gratuite de Workers limite le temps de calcul par requête. Le paquet du socle est déclaré sans effet de bord (`sideEffects: false`) : le navigateur n'en reçoit que ce qu'il importe (libellés des statuts), pas l'accès à la base.
+
+PDF des murs : pdf.js (Mozilla, licence Apache 2.0) est la bibliothèque de référence pour lire un PDF dans le navigateur ; aucune autre ne dessine une page sans serveur. Il n'est chargé qu'au choix d'un PDF dans « Publier » (`lib/murs/lire-pdf.ts`, import dynamique, environ 440 Ko, et son worker de 1,3 Mo servi par l'appli à part, `?url` de Vite) : jamais dans le paquet des pages. `isEvalSupported: false`, la politique de sécurité de l'appli interdisant `eval`. Sa dépendance facultative `@napi-rs/canvas`, utile sous Node seulement, n'est pas installée (`ignoredOptionalDependencies` de `pnpm-workspace.yaml`). Le serveur ne lit jamais un PDF : il vérifie sa signature et sa taille, puis le range.
 
 Les choix sont expliqués dans `docs/decisions/`.
