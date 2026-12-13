@@ -59,6 +59,7 @@ Format d'une page :
 - [Comment me faire remplacer ?](me-faire-remplacer.md)
 - [Comment venir en renfort ?](venir-en-renfort.md)
 - [Que faire quand une garde n'est pas armée ?](garde-non-armee.md)
+- [Comment rejoindre une garde en renfort ?](rejoindre-une-garde-en-renfort.md)
 - [Comment me faire remplacer quelques heures ?](me-faire-remplacer-quelques-heures.md)
 - [Comment me faire remplacer sur un créneau ?](me-faire-remplacer-sur-un-creneau.md)
 - [Comment accepter ou refuser un remplacement ?](repondre-a-une-demande-de-remplacement.md)

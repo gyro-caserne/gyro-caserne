@@ -43,6 +43,16 @@ Sur l'accueil et dans Remplacements, pour chaque garde non armée où la personn
 - L'été publié reste l'équipe de base : les renforts « Je peux venir » sont rangés à part, avec leur mention au planning.
 - Un renfort n'entre pas dans le décompte des remplacements ; il reste à l'historique de l'agent (journal).
 
+## Le renfort polyvalent
+
+Un agent qui tient le rôle « Renfort polyvalent » (décision [0059](../decisions/0059-renfort-polyvalent.md)) vient en renfort de n'importe quelle équipe.
+
+- **Jamais d'astreinte par son rôle** : il ne compte que sur les gardes qu'il rejoint, et celles de son équipe d'origine s'il en a une. Il reste libre pour les remplacements et en reçoit les demandes comme tout agent.
+- **Rejoindre une garde**, dans Remplacements, « Rejoindre une garde » : les gardes des 7 prochains jours de toutes les équipes, puis toute la garde, quelques heures (les durées du remplacement court) ou un créneau à la minute, dans la garde. **Sans accord** : il compte aussitôt dans les présents, l'armement des gardes touchées est refait, le chef de garde de l'équipe est prévenu (« Renfort annoncé »). Il apparaît au planning (« Renfort »), sur la plaque et dans son agenda, et peut se retirer avant le début (« Ne plus venir »).
+- Mêmes conditions qu'un renfort : opérationnel, ni d'astreinte, ni en vacances, ni engagé (demande, renfort) sur ces heures. Au moins 1 h, à venir.
+- Sur la carte « Gardes à armer », il lit « Rejoindre cette garde » au lieu de « Je peux venir ».
+- Les urgences « Garde non armée » de toutes les équipes sonnent chez lui.
+
 ## Ce que la fonction ne fait pas
 
 - Elle ne calcule pas plusieurs engins ensemble et ne répartit pas les agents par engin au départ : c'est le rôle du CTA-CODIS et du chef d'agrès.

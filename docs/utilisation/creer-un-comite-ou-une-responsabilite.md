@@ -35,6 +35,8 @@ Pour qu'une personne suive les manœuvres sans être chef de centre ni adjoint, 
 
 Pour qu'un rôle prévienne tout un mur (par exemple le référent pharmacie), ouvrez sa page, puis dans « Mentions » choisissez « Mentionner tout le mur », et enregistrez. Ses titulaires écrivent alors « @tous » une fois par jour, sur les murs où ils publient (tenu pour une équipe, sur le mur de cette équipe, s'ils sont membres de cette équipe). « @tous » prévient tous ceux qui voient le mur, sur leur téléphone. Comme le suivi des activités, ce droit ne s'ajoute qu'à un rôle créé par le centre, tenu pour tout le centre ou pour chaque équipe, jamais à un profil.
 
+Pour un agent qui vient en renfort de toutes les équipes, créez un rôle tenu pour tout le centre (par exemple « Renfort polyvalent »), puis dans « Renfort » choisissez « Renfort polyvalent », et nommez-le. Il voit alors les murs de toutes les équipes et rejoint une garde sans accord (voir [Comment rejoindre une garde en renfort ?](rejoindre-une-garde-en-renfort.md)). Ce droit ne s'ajoute qu'à un rôle créé par le centre, tenu pour tout le centre, jamais à un profil.
+
 ## Régler les droits d'un profil
 
 Réservé au chef de centre, à son adjoint et au super administrateur.
