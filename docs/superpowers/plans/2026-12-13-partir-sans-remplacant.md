@@ -13,7 +13,7 @@ Créée « à valider », sans destinataire. Un accord la passe « conclue » (s
 
 ## Tâches
 
-1. Migration 0049 et son test (lignes, rowid, index, `foreign_key_check`, `integrity_check`).
+1. Migration 0050 et son test (lignes, rowid, index, `foreign_key_check`, `integrity_check`).
 2. Socle, garde : `partirSansRemplacant` (gardes, créneau, quelques heures), `partirApresDemande` (demande restée sans preneur, close) ; qui tranche (chef de garde de l'équipe, chef de centre, adjoint, jamais le demandeur) ; `valider` et `refuserValidation` savent trancher, `annulerDemande` laisse l'agent annuler ; accord en cours de période coupé à maintenant ; expiration à la fin, pas au début.
 3. Socle, manœuvres : `demanderManoeuvreAuChef` (quitter avec motif, rejoindre sans), accord qui change la convocation (publication et réponses suivent).
 4. Lectures : vue (titre, motif aux seuls agent et chefs, gestes), compte « à traiter » en SQL, liste « À valider », cloche, planning et plaque (« Absent »).
