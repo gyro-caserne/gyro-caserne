@@ -99,7 +99,13 @@ export type GenreDemande = (typeof GENRES_DEMANDE)[number];
 // Un renfort « Je peux venir » : proposé par l'agent, confirmé ou décliné par un chef, retiré par l'agent avant le début.
 export const ETATS_RENFORT = ['propose', 'confirme', 'decline', 'retire'] as const;
 export type EtatRenfort = (typeof ETATS_RENFORT)[number];
-export const ETATS_DEMANDE = ['attente', 'a_valider', 'conclue', 'refusee', 'annulee', 'expiree'] as const;
+// Une demande au chef, sans remplaçant : partir d'une garde, quitter une manœuvre, ou demander à la rejoindre.
+export const AU_CHEF = ['partir', 'quitter', 'rejoindre'] as const;
+export type AuChef = (typeof AU_CHEF)[number];
+// Le motif d'un départ, toujours demandé (partir d'une garde, quitter une manœuvre).
+export const RAISONS_DEPART = ['Malade', 'Imprévu professionnel', 'Imprévu familial', 'Autre'] as const;
+export type RaisonDepart = (typeof RAISONS_DEPART)[number];
+export const ETATS_DEMANDE =['attente', 'a_valider', 'conclue', 'refusee', 'annulee', 'expiree'] as const;
 export type EtatDemande = (typeof ETATS_DEMANDE)[number];
 export const AVIS_REMPLACEMENT = ['recue', 'acceptee', 'refusee', 'a_valider', 'validee', 'refus_chef', 'desistement', 'expiree', 'annulee', 'relance', 'informe'] as const;
 export type AvisRemplacement = (typeof AVIS_REMPLACEMENT)[number];

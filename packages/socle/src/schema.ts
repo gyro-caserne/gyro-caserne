@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-import { AVIS_ETE, ETAPES_FIXES_DEMANDE, FIL_DEMANDE, QUESTIONS_DEMANDE, type ReglageDemandes, AVIS_REMPLACEMENT, AVIS_RESERVATION, checkDans, ETATS_DEMANDE, ETATS_ENGIN, ETATS_RENFORT, ETAPES_ANOMALIE, ETATS_PRISE, GENRES_DEMANDE, GENRES_ECART, MOTIFS_ATTENTE, SUIVIS_ANOMALIE, SITUATIONS_ENGIN, DROITS, ETATS_RESERVATION, FETES, FORMES_RESSOURCE, NATURES_RESPONSABILITE, REACTIONS, REPONSES_EVENEMENT, RESPONSABILITES_SYSTEME, STATUTS_OPERATIONNELS, SUPPRESSIONS_MESSAGE, TYPES_CONVERSATION, TYPES_PERIMETRE, TYPES_PERSONNE, TYPES_PHOTO, TYPES_PUBLICATION } from './listes.ts';
+import { AU_CHEF, AVIS_ETE, ETAPES_FIXES_DEMANDE, FIL_DEMANDE, QUESTIONS_DEMANDE, type ReglageDemandes, AVIS_REMPLACEMENT, AVIS_RESERVATION, checkDans, ETATS_DEMANDE, ETATS_ENGIN, ETATS_RENFORT, ETAPES_ANOMALIE, ETATS_PRISE, GENRES_DEMANDE, GENRES_ECART, MOTIFS_ATTENTE, SUIVIS_ANOMALIE, SITUATIONS_ENGIN, DROITS, ETATS_RESERVATION, FETES, FORMES_RESSOURCE, NATURES_RESPONSABILITE, REACTIONS, REPONSES_EVENEMENT, RESPONSABILITES_SYSTEME, STATUTS_OPERATIONNELS, SUPPRESSIONS_MESSAGE, TYPES_CONVERSATION, TYPES_PERIMETRE, TYPES_PERSONNE, TYPES_PHOTO, TYPES_PUBLICATION } from './listes.ts';
 
 export const profil = sqliteTable(
 	'profil',
@@ -746,7 +746,12 @@ export const demandeRemplacement = sqliteTable(
 		// Sur la demande d'origine, dès la première partie prise : ses périodes telles que demandées (JSON).
 		periodesDemandees: text('periodes_demandees'),
 		// Envoyée à plusieurs collègues cochés (décision 0057) : leurs identifiants (JSON). Vide pour tous ou un seul collègue.
-		choisis: text('choisis')
+		choisis: text('choisis'),
+		// Une demande au chef, sans remplaçant : partir d'une garde, quitter ou rejoindre une manœuvre (AU_CHEF, vérifié par le code :
+		// une liste figée obligerait à reconstruire la table, visée par des clés en cascade). Vide pour les autres demandes.
+		auChef: text('au_chef', { enum: AU_CHEF }),
+		// Le motif d'un départ (RAISONS_DEPART), vu du seul demandeur et des chefs ; sa précision va dans `mot`.
+		raison: text('raison')
 	},
 	(t) => [
 		check('demande_remplacement_genre', checkDans('genre', GENRES_DEMANDE)),
