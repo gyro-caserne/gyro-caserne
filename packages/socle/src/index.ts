@@ -59,6 +59,7 @@ export { chevauche as chevauchePeriode, dePlage, reunir, soustraire, texteCrenea
 export { accepterDemande, annulerDemande, demanderCreneau, demanderRemplacement, demanderRemplacementCourt, desister, echangerPlace, manoeuvresEchangeables, ouvrirATous, proposerEchange, proposerEchangeManoeuvre, refuserApresCoup, refuserDemande, refuserValidation, valider } from './remplacements/demandes.ts';
 export { demandeVue, nombreRemplacementsAValider, pourDemander, pourDemanderCourt, pourDemanderCreneau, remplacementsAValider, remplacementsDe, type Gestes, type Partage, type Qui, type VueDemande, type VueReduite } from './remplacements/lectures.ts';
 export { prendrePartie } from './remplacements/partage.ts';
+export { demanderManoeuvreAuChef, manoeuvresAuChef, partirApresDemande, partirSansRemplacant, revenir, sansPreneur } from './remplacements/au-chef.ts';
 export { bandesDe, candidats, disponibles, lireContexte, mesTranches, tranchesDuJour, type EtatTranche } from './remplacements/contexte.ts';
 export { remplacementsDuMoment } from './remplacements/moment.ts';
 export { chargerAptitudesFictives, chargerRemplacementsFictifs } from './remplacements/fictif.ts';

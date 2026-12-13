@@ -17,10 +17,15 @@ export const valideurSql = (moi: number | SQL, aujourdhui: string) => tient(sql`
 // `moi` : un identifiant, ou la colonne d'une requête (la pastille de chaque personne d'un lot d'envois).
 export function aValiderPar(moi: number | SQL, aujourdhui: string, maintenant: string): SQL<number> {
 	const equipe = sql`d.equipe_id`;
-	return sql<number>`(select count(*) from demande_remplacement d where (d.etat = 'a_valider' or (d.court = 1 and d.etat = 'conclue' and d.manque is not null)) and d.debut > ${maintenant.slice(0, 16)} and d.demandeur_id <> ${moi} and coalesce(d.remplacant_id, 0) <> ${moi} and (
-		${tient(sql`a.personne_id = ${moi}`, "'chef_equipe'", equipe, aujourdhui)}
-		or (${tient(sql`a.personne_id = ${moi}`, "'chef_centre', 'chef_centre_adjoint'", null, aujourdhui)}
-			and not ${tient(sql`a.personne_id <> d.demandeur_id and a.personne_id <> coalesce(d.remplacant_id, 0)`, "'chef_equipe'", equipe, aujourdhui)})))`;
+	const m = maintenant.slice(0, 16);
+	const deLEquipe = tient(sql`a.personne_id = ${moi}`, "'chef_equipe'", equipe, aujourdhui);
+	const duCentre = tient(sql`a.personne_id = ${moi}`, "'chef_centre', 'chef_centre_adjoint'", null, aujourdhui);
+	// Une demande au chef (quiTranche) : le chef de garde de l'équipe, le chef de centre et l'adjoint ensemble ; un départ jusqu'à sa fin.
+	return sql<number>`(select count(*) from demande_remplacement d where d.demandeur_id <> ${moi} and ((d.au_chef is null and (d.etat = 'a_valider' or (d.court = 1 and d.etat = 'conclue' and d.manque is not null)) and d.debut > ${m} and coalesce(d.remplacant_id, 0) <> ${moi} and (
+		${deLEquipe}
+		or (${duCentre}
+			and not ${tient(sql`a.personne_id <> d.demandeur_id and a.personne_id <> coalesce(d.remplacant_id, 0)`, "'chef_equipe'", equipe, aujourdhui)})))
+		or (d.au_chef is not null and d.etat = 'a_valider' and (d.debut > ${m} or (d.au_chef = 'partir' and json_extract(d.periodes, '$[#-1].fin') > ${m})) and (${deLEquipe} or ${duCentre}))))`;
 }
 
 // Les demandes qui attendent la réponse d'une personne (« Pour moi ») : la règle de vue() (lectures.ts), en SQL, pour l'en-tête

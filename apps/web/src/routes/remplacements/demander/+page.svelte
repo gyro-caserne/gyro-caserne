@@ -13,6 +13,7 @@
 	import { DESSINS } from '#lib/ui/icones-roles.ts';
 	import Vide from '#lib/ui/Vide.svelte';
 	import Compteur from '#lib/ui/Compteur.svelte';
+	import ChoixMotif from '#lib/remplacements/ChoixMotif.svelte';
 
 	let { data, form } = $props();
 	// Après chaque étape, le clavier et le lecteur d'écran repartent du titre de l'étape.
@@ -20,6 +21,8 @@
 		if (type !== 'enter') document.getElementById('titre-etape')?.focus();
 	});
 	const echange = $derived(data.mode === 'echange');
+	// Partir sans remplaçant : quand, puis le motif ; un chef décide.
+	const partir = $derived(data.mode === 'partir');
 	const liste = $derived(etapes(data.mode));
 	const index = $derived(liste.findIndex((e) => e.id === data.etape));
 	const suivante = $derived(liste[index + 1]?.id ?? 'verifier');
@@ -39,11 +42,11 @@
 	function adresse(changer: Etat): string {
 		const e = { ...etat, ...changer };
 		const q = new URLSearchParams();
-		if (echange) q.set('mode', 'echange');
+		if (echange || partir) q.set('mode', data.mode);
 		if (e.etape && e.etape !== 'quand') q.set('etape', e.etape);
 		if (e.semaine) q.set('semaine', e.semaine);
 		for (const p of e.p ?? []) q.append('p', cle(p));
-		if (!echange) for (const x of e.pour ?? []) q.append('pour', x);
+		if (!echange && !partir) for (const x of e.pour ?? []) q.append('pour', x);
 		if (echange && e.avec) q.set('avec', String(e.avec));
 		if (echange && e.semaineAvec) q.set('semaineAvec', e.semaineAvec);
 		for (const p of e.ps ?? []) q.append('ps', cle(p));
@@ -66,6 +69,7 @@
 	const personne = $derived(!echange && !cible && data.choisis.length === 0 && data.candidats.length === 0);
 	const recap = $derived.by(() => {
 		const miennes = phrasePeriodes(data.choisies);
+		if (partir) return [`Vous demandez à partir sans remplaçant ${miennes}.`, 'Un chef doit accepter. Jusque-là, vous restez prévu.'];
 		if (echange && data.avec) return [`Vous proposez à ${nom(data.avec)} d’échanger. Vous lui donnez ${miennes}, et ${data.avec.prenom} vous donne ${phrasePeriodes(data.choisiesAvec)}.`, `${data.avec.prenom} doit accepter.`, phraseChef];
 		if (cible) return [`Vous demandez à ${nom(cible)} de vous remplacer ${miennes}.`, `${cible.prenom} doit accepter.`, phraseChef];
 		if (data.choisis.length > 0) return phrasesChoisis(data.choisis, miennes);
@@ -74,8 +78,8 @@
 		return [`Vous demandez à être remplacé ${miennes}.`, `${pluriel(n, 'collègue disponible est prévenu', 'collègues disponibles sont prévenus')}.`, informe];
 	});
 	const message = $derived(form?.message ?? data.message ?? '');
-	const titre = $derived(echange ? 'Échanger avec un collègue' : 'Une ou plusieurs gardes');
-	const choix = { href: '/remplacements/demander', libelle: 'Me faire remplacer' };
+	const titre = $derived(echange ? 'Échanger avec un collègue' : partir ? 'Partir sans remplaçant' : 'Une ou plusieurs gardes');
+	const choix = $derived(partir ? { href: '/remplacements/partir', libelle: 'Partir sans remplaçant' } : { href: '/remplacements/demander', libelle: 'Me faire remplacer' });
 	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
 	let saisies = $state<Record<string, string>>({});
 </script>
@@ -85,10 +89,10 @@
 </svelte:head>
 
 {#snippet garder(sauf: string[])}
-	{#if echange}<input type="hidden" name="mode" value="echange" />{/if}
+	{#if echange || partir}<input type="hidden" name="mode" value={data.mode} />{/if}
 	{#if data.semaine && !sauf.includes('p')}<input type="hidden" name="semaine" value={data.semaine.semaine} />{/if}
 	{#if !sauf.includes('p')}{#each data.choisies as p (p.debut)}<input type="hidden" name="p" value={cle(p)} />{/each}{/if}
-	{#if !echange && !sauf.includes('pour')}{#each etat.pour ?? [] as x (x)}<input type="hidden" name="pour" value={x} />{/each}{/if}
+	{#if !echange && !partir && !sauf.includes('pour')}{#each etat.pour ?? [] as x (x)}<input type="hidden" name="pour" value={x} />{/each}{/if}
 	{#if echange && data.avec && !sauf.includes('avec')}<input type="hidden" name="avec" value={data.avec.id} />{/if}
 	{#if echange && data.semaineAvec && !sauf.includes('ps')}<input type="hidden" name="semaineAvec" value={data.semaineAvec.semaine} />{/if}
 	{#if !sauf.includes('ps')}{#each data.choisiesAvec as p (p.debut)}<input type="hidden" name="ps" value={cle(p)} />{/each}{/if}
@@ -123,13 +127,15 @@
 			<li><Rangee href="/remplacements/creneau" icone="calendrier" dessin={DESSINS.creneau} titre="Un créneau" sous="Le début et la fin, dans une astreinte à venir" /></li>
 			<li><Rangee href="/remplacements/demander?mode=echange" icone="groupe" dessin={DESSINS.remplacer} titre="Échanger avec un collègue" sous="Sa garde contre la vôtre" /></li>
 			<li><Rangee href="/remplacements/manoeuvre" icone="casque" titre="Échanger ma place à une manœuvre" sous="Votre place contre celle d’un collègue" /></li>
+			<li><Rangee href="/remplacements/partir" icone="calendrier" dessin={DESSINS.sortir} titre="Partir sans remplaçant" sous="Personne n’est libre, un chef décide" /></li>
+			<li><Rangee href="/remplacements/manoeuvre/chef" icone="casque" titre="Quitter ou rejoindre une manœuvre" sous="Un chef décide" /></li>
 		</ListeRangees>
 	</div>
 {:else}
 	<div class="page">
 		<EnTetePage
 			{titre}
-			phrase={echange ? 'Vous prenez une de ses périodes, il prend une des vôtres. Il doit accepter.' : 'Trois étapes : quand, à qui, et vous vérifiez avant d’envoyer.'}
+			phrase={echange ? 'Vous prenez une de ses périodes, il prend une des vôtres. Il doit accepter.' : partir ? 'Deux étapes, quand puis le motif. Un chef doit accepter.' : 'Trois étapes : quand, à qui, et vous vérifiez avant d’envoyer.'}
 			retour={choix}
 		/>
 
@@ -196,21 +202,24 @@
 						{#each recap as phrase, i (i)}<p class:fort={i === 0}>{phrase}</p>{/each}
 					</div>
 					<form method="POST" class="formulaire">
-						{#if echange}<input type="hidden" name="mode" value="echange" />{/if}
+						{#if echange || partir}<input type="hidden" name="mode" value={data.mode} />{/if}
 						{#each data.choisies as p (p.debut)}<input type="hidden" name="periode" value={cle(p)} />{/each}
 						{#if echange && data.avec}
 							<input type="hidden" name="avec" value={data.avec.id} />
 							{#each data.choisiesAvec as p (p.debut)}<input type="hidden" name="periodeCible" value={cle(p)} />{/each}
-						{:else}
+						{:else if !partir}
 							{#each etat.pour?.length ? etat.pour : ['tous'] as x (x)}<input type="hidden" name="pour" value={x} />{/each}
 						{/if}
-						{#if !personne}
+						{#if partir}
+							<ChoixMotif />
+						{:else if !personne}
 							<label for="mot" class="libelle">Un mot pour {echange || cible ? 'votre collègue' : 'vos collègues'} (facultatif)</label>
 							<textarea id="mot" name="mot" maxlength="200" rows="2" aria-describedby="mot-compteur" bind:value={() => saisies['mot'] ?? '', (t) => (saisies['mot'] = t)}></textarea>
 							<Compteur id="mot-compteur" valeur={saisies['mot'] ?? ''} max={200} />
 						{/if}
 						<div class="boutons">
-							{#if !personne}<button type="submit" class="bouton principal">{echange ? 'Proposer l’échange' : 'Envoyer la demande'}</button>{/if}
+							{#if partir}<button type="submit" class="bouton principal">Envoyer au chef</button>
+							{:else if !personne}<button type="submit" class="bouton principal">{echange ? 'Proposer l’échange' : 'Envoyer la demande'}</button>{/if}
 							{#if precedente}<a class="bouton secondaire" href={lienEtape(precedente)}>Retour</a>{/if}
 						</div>
 					</form>

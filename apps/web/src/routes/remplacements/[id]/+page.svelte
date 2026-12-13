@@ -39,8 +39,8 @@
 	</div>
 {:else}
 	<div class="page">
-		<EnTetePage titre={v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
-		<p class="reussite" class:masque={!form?.succes && !envoyee} role="status">{form?.succes ?? (envoyee ? (v.genre === 'remplacement' ? 'Demande envoyée. Vous serez prévenu dès qu’un collègue répond.' : 'Échange proposé. Vous serez prévenu de sa réponse.') : '')}</p>
+		<EnTetePage titre={v.auChef ? 'Demande au chef' : v.court ? 'Remplacement court' : v.genre === 'remplacement' ? 'Remplacement' : 'Échange'} retour={{ href: '/remplacements', libelle: 'Remplacements' }} />
+		<p class="reussite" class:masque={!form?.succes && !envoyee} role="status">{form?.succes ?? (envoyee ? (v.auChef ? 'Demande envoyée. Vous serez prévenu de la réponse du chef.' : v.genre === 'remplacement' ? 'Demande envoyée. Vous serez prévenu dès qu’un collègue répond.' : 'Échange proposé. Vous serez prévenu de sa réponse.') : '')}</p>
 		<p class="erreur" class:masque={!form?.message} role="alert">{form?.message ?? ''}</p>
 
 		<section class="carte" aria-labelledby="titre-frise">
@@ -111,7 +111,9 @@
 			</section>
 		{/if}
 
-		{#if data.valideurs.length > 0 && v.genre !== 'manoeuvre'}
+		{#if data.valideurs.length > 0 && v.auChef && v.etat === 'a_valider'}
+			<p class="doux">Peuvent répondre : {data.valideurs.map(nom).join(', ')}.</p>
+		{:else if data.valideurs.length > 0 && v.genre !== 'manoeuvre' && !v.auChef}
 			<p class="doux">{v.etat === 'a_valider' ? 'Valide' : 'Informé'} : {data.valideurs.map(nom).join(', ')}.</p>
 		{/if}
 	</div>

@@ -41,6 +41,11 @@ export async function remplacementsAuDepart(base: Base, personneId: number, main
 			.update(demandeRemplacement)
 			.set({ etat: 'annulee', motif: 'Départ du demandeur', trancheeLe: maintenant })
 			.where(and(eq(demandeRemplacement.demandeurId, personneId), inArray(demandeRemplacement.etat, [...EN_COURS]), aVenir, pasManoeuvreConclue)),
+		// Une demande au chef pas encore tranchée, même commencée (un départ se tranche jusqu'à sa fin).
+		base
+			.update(demandeRemplacement)
+			.set({ etat: 'annulee', motif: 'Départ du demandeur', trancheeLe: maintenant })
+			.where(and(eq(demandeRemplacement.demandeurId, personneId), eq(demandeRemplacement.etat, 'a_valider'), sql`${demandeRemplacement.auChef} is not null`)),
 		base
 			.update(demandeRemplacement)
 			.set({

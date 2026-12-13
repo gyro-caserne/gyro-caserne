@@ -199,7 +199,7 @@ async function demandesDeSemaines(base: Base, semaines: SemaineCalculee[]) {
 	const au = ajouterJours(semaines.map((s) => s.debut).sort().at(-1)!, 7);
 	const nom = (colonne: SQLWrapper) => sql<string>`coalesce((select p.prenom || ' ' || p.nom from personne p where p.id = ${colonne}), '')`;
 	const lignes = await base
-		.select({ genre: demandeRemplacement.genre, etat: demandeRemplacement.etat, demandeurId: demandeRemplacement.demandeurId, remplacantId: demandeRemplacement.remplacantId, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, periodesDemandees: demandeRemplacement.periodesDemandees, demandeur: nom(demandeRemplacement.demandeurId).as('nom_demandeur'), remplacant: nom(demandeRemplacement.remplacantId).as('nom_remplacant') })
+		.select({ genre: demandeRemplacement.genre, etat: demandeRemplacement.etat, demandeurId: demandeRemplacement.demandeurId, remplacantId: demandeRemplacement.remplacantId, periodes: demandeRemplacement.periodes, periodesCible: demandeRemplacement.periodesCible, creneau: demandeRemplacement.creneau, periodesDemandees: demandeRemplacement.periodesDemandees, auChef: demandeRemplacement.auChef, demandeur: nom(demandeRemplacement.demandeurId).as('nom_demandeur'), remplacant: nom(demandeRemplacement.remplacantId).as('nom_remplacant') })
 		.from(demandeRemplacement)
 		.where(and(inArray(demandeRemplacement.etat, [...ETATS_EN_JEU]), inArray(demandeRemplacement.genre, ['remplacement', 'echange']), gte(demandeRemplacement.debut, du), lte(demandeRemplacement.debut, `${au}T23:59`)))
 		.orderBy(asc(demandeRemplacement.debut));
@@ -209,7 +209,8 @@ async function demandesDeSemaines(base: Base, semaines: SemaineCalculee[]) {
 			const dedans = [...(JSON.parse(d.periodes) as Periode[]), ...(d.periodesCible ? (JSON.parse(d.periodesCible) as Periode[]) : [])].filter((p) => p.debut < b.fin && b.debut < p.fin);
 			if (dedans.length === 0) return [];
 			const quand = texteDemande(dedans, d.creneau === 1 || d.periodesDemandees !== null);
-			const qui = d.etat === 'conclue' ? (d.genre === 'echange' ? `${d.demandeur} échange avec ${d.remplacant}` : `${d.demandeur} remplacé par ${d.remplacant}`) : d.remplacantId !== null ? `${d.demandeur} remplacé par ${d.remplacant} (à valider)` : `${d.demandeur} cherche un remplaçant`;
+			// Un départ sans remplaçant se dit sans son motif.
+			const qui = d.auChef === 'partir' ? (d.etat === 'conclue' ? `${d.demandeur} indisponible` : `${d.demandeur} part sans remplaçant (à trancher)`) : d.etat === 'conclue' ? (d.genre === 'echange' ? `${d.demandeur} échange avec ${d.remplacant}` : `${d.demandeur} remplacé par ${d.remplacant}`) : d.remplacantId !== null ? `${d.demandeur} remplacé par ${d.remplacant} (à valider)` : `${d.demandeur} cherche un remplaçant`;
 			return [{ semaine: s.debut, quand, texte: `${quand[0]!.toUpperCase()}${quand.slice(1)} : ${qui}`, conclu: d.etat === 'conclue', personnes: d.remplacantId !== null ? [d.demandeurId, d.remplacantId] : [d.demandeurId] }];
 		});
 	});
@@ -403,7 +404,7 @@ export type PlanningAgent =
 			fetes: { noel: number | null; nouvelAn: number | null };
 			monEquipe: number | null;
 			// Les remplacements conclus de l'année ; `moi` : je cède ma période, ou je prends celle d'un autre.
-			remplacements: { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null }[];
+			remplacements: { debut: string; fin: string; titulaire: string; remplacant: string; moi: 'cede' | 'prend' | null; creneau?: true; absent?: true }[];
 			// Les renforts « Je peux venir » confirmés (décision 0052) ; `moi` : le mien.
 			renforts?: { debut: string; fin: string; nom: string; moi: boolean }[];
 			prochaine: {
@@ -500,7 +501,7 @@ export async function planningDe(base: Base, acteur: Acteur, annee: number, main
 		remplacements: effectifs(conclues)
 			// Jusqu'à la fin de la dernière semaine, qui déborde sur janvier : une plage après minuit, la nuit du Nouvel An, en est.
 			.filter((r) => r.fin > `${annee}-01-01` && r.debut < semainesAnnee.at(-1)!.periodes.at(-1)!.fin)
-			.map(({ debut, fin, titulaire, remplacant, titulaireId, remplacantId, creneau }) => ({ debut, fin, titulaire, remplacant, moi: titulaireId === moi ? ('cede' as const) : remplacantId === moi ? ('prend' as const) : null, ...(creneau ? { creneau } : {}) })),
+			.map(({ debut, fin, titulaire, remplacant, titulaireId, remplacantId, creneau, absent }) => ({ debut, fin, titulaire, remplacant, moi: titulaireId === moi ? ('cede' as const) : remplacantId === moi ? ('prend' as const) : null, ...(creneau ? { creneau } : {}), ...(absent ? { absent } : {}) })),
 		// Seulement s'il y en a : le planning d'avant reste le même, à l'octet près (empreintes de non-régression).
 		...(renforts.length > 0 ? { renforts: renforts.map((r) => ({ debut: r.debut, fin: r.fin, nom: r.nom, moi: r.personneId === moi })) } : {}),
 		prochaine: {

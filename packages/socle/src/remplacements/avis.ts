@@ -1,7 +1,7 @@
 import { and, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Base } from '../base.ts';
 import type { AvisRemplacement } from '../listes.ts';
-import { TITRES_AVIS } from './titres.ts';
+import { titreAvis } from './titres.ts';
 import { estLaNuit } from '../dates.ts';
 import { mettreEnFile } from '../notifications.ts';
 import { avisRemplacement, demandeRemplacement, personne } from '../schema.ts';
@@ -16,7 +16,8 @@ const parmi = (ids: number[]) => sql`(select value from json_each(${JSON.stringi
 // `si` : une condition vérifiée à l'écriture (la décision a bien été prise). `lieu` : « urgences » pour le chef de centre et l'adjoint.
 // `pressant` : sonne aussi la nuit (une demande courte, une demande expirée : le titulaire reste d'astreinte).
 // `periodes` : celles dont parle l'avis, pour la cloche ; sans elles, celles de la demande à l'écriture (elles peuvent changer ensuite).
-export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: AvisRemplacement, texte: string, url: string, maintenant: string, si?: SQL, lieu: 'remplacements' | 'urgences' = 'remplacements', pressant = false, periodes?: Periode[]) {
+// `auChef` : une demande au chef, dont l'avis porte son propre titre.
+export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: AvisRemplacement, texte: string, url: string, maintenant: string, si?: SQL, lieu: 'remplacements' | 'urgences' = 'remplacements', pressant = false, periodes?: Periode[], auChef: string | null = null) {
 	if (ids.length === 0) return [];
 	const qui = and(inArray(personne.id, parmi(ids)), si);
 	const prefixe = `${lieu === 'urgences' ? 'urgence:' : ''}remplacement:`;
@@ -43,7 +44,7 @@ export function avis(base: Base, ids: number[], demandeId: number | SQL, quoi: A
 						base,
 						ids,
 						lieu,
-						{ titre: TITRES_AVIS[quoi], texte, url, tag: `${prefixe}${typeof demandeId === 'number' ? demandeId : ''}:${quoi}` },
+						{ titre: titreAvis(quoi, auChef), texte, url, tag: `${prefixe}${typeof demandeId === 'number' ? demandeId : ''}:${quoi}` },
 						maintenant,
 						si,
 						undefined,

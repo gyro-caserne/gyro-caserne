@@ -6,7 +6,7 @@ import type { VueDemande } from '@gyro-caserne/socle';
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 const { default: Page } = await import('./+page.svelte');
 
-const gestes = { accepter: false, prendrePartie: false, refuser: false, ouvrir: false, annuler: true, desister: false, valider: false, refuserApresCoup: false };
+const gestes = { accepter: false, prendrePartie: false, refuser: false, ouvrir: false, annuler: true, desister: false, valider: false, refuserApresCoup: false, partir: false, revenir: false };
 const bruno = { id: 2, prenom: 'Bruno', nom: 'Test' };
 const demande = (v: Partial<VueDemande> = {}) =>
 	({
@@ -44,6 +44,40 @@ const ordonne = (html: string, ...morceaux: string[]) => {
 const page = (data: Record<string, unknown>) => render(Page as any, { props: { data: { disponibles: [], recue: 3, valideurs: [], envoyee: false, ...data }, form: null } }).body;
 
 describe('page d’une demande', () => {
+	it('demande au chef : le motif et la précision, « Accepter » et « Refuser la demande » pour le chef, qui peut répondre', () => {
+		const v = demande({ auChef: 'partir', raison: 'Malade', mot: 'Grippe', etat: 'a_valider', ouverte: false, moi: 'valideur', gestes: { ...gestes, annuler: false, valider: true } });
+		const html = page({ demande: v, valideurs: [{ id: 3, prenom: 'Elodie', nom: 'Test' }, { id: 4, prenom: 'Chef', nom: 'Test' }] });
+		expect(html).toMatch(/<h1[^>]*>Demande au chef<\/h1>/);
+		expect(html).toContain('Alice Test part sans remplaçant');
+		expect(html).toContain('Motif : Malade');
+		expect(html).toContain('« Grippe »');
+		expect(html).toContain('Le premier chef qui répond tranche.');
+		expect(html).toMatch(/<button type="submit" class="bouton principal[^"]*">Accepter/);
+		expect(html).toContain('Un mot pour Alice (facultatif)');
+		expect(html).toContain('Refuser la demande');
+		expect(html).toContain('Peuvent répondre : Elodie Test, Chef Test.');
+		expect(html).not.toContain('Disponibles');
+		// L'agent : envoyée, il peut l'annuler.
+		const agent = page({ demande: demande({ auChef: 'partir', raison: 'Malade', etat: 'a_valider', ouverte: false }), envoyee: true });
+		expect(agent).toContain('Demande envoyée. Vous serez prévenu de la réponse du chef.');
+		expect(agent).toContain('Un chef doit répondre. Jusque-là, vous restez prévu.');
+		expect(agent).toContain('Annuler la demande');
+	});
+
+	it('un départ accordé : « Je reviens finalement » ; revenu, la frise le dit, sans « Réponse du chef »', () => {
+		const accorde = page({ demande: demande({ auChef: 'partir', raison: 'Malade', etat: 'conclue', ouverte: false, gestes: { ...gestes, annuler: false, revenir: true } }) });
+		expect(accorde).toMatch(/<button type="submit" class="bouton principal[^"]*">Je reviens finalement/);
+		const revenu = page({ demande: demande({ auChef: 'partir', raison: 'Malade', etat: 'annulee', motif: 'Revenu finalement', ouverte: false, gestes: { ...gestes, annuler: false } }) });
+		expect(revenu).toContain('Revenu finalement');
+		expect(revenu).not.toContain('Réponse du chef');
+		expect(revenu).not.toContain('Je reviens finalement');
+	});
+
+	it('une demande restée sans preneur : « Partir sans remplaçant » mène au motif', () => {
+		const html = page({ demande: demande({ gestes: { ...gestes, partir: true } }) });
+		expect(html).toMatch(/<a class="bouton secondaire[^"]*" href="\/remplacements\/7\/partir">Partir sans remplaçant/);
+	});
+
 	it('à des collègues cochés : le demandeur les voit, qui a refusé, et « Ouvrir à tous » bien en vue', () => {
 		const chloe = { id: 3, prenom: 'Chloé', nom: 'Petit' };
 		const v = demande({ ouverte: false, choisis: [bruno, chloe], gestes: { ...gestes, ouvrir: true } });

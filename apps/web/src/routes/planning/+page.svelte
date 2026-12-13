@@ -179,6 +179,9 @@
 									{#if manoeuvre.convocation !== 'tous' && !manoeuvre.enCours}
 										<a class="echanger" href="/remplacements/manoeuvre?mienne={manoeuvre.id}&depuis=planning">Échanger ma place<span class="masque">{` à « ${manoeuvre.theme} »`}</span></a>
 									{/if}
+									{#if !manoeuvre.enCours}
+										<a class="echanger" href="/remplacements/manoeuvre/chef?m={manoeuvre.id}&depuis=planning">Ne pas venir<span class="masque">{` à « ${manoeuvre.theme} »`}</span></a>
+									{/if}
 								</Rangee>
 							</li>
 						{/if}

@@ -68,4 +68,23 @@ describe('l’entrée « Remplacements » (Moi, Planning)', () => {
 		expect(pastilleRemplacements({ aRepondre: 2, aValider: 3 })).toBe('5 à traiter');
 		expect(pastilleRemplacements({ aRepondre: 0, aValider: 0 })).toBeNull();
 	});
+
+	it('demande au chef : son titre, ce qui reste à faire et sa frise, sans remplaçant', () => {
+		const alice = { id: 1, prenom: 'Alice', nom: 'Test' };
+		const partir = (o: Partial<VueDemande>) => v({ auChef: 'partir', etat: 'a_valider', demandeur: alice, moi: 'demandeur', ...o });
+		expect(titreDemande(partir({}))).toBe('Partir sans remplaçant');
+		expect(titreDemande(partir({ moi: 'valideur' }))).toBe('Alice Test part sans remplaçant');
+		expect(titreDemande(partir({ auChef: 'quitter', genre: 'manoeuvre', moi: 'valideur' }))).toBe('Alice Test demande à quitter une manœuvre');
+		expect(titreDemande(partir({ auChef: 'rejoindre', genre: 'manoeuvre' }))).toBe('Rejoindre une manœuvre');
+		expect(suite(partir({}))).toBe('Un chef doit répondre. Jusque-là, vous restez prévu.');
+		expect(suite(partir({ auChef: 'quitter', genre: 'manoeuvre' }))).toBe('Un chef doit répondre. Jusque-là, vous restez convoqué.');
+		expect(suite(partir({ moi: 'valideur' }))).toBe('Le premier chef qui répond tranche.');
+		expect(lire(partir({}))).toEqual(['Envoyée (fait)', 'En attente d’un chef (en-cours)', 'Acceptée (a-venir)']);
+		expect(lire(partir({ etat: 'conclue' }))).toEqual(['Envoyée (fait)', 'Acceptée (fait)']);
+		expect(lire(partir({ etat: 'refusee' }))).toEqual(['Envoyée (fait)', 'Refusée par le chef (arret)']);
+		expect(lire(partir({ etat: 'annulee' }))).toEqual(['Envoyée (fait)', 'Annulée (arret)']);
+		expect(lire(partir({ etat: 'expiree' }))).toEqual(['Envoyée (fait)', 'Expirée sans réponse (arret)']);
+		expect(lire(partir({ etat: 'annulee', motif: 'Revenu finalement' }))).toEqual(['Envoyée (fait)', 'Acceptée (fait)', 'Revenu finalement (fait)']);
+		expect(lire(partir({ etat: 'conclue', motif: 'Revenu finalement' }))).toEqual(['Envoyée (fait)', 'Acceptée (fait)', 'Revenu finalement (fait)']);
+	});
 });

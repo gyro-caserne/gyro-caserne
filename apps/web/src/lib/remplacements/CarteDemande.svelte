@@ -20,7 +20,9 @@
 	}: { v: VueDemande; detail?: boolean; niveau?: 2 | 3; ligne?: boolean; partie?: Snippet; partieOuverte?: boolean } = $props();
 	const etat = $derived(ETATS[v.etat]);
 	const quoi = $derived(
-		v.genre === 'manoeuvre'
+		v.auChef
+			? majuscule(v.texte)
+			: v.genre === 'manoeuvre'
 			? `Manœuvre « ${v.manoeuvre?.theme ?? ''} » contre « ${v.manoeuvreCible?.theme ?? ''} »`
 			: v.genre === 'echange'
 				? `${majuscule(texteDemande(v.periodes))}, contre ${texteDemande(v.periodesCible)}`
@@ -48,7 +50,11 @@
 	{#if v.moi !== 'demandeur' && v.genre === 'remplacement'}<p class="doux">Astreinte de {qui}</p>{/if}
 	{#if v.mot}<p class="mot">« {v.mot} »</p>{/if}
 	<!-- Sur la page d'un court refusé, la frise dit déjà par qui. -->
-	{#if v.motif && v.etat !== 'conclue' && (detail || !v.court)}<p class="motif">Motif : {v.motif}</p>{/if}
+	<!-- Une demande au chef : son motif (vu du seul agent et des chefs), puis le mot du chef qui a refusé. -->
+	{#if v.raison}<p class="motif">Motif : {v.raison}</p>{/if}
+	{#if v.motif && v.auChef && v.etat === 'refusee'}<p class="motif">Réponse du chef : {v.motif}</p>
+	{:else if v.auChef}<!-- Revenu finalement : la frise le dit. -->
+	{:else if v.motif && v.etat !== 'conclue' && (detail || !v.court)}<p class="motif">Motif : {v.motif}</p>{/if}
 	{#if reste}<p class="suite">{reste}</p>{/if}
 	{#if v.gestes.prendrePartie && !v.gestes.accepter && v.partage}<p class="doux">Vous êtes libre {texteDemande(v.partage.libresPourMoi, true)}.</p>{/if}
 	{#if v.gestes.accepter && v.manquePourMoi.length > 0}
@@ -77,16 +83,16 @@
 			{#if v.gestes.valider}
 				<form method="POST" action="?/valider" use:enhance>
 					<input type="hidden" name="id" value={v.id} />
-					<button type="submit" class="bouton principal">Valider<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></button>
+					<button type="submit" class="bouton principal">{v.auChef ? 'Accepter' : 'Valider'}<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></button>
 				</form>
 				<details class="plus">
 					<summary class="bouton secondaire">Refuser<span class="masque">{` : ${titreDemande(v)}, ${v.texte}`}</span></summary>
 					<form method="POST" action="?/refuserValidation" use:enhance>
 						<input type="hidden" name="id" value={v.id} />
-						<label for="motif-{v.id}">Motif (facultatif), envoyé aux deux agents</label>
+						<label for="motif-{v.id}">{v.auChef ? `Un mot pour ${v.demandeur.prenom} (facultatif)` : 'Motif (facultatif), envoyé aux deux agents'}</label>
 						<textarea id="motif-{v.id}" name="motif" maxlength="200" rows="2" aria-describedby="motif-{v.id}-compteur" bind:value={motif}></textarea>
 						<Compteur id="motif-{v.id}-compteur" valeur={motif} max={200} />
-						<button type="submit" class="bouton danger">Refuser le remplacement</button>
+						<button type="submit" class="bouton danger">{v.auChef ? 'Refuser la demande' : 'Refuser le remplacement'}</button>
 					</form>
 				</details>
 			{/if}
@@ -112,6 +118,15 @@
 						<button type="submit" class="bouton danger">Oui, refuser ce remplaçant</button>
 					</form>
 				</details>
+			{/if}
+			{#if v.gestes.revenir}
+				<form method="POST" action="?/revenir" use:enhance>
+					<input type="hidden" name="id" value={v.id} />
+					<button type="submit" class="bouton principal">Je reviens finalement<span class="masque">{` : ${v.texte}`}</span></button>
+				</form>
+			{/if}
+			{#if v.gestes.partir}
+				<a class="bouton secondaire" href="/remplacements/{v.id}/partir">Partir sans remplaçant<span class="masque">{` : ${v.texte}`}</span></a>
 			{/if}
 			{#if v.gestes.annuler}
 				<form method="POST" action="?/annuler" use:enhance>

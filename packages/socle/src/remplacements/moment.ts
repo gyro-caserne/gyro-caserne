@@ -8,6 +8,9 @@ import { fermerOrigines } from './partage.ts';
 import { texteDemande } from './tranches.ts';
 
 const RELANCE = '08:00';
+// Un départ sans remplaçant (demande au chef) reste à trancher jusqu'à la fin de sa période : il n'expire qu'alors.
+// Une demande au chef refusée est close : ni relancée, ni expirée.
+const departFini = (m: string) => sql`(${demandeRemplacement.auChef} is not 'partir' or json_extract(${demandeRemplacement.periodes}, '$[#-1].fin') <= ${m})`;
 
 // Toutes les dix minutes (voir planifie.ts) : une demande non conclue expire au début de sa première période ; une demande de remplacement
 // (pas un court) en attente expire morceau par morceau, les suivants restent ouverts ;
@@ -25,12 +28,12 @@ export async function remplacementsDuMoment(base: Base, maintenant: string): Pro
 		base
 			.select()
 			.from(demandeRemplacement)
-			.where(and(inArray(demandeRemplacement.etat, ['attente', 'refusee', 'a_valider']), lte(demandeRemplacement.debut, m))),
+			.where(and(inArray(demandeRemplacement.etat, ['attente', 'refusee', 'a_valider']), lte(demandeRemplacement.debut, m), departFini(m), sql`(${demandeRemplacement.auChef} is null or ${demandeRemplacement.etat} = 'a_valider')`)),
 		m.slice(11) >= RELANCE
 			? base
 					.select()
 					.from(demandeRemplacement)
-					.where(and(sansRemplacant, eq(demandeRemplacement.genre, 'remplacement'), isNull(demandeRemplacement.court), pasRelanceeAujourdhui, sql`exists (select 1 from json_each(${demandeRemplacement.periodes}) j where substr(json_extract(j.value, '$.debut'), 1, 10) = ${demain})`))
+					.where(and(sansRemplacant, eq(demandeRemplacement.genre, 'remplacement'), isNull(demandeRemplacement.court), isNull(demandeRemplacement.auChef), pasRelanceeAujourdhui, sql`exists (select 1 from json_each(${demandeRemplacement.periodes}) j where substr(json_extract(j.value, '$.debut'), 1, 10) = ${demain})`))
 			: base.select().from(demandeRemplacement).where(sql`0`)
 	]);
 	// Le plus souvent, rien à faire : les chefs et les noms ne sont lus que s'il le faut.
@@ -64,7 +67,9 @@ export async function remplacementsDuMoment(base: Base, maintenant: string): Pro
 				.update(demandeRemplacement)
 				.set({ etat: 'expiree', trancheePar: 'planning', trancheeLe: maintenant })
 				.where(and(eq(demandeRemplacement.id, d.id), eq(demandeRemplacement.etat, d.etat))),
-			...avis(base, [d.demandeurId, ...(d.etat === 'a_valider' && d.remplacantId !== null ? [d.remplacantId, ...valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId)] : [])], d.id, 'expiree', `${texteDemande(periodesDe(d.periodes), parHeures(d)) || 'Échange de manœuvre'}, le titulaire reste responsable`, `/remplacements/${d.id}`, maintenant, si, 'remplacements', true)
+			...(d.auChef !== null
+				? avis(base, [d.demandeurId], d.id, 'expiree', `Sans réponse d’un chef, ${d.auChef === 'partir' ? texteDemande(periodesDe(d.periodes), parHeures(d)) : 'demande sur une manœuvre'}`, `/remplacements/${d.id}`, maintenant, si, 'remplacements', false, undefined, d.auChef)
+				: avis(base, [d.demandeurId, ...(d.etat === 'a_valider' && d.remplacantId !== null ? [d.remplacantId, ...valideurs(chefs, d.equipeId, d.demandeurId, d.remplacantId)] : [])], d.id, 'expiree', `${texteDemande(periodesDe(d.periodes), parHeures(d)) || 'Échange de manœuvre'}, le titulaire reste responsable`, `/remplacements/${d.id}`, maintenant, si, 'remplacements', true))
 		);
 	}
 	// Le chef de centre et l'adjoint l'apprennent aussi, en urgence (une seule fois, même s'ils valident pour l'équipe).

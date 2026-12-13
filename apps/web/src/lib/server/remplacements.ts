@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import centre from '$centre';
-import { accepterDemande, annulerDemande, desister, DonneeInvalide, ouvrirATous, prendrePartie, RefusDroit, refuserApresCoup, refuserDemande, refuserValidation, valider, type Acteur } from '@gyro-caserne/socle';
+import { accepterDemande, annulerDemande, desister, DonneeInvalide, ouvrirATous, prendrePartie, RefusDroit, refuserApresCoup, refuserDemande, refuserValidation, revenir, valider, type Acteur } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 
 export function exigerConnecte(locals: App.Locals): Acteur {
@@ -69,6 +69,8 @@ export const gestesRemplacement = {
 	ouvrir: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => ouvrirATous(b, a, id, m(), r), 'Demande ouverte à tous les disponibles.'),
 	annuler: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => annulerDemande(b, a, id, m(), r), 'Demande annulée.'),
 	desister: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => desister(b, a, id, m(), r), RESULTATS.desister),
+	// « Je reviens finalement » : un départ accordé, ou une manœuvre quittée (décision 0058).
+	revenir: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => revenir(b, a, id, m(), r), 'C’est noté. Les chefs sont prévenus de votre retour.'),
 	valider: ({ locals, request }: { locals: App.Locals; request: Request }) => geste(locals, request, (b, a, id) => valider(b, a, id, m(), r), 'Remplacement validé. Les deux agents sont prévenus.'),
 	refuserApresCoup: ({ locals, request }: { locals: App.Locals; request: Request }) =>
 		geste(locals, request, (b, a, id, f) => (f.get('confirmation') === 'oui' ? refuserApresCoup(b, a, id, m(), r) : Promise.reject(new DonneeInvalide('Confirmez le refus'))), 'Remplaçant refusé. Le titulaire reste d’astreinte, le remplaçant est prévenu.'),

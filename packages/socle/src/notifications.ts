@@ -15,7 +15,7 @@ import { agentsDuJour, estConvoque, type Convocation, estMembre, exigerMur, lect
 import { periodeCourte } from './reservations-calcul.ts';
 import { texteDemande } from './remplacements/tranches.ts';
 import { aRepondrePar, aValiderPar, valideurSql } from './remplacements/compte.ts';
-import { TITRES_AVIS } from './remplacements/titres.ts';
+import { titreAvis } from './remplacements/titres.ts';
 import type { AvisEte, AvisRemplacement, EtatDemande } from './listes.ts';
 import { abonnementPush, affectationEquipe, avisAnciennete, avisAnomalie, avisArmement, avisDemandeReferent, avisNomination, avisEte, avisRemplacement, avisReservation, demandeRemplacement, comite, commentaire, conversation, coupure, ecusson, envoiPush, equipe, membreConversation, mentionTous, message, notification, personne, publication, reponseEvenement, reservation, ressource, souhaitAnniversaire } from './schema.ts';
 
@@ -388,7 +388,7 @@ const avisDe = (base: Base, moi: number) =>
 // Les avis de remplacement reçus par la personne, les plus récents d'abord.
 const avisRemplacementsDe = (base: Base, moi: number) =>
 	base
-		.select({ id: avisRemplacement.id, demandeId: avisRemplacement.demandeId, quoi: avisRemplacement.quoi, creeLe: avisRemplacement.creeLe, lueLe: avisRemplacement.lueLe, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, creneau: demandeRemplacement.creneau, etat: demandeRemplacement.etat, remplacantId: demandeRemplacement.remplacantId, prenom: personne.prenom, nom: personne.nom, periodesAvis: sql<string | null>`${avisRemplacement.periodes}`.as('periodes_avis'), periodesDemandees: demandeRemplacement.periodesDemandees })
+		.select({ id: avisRemplacement.id, demandeId: avisRemplacement.demandeId, quoi: avisRemplacement.quoi, creeLe: avisRemplacement.creeLe, lueLe: avisRemplacement.lueLe, genre: demandeRemplacement.genre, periodes: demandeRemplacement.periodes, creneau: demandeRemplacement.creneau, etat: demandeRemplacement.etat, remplacantId: demandeRemplacement.remplacantId, prenom: personne.prenom, nom: personne.nom, periodesAvis: sql<string | null>`${avisRemplacement.periodes}`.as('periodes_avis'), periodesDemandees: demandeRemplacement.periodesDemandees, auChef: demandeRemplacement.auChef })
 		.from(avisRemplacement)
 		.innerJoin(demandeRemplacement, eq(demandeRemplacement.id, avisRemplacement.demandeId))
 		.innerJoin(personne, eq(personne.id, demandeRemplacement.demandeurId))
@@ -479,9 +479,9 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 			type: 'remplacement',
 			demandeId: a.demandeId,
 			quoi: a.quoi,
-			titre: TITRES_AVIS[a.quoi],
+			titre: titreAvis(a.quoi, a.auChef),
 			// Les périodes dont parle l'avis (notées à son écriture), sinon celles de la demande ; une demande partagée se dit par ses heures.
-			texte: `${a.prenom} ${a.nom}, ${a.genre === 'manoeuvre' ? 'échange de manœuvre' : texteDemande(JSON.parse(a.periodesAvis ?? a.periodes), a.creneau === 1 || a.periodesDemandees !== null)}`,
+			texte: `${a.prenom} ${a.nom}, ${a.auChef === 'quitter' ? 'quitter une manœuvre' : a.auChef === 'rejoindre' ? 'rejoindre une manœuvre' : a.auChef === 'partir' ? `sans remplaçant, ${texteDemande(JSON.parse(a.periodesAvis ?? a.periodes), a.creneau === 1)}` : a.genre === 'manoeuvre' ? 'échange de manœuvre' : texteDemande(JSON.parse(a.periodesAvis ?? a.periodes), a.creneau === 1 || a.periodesDemandees !== null)}`,
 			issue,
 			creeLe: a.creeLe,
 			lue: a.lueLe !== null || issue !== null
