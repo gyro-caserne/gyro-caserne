@@ -82,13 +82,13 @@ describe('page d’un mur', () => {
 		expect(carte).toMatch(/target="_blank"/);
 		expect(carte).toMatch(/rel="noopener"/);
 		expect(carte).not.toContain('data-visionneuse');
-		// L'aperçu est décoratif : la carte se nomme par son texte.
+		// L'aperçu est décoratif ; le nom de la carte est fixé, quelle que soit la mise en page du texte.
 		expect(carte).toMatch(/<img src="\/echanges\/pdf\/4\/apercu" alt=""/);
-		expect(carte.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).toBe('Note de service, 3 pages, 240 Ko, PDF, dans un nouvel onglet');
+		expect(carte).toContain('aria-label="Note de service, 3 pages, 240 Ko, PDF, dans un nouvel onglet"');
 		// Sans aperçu ni pages (PDF protégé, envoyé sans JavaScript) : l'icône et le poids seuls.
 		const sans = html({ publications: [pub({ id: 5, pdf: { nom: 'Scan', pages: null, taille: 300, apercu: false } })] });
 		expect(sans).not.toContain('/echanges/pdf/5/apercu');
-		expect(sans.match(/<a[^>]*class="carte-pdf[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).toBe('Scan, 1 Ko, PDF, dans un nouvel onglet');
+		expect(sans).toContain('aria-label="Scan, 1 Ko, PDF, dans un nouvel onglet"');
 		expect(html({ publications: [pub()] })).not.toContain('carte-pdf');
 	});
 
