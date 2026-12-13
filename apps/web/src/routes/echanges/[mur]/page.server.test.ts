@@ -99,7 +99,8 @@ describe('interactions', () => {
 			[fait.id, 0],
 			[fait.id, 1]
 		]);
-		expect((await remplissagePhotos(base.photos)).octets).toBe(3000);
+		// Place prise en base : les photos en texte base64 (1 000 et 2 000 octets).
+		expect((await remplissagePhotos(base.photos)).octets).toBe(4004);
 		// Trop lourd avant même d'être lu.
 		const requete = await requeteFormulaire([['id', id], ['texte', 'Énorme'], ['photos', jpeg(3 * 1024 * 1024)]]);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any

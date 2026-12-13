@@ -4,7 +4,7 @@ import { tenuesValides } from './casquettes.ts';
 import { DonneeInvalide } from './erreurs.ts';
 import { resumeErreur } from './erreur-anonyme.ts';
 import { TYPES_PHOTO } from './listes.ts';
-import { enTexte, octetsDe, pdf as octetsPdf, photo as octetsPhoto } from './schema-photos.ts';
+import { enTexte, fichierLu, octetsDe, pdf as octetsPdf, photo as octetsPhoto } from './schema-photos.ts';
 
 // Outils partagés par les murs et la messagerie.
 
@@ -126,7 +126,7 @@ export async function effacerPhotos(basePhotos: BasePhotos, ids: number[], pdfs:
 
 // Les octets d'une photo, une fois l'accès vérifié dans la base principale ; en texte ou, avant le 13/12/2026, en BLOB.
 export async function lireOctets(basePhotos: BasePhotos, id: number): Promise<Photo> {
-	const [ligne] = await basePhotos.select({ type: octetsPhoto.type, donnees: octetsPhoto.donnees, donneesBase64: octetsPhoto.donneesBase64 }).from(octetsPhoto).where(eq(octetsPhoto.id, id));
+	const [ligne] = await basePhotos.select({ type: octetsPhoto.type, ...fichierLu(octetsPhoto) }).from(octetsPhoto).where(eq(octetsPhoto.id, id));
 	if (!ligne) throw new DonneeInvalide('Photo inconnue');
 	return { type: ligne.type, donnees: octetsDe(ligne) };
 }

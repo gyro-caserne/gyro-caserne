@@ -2,10 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { apercuPdf, pdfDePublication, photo, publier, remplissagePhotos, supprimerPublication } from '../src/actions/publications.ts';
 import { avecPdf, avecPhotos, effacerPhotos, lireOctets } from '../src/commun.ts';
+import { octetsEcusson } from '../src/ecusson.ts';
+import { effacerPdfOrphelins, effacerPhotosOrphelines } from '../src/photos-orphelines.ts';
 import type { Acteur } from '../src/droits.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
-import { pdf, photo as octets } from '../src/schema-photos.ts';
-import { pdfPublication, personne, photoPublication, profil, publication } from '../src/schema.ts';
+import { fichierLu, pdf, photo as octets } from '../src/schema-photos.ts';
+import { ecusson, pdfPublication, personne, photoPublication, profil, publication } from '../src/schema.ts';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import { baseDeTest, OCTETS_EN_PARAMETRE } from './base-de-test.ts';
 
@@ -46,10 +48,16 @@ describe('garde : aucun octet en paramètre de requête', () => {
 			() => 'acceptée',
 			(e: Error) => (e.cause instanceof Error ? e.cause.message : e.message)
 		);
-		expect(await raison(base.photos.insert(octets).values({ type: 'image/jpeg', donnees: jpeg(4).donnees, taille: 4, creeLe: maintenant }))).toBe(OCTETS_EN_PARAMETRE);
+		expect(await raison(base.photos.run(sql`insert into photo (type, donnees, taille, cree_le) values ('image/jpeg', ${jpeg(4).donnees}, 4, ${maintenant})`))).toBe(OCTETS_EN_PARAMETRE);
 		expect(await raison(base.photos.run(sql`select ${new Uint8Array([1]).buffer}`))).toBe(OCTETS_EN_PARAMETRE);
 		expect(await raison(base.run(sql`select ${new Uint8Array([1])}`))).toBe(OCTETS_EN_PARAMETRE);
 		expect(await raison(base.photos.run(sql`select ${'AQ=='}`))).toBe('acceptée');
+		expect(await raison(base.run(sql`select ${new DataView(new ArrayBuffer(1))}`))).toBe(OCTETS_EN_PARAMETRE);
+	});
+
+	it('en production aussi : la colonne donnees refuse des octets à l’écriture, avant la base', async () => {
+		const base = await baseDeTest();
+		await expect(base.photos.insert(pdf).values({ donnees: new Uint8Array([0x25]), taille: 1, creeLe: maintenant })).rejects.toThrow('Octets en paramètre refusés');
 	});
 });
 
@@ -109,5 +117,31 @@ describe('fichiers d’avant le 13/12/2026, en BLOB', () => {
 		expect((await base.photos.select({ id: octets.id }).from(octets)).map((o) => o.id)).not.toContain(ph!.id);
 		await effacerPhotos(base.photos, (await base.photos.select({ id: octets.id }).from(octets)).map((o) => o.id));
 		expect(await base.photos.select().from(octets)).toEqual([]);
+	});
+
+	it('se relisent en texte : SQLite rend hex(donnees), jamais le BLOB', async () => {
+		const base = await baseDeTest();
+		const [ph] = await base.photos.insert(octets).values({ type: 'image/jpeg', donnees: blob(jpeg(50).donnees), taille: 50, creeLe: maintenant }).returning({ id: octets.id });
+		// Ce que rend la base : du texte seulement.
+		expect(await base.photos.select(fichierLu(octets)).from(octets).where(eq(octets.id, ph!.id))).toEqual([{ donneesBase64: null, hex: Buffer.from(jpeg(50).donnees).toString('hex').toUpperCase() }]);
+		expect((await lireOctets(base.photos, ph!.id)).donnees).toEqual(jpeg(50).donnees);
+	});
+
+	it('l’écusson en BLOB se relit (chemin hors des murs)', async () => {
+		const base = await baseDeTest();
+		const [ph] = await base.photos.insert(octets).values({ type: 'image/jpeg', donnees: blob(jpeg(80).donnees), taille: 80, creeLe: maintenant }).returning({ id: octets.id });
+		await base.insert(ecusson).values({ id: 1, photoId: ph!.id, modifieLe: maintenant });
+		expect(await octetsEcusson(base, base.photos, ph!.id)).toEqual({ type: 'image/jpeg', donnees: jpeg(80).donnees });
+	});
+
+	it('le ménage de nuit efface une photo et un PDF orphelins en BLOB', async () => {
+		const base = await baseDeTest();
+		const vieux = '2026-10-01T10:00';
+		await base.photos.insert(octets).values({ type: 'image/jpeg', donnees: blob(jpeg(10).donnees), taille: 10, creeLe: vieux });
+		await base.photos.insert(pdf).values({ donnees: blob(fichierPdf(20)), taille: 20, creeLe: vieux });
+		expect(await effacerPhotosOrphelines(base, base.photos, '2026-11-10T03:30')).toBe(1);
+		expect(await effacerPdfOrphelins(base, base.photos, '2026-11-10T03:30')).toBe(1);
+		expect(await base.photos.select({ id: octets.id }).from(octets)).toEqual([]);
+		expect(await base.photos.select({ id: pdf.id }).from(pdf)).toEqual([]);
 	});
 });

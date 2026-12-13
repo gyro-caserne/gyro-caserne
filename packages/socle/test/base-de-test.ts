@@ -39,7 +39,7 @@ function ouvrir(dossierMigrations: URL, avant: (requetes: string[]) => void, com
 	}
 
 	const executer = (requete: string, params: unknown[], methode: 'run' | 'all' | 'values' | 'get') => {
-		if (params.some((p) => p instanceof Uint8Array || p instanceof ArrayBuffer)) throw new Error(OCTETS_EN_PARAMETRE);
+		if (params.some((p) => ArrayBuffer.isView(p) || p instanceof ArrayBuffer || p instanceof SharedArrayBuffer)) throw new Error(OCTETS_EN_PARAMETRE);
 		cpt().parametresMax = Math.max(cpt().parametresMax, params.length);
 		if (!compteurs) base.jouees.push({ sql: requete, params });
 		const instruction = sqlite.prepare(requete);

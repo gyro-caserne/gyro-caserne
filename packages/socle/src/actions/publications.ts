@@ -9,7 +9,7 @@ import { avecPdf, avecPhotos, effacerPhotos, exigerPdf, exigerPhotos, lireOctets
 import { iconeDuComite, type NomIcone } from '../icones.ts';
 import { accesMur, agentsDuJour, equipesConvoquees, estConvoque, type Convocation, exigerMur, lecturesAgents, membresDe, refusMur, type AgentsLus, type Appartenances, type CleMur, type ComiteLu, type Mur } from '../murs.ts';
 import { commentaire, equipe, jaime, journal, manoeuvre, pdfPublication, personne, photoPublication, priseConnaissance, publication, reponseEvenement, visiteMur, voteSondage } from '../schema.ts';
-import { octetsDe, pdf as octetsPdf, photo as octetsPhoto } from '../schema-photos.ts';
+import { fichierLu, octetsDe, pdf as octetsPdf, photo as octetsPhoto } from '../schema-photos.ts';
 import type { CommentaireVue } from './interactions.ts';
 import { aLaMessagerie } from '../messagerie.ts';
 import { nomActeur } from './personnes.ts';
@@ -594,7 +594,7 @@ async function referencePdf(base: Base, acteur: Acteur, idPublication: number, a
 
 export async function pdfDePublication(base: Base, basePhotos: BasePhotos, acteur: Acteur, idPublication: number, aujourdhui: string): Promise<{ nom: string; donnees: Uint8Array }> {
 	const { pdfId, nom } = await referencePdf(base, acteur, idPublication, aujourdhui);
-	const [ligne] = await basePhotos.select({ donnees: octetsPdf.donnees, donneesBase64: octetsPdf.donneesBase64 }).from(octetsPdf).where(eq(octetsPdf.id, pdfId));
+	const [ligne] = await basePhotos.select(fichierLu(octetsPdf)).from(octetsPdf).where(eq(octetsPdf.id, pdfId));
 	if (!ligne) throw new DonneeInvalide('PDF inconnu');
 	return { nom, donnees: octetsDe(ligne) };
 }

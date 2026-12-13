@@ -6,8 +6,8 @@ import { apercuPdf, effacerVieillesPublications, epingler, fermerCommentaires, l
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
 import { affectationEquipe, attribution, commentaire, comite, equipe, jaime, journal, manoeuvre, notification, pdfPublication, personne, photoPublication, priseConnaissance, profil, publication, reponseEvenement, responsabilite, visiteMur, voteSondage } from '../src/schema.ts';
-import { enTexte, octetsDe, pdf as pdfOctets, photo as photoOctets } from '../src/schema-photos.ts';
-import { TAILLE_PDF_MAX } from '../src/commun.ts';
+import { enTexte, fichierLu, octetsDe, pdf as pdfOctets, photo as photoOctets } from '../src/schema-photos.ts';
+import { lireOctets, TAILLE_PDF_MAX } from '../src/commun.ts';
 import { baseDeTest } from './base-de-test.ts';
 
 const maintenant = '2026-10-28T14:30';
@@ -84,7 +84,7 @@ describe('publier', () => {
 			['image/jpeg', 1336, maintenant],
 			['image/webp', 136, maintenant]
 		]);
-		expect(octetsDe(octets[0]!)).toEqual(jpeg().donnees);
+		expect((await lireOctets(base.photos, octets[0]!.id)).donnees).toEqual(jpeg().donnees);
 		const [entree] = await base.select().from(journal).where(eq(journal.action, 'publier'));
 		expect(entree).toMatchObject({ acteur: `personne:${agent}`, cibleType: 'publication', cibleId: id });
 		expect(entree!.details).not.toContain('Texte secret');
@@ -972,7 +972,7 @@ describe('PDF des publications', () => {
 		const [octets] = await base.photos.select().from(pdfOctets);
 		expect(lien).toEqual({ publicationId: id, pdfId: octets!.id, apercuId: expect.any(Number), nom: 'Note de service', pages: 3, taille: 2000 });
 		expect(octets).toMatchObject({ taille: 2668, creeLe: maintenant });
-		expect(octetsDe(octets!)).toEqual(fichierPdf());
+		expect(octetsDe((await base.photos.select(fichierLu(pdfOctets)).from(pdfOctets))[0]!)).toEqual(fichierPdf());
 		const photos = await base.photos.select().from(photoOctets).orderBy(photoOctets.id);
 		expect(photos.map((p) => [p.id === lien!.apercuId, p.taille])).toEqual([
 			[false, 136],

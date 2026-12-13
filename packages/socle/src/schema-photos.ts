@@ -1,16 +1,20 @@
 import { sql } from 'drizzle-orm';
-import { check, customType, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, customType, integer, sqliteTable, text, type SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { checkDans, TYPES_PHOTO } from './listes.ts';
 
 // Base des photos (liaison PHOTOS), à part de la base principale : une base D1 gratuite tient 500 Mo au plus.
 // Voir docs/decisions/0010-photos-dans-leur-base.md.
 
 // Les fichiers s'écrivent en texte base64 (`donnees_base64`) : la liaison D1 change des octets passés en paramètre en liste de
-// nombres, puis en JSON, et relit un BLOB de la même façon, soit environ 200 ms de calcul pour 1 Mo (10 ms permises par requête).
+// nombres, puis en JSON, et relit un BLOB de la même façon (un ancien BLOB se lit donc en hexadécimal), soit environ 200 ms de calcul pour 1 Mo (10 ms permises par requête).
 // `donnees` (BLOB) ne garde que les fichiers d'avant le 13/12/2026, jamais transformés ; il reste vide (x'') pour les nouveaux.
-// D1 rend un BLOB en liste de nombres ou en ArrayBuffer, SQLite de Node en Uint8Array : toujours relu en Uint8Array.
+// Ne jamais lire `donnees` directement : passer par `fichierLu` et `octetsDe`, qui lisent les deux formats en texte.
+// Écrire des octets en paramètre est refusé : un nouveau fichier passe par `enTexte`.
 const octets = customType<{ data: Uint8Array; driverData: ArrayBuffer | Uint8Array | number[] }>({
 	dataType: () => 'blob',
+	toDriver: () => {
+		throw new Error('Octets en paramètre refusés : écrire le fichier en texte base64 (enTexte)');
+	},
 	fromDriver: (valeur) => (valeur instanceof Uint8Array ? valeur : new Uint8Array(valeur))
 });
 
@@ -44,9 +48,15 @@ export function enTexte(o: Uint8Array) {
 	return { donnees: sql`x''`, donneesBase64: texte, taille: texte.length };
 }
 
-// Les octets d'un fichier, qu'il soit en texte (nouveau) ou en BLOB (d'avant le 13/12/2026).
-export function octetsDe(ligne: { donnees: Uint8Array; donneesBase64: string | null }): Uint8Array {
-	if (ligne.donneesBase64 === null) return ligne.donnees;
-	const b = Buffer.from(ligne.donneesBase64, 'base64');
-	return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+// Ce qu'il faut lire d'un fichier : son texte base64 ou, pour un ancien BLOB, ses octets en hexadécimal, lus par SQLite.
+// Ainsi D1 rend toujours du texte, jamais une liste de nombres (environ 20 ms de calcul pour une ancienne photo de 200 Ko).
+export const fichierLu = (table: { donnees: SQLiteColumn; donneesBase64: SQLiteColumn }) => ({
+	donneesBase64: sql<string | null>`${table.donneesBase64}`,
+	hex: sql<string | null>`CASE WHEN ${table.donneesBase64} IS NULL THEN hex(${table.donnees}) END`
+});
+
+// Les octets d'un fichier lu par `fichierLu`, en texte (nouveau) ou en BLOB (d'avant le 13/12/2026). Une copie : sous Node,
+// un petit fichier décodé serait sinon une vue dans un bloc de mémoire partagé.
+export function octetsDe(ligne: { donneesBase64: string | null; hex: string | null }): Uint8Array {
+	return new Uint8Array(ligne.donneesBase64 !== null ? Buffer.from(ligne.donneesBase64, 'base64') : Buffer.from(ligne.hex ?? '', 'hex'));
 }

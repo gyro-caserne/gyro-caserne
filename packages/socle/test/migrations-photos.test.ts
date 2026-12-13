@@ -30,12 +30,12 @@ describe('migrations de la base des photos', () => {
 	// une colonne de plus, ajoutée sans toucher aux lignes déjà là.
 	it('0002 : ajoute donnees_base64 (texte, facultatif) à photo et pdf, sans toucher aux octets déjà enregistrés', () => {
 		const sqlite = new DatabaseSync(':memory:');
-		const derniere = fichiers.findIndex((f) => f.startsWith('0002_'));
-		expect(derniere).toBeGreaterThan(0);
-		jouer(sqlite, fichiers.slice(0, derniere));
+		const i0002 = fichiers.findIndex((f) => f.startsWith('0002_'));
+		expect(i0002).toBeGreaterThan(0);
+		jouer(sqlite, fichiers.slice(0, i0002));
 		sqlite.exec(`INSERT INTO photo (type, donnees, taille, cree_le) VALUES ('image/jpeg', x'ffd8ff01', 4, '2026-10-29T10:00');`);
 		sqlite.exec(`INSERT INTO pdf (donnees, taille, cree_le) VALUES (x'255044462d', 5, '2026-12-01T10:00');`);
-		jouer(sqlite, fichiers.slice(derniere));
+		jouer(sqlite, [fichiers[i0002]!]);
 		expect(colonnes(sqlite, 'photo')).toEqual([
 			['id', 'INTEGER', 1],
 			['type', 'TEXT', 1],
@@ -57,6 +57,6 @@ describe('migrations de la base des photos', () => {
 		sqlite.exec(`INSERT INTO photo (type, donnees, donnees_base64, taille, cree_le) VALUES ('image/jpeg', x'', '/9j/', 4, '2026-12-13T10:00');`);
 		expect(sqlite.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get('photo')).toEqual({ seq: 2 });
 		// Aucune table rebâtie : seuls des ALTER TABLE … ADD.
-		for (const f of fichiers.slice(derniere)) expect(readFileSync(new URL(f, dossier), 'utf8')).not.toMatch(/CREATE TABLE|DROP TABLE|INSERT INTO|UPDATE|DELETE/i);
+		expect(readFileSync(new URL(fichiers[i0002]!, dossier), 'utf8')).not.toMatch(/CREATE TABLE|DROP TABLE|INSERT INTO|UPDATE|DELETE/i);
 	});
 });
