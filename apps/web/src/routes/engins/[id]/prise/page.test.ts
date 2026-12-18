@@ -15,7 +15,7 @@ const data = (saisie: Record<string, unknown> = {}) => ({
 	engin: { id: 1, nom: 'FPT', type: 'FPT', typeId: 2, immatriculation: null, situation: 'centre', provenance: null, etat: 'disponible', partiLe: null },
 	releve: { debut: '2026-10-30T18:00', equipe: { id: 4, nom: 'Équipe 4', couleur: '#000000' } },
 	peutFaire: true,
-	prise: { id: 7, etat: 'en_cours', commenceePar: 'Thomas Agent', commenceeLe: '2026-10-30T18:05', modifieePar: 'Thomas Agent', modifieeLe: '2026-10-30T18:05', valideeLe: null, saisie: { zones: [], ecarts: {}, retrouves: [], participants: [1, 2, 9], ...saisie }, traces: { participants: null, rouverte: null, demande: null } },
+	prise: { id: 7, etat: 'en_cours', commenceePar: 'Thomas Agent', commenceeLe: '2026-10-30T18:05', modifieePar: 'Thomas Agent', modifieeLe: '2026-10-30T18:05', valideeLe: null, saisie: { zones: [], vus: [], ecarts: {}, retrouves: [], participants: [1, 2, 9], ...saisie }, traces: { participants: null, rouverte: null, demande: null } },
 	zones,
 	ouvertes: [],
 	propres: [],
@@ -60,6 +60,35 @@ describe('/engins/[id]/prise', () => {
 		expect(page).toMatch(/2<span class="masque[^"]*"> attendus/);
 		expect(page).toMatch(/<summary[^>]*>Écart<span class="masque[^"]*"> : Lances<\/span><\/summary>/);
 		expect(page).not.toContain('Signaler un écart');
+	});
+
+	it('chaque ligne se coche en passant : une case nommée par la ligne, envoyée au changement', () => {
+		adresse.url = new URL('http://x/engins/1/prise?zone=2');
+		const page = html(data({ vus: [20] }));
+		expect(page).toMatch(/name="quoi" value="vu"[\s\S]*?<label class="case[^"]*"><input type="checkbox" name="vu" value="1" checked=""[^>]*\/>[\s\S]*?Lances/);
+		expect(html(data())).not.toMatch(/name="vu" value="1" checked/);
+	});
+
+	it('le bouton du bas : « Le reste est complet » après une ligne cochée, « Terminer la zone » quand tout est dit', () => {
+		adresse.url = new URL('http://x/engins/1/prise?zone=2');
+		const deux = [zones[0]!, { ref: 2, nom: 'Coffres', elements: [{ ref: 20, libelle: 'Lances', quantite: 2 }, { ref: 21, libelle: 'Tuyaux', quantite: null }] }];
+		const avec = (saisie: Record<string, unknown>) => html({ ...data(saisie), zones: deux });
+		expect(avec({})).toMatch(/Tout est complet<span class="masque[^"]*"> : Coffres/);
+		expect(avec({ vus: [20] })).toMatch(/Le reste est complet<span class="masque[^"]*"> : Coffres/);
+		expect(avec({ vus: [20] })).toMatch(/href="\?zone=2#titre-zone"[\s\S]*?1 à voir/);
+		const fini = avec({ vus: [20], ecarts: { '21': { genre: 'abime', manque: null, note: '', photo: null } } });
+		expect(fini).toMatch(/Terminer la zone<span class="masque[^"]*"> : Coffres/);
+		expect(fini).toMatch(/href="\?zone=2#titre-zone"[\s\S]*?À terminer, 1 écart/);
+		// Avec son écart, la ligne n'a pas de case.
+		expect(fini).not.toMatch(/name="element" value="21"[^>]*>\s*<input type="hidden" name="zone"[^>]*>\s*<input type="hidden" name="cible"[^>]*>\s*<label class="case/);
+	});
+
+	it('une zone complète : ses lignes cochées ; en lecture seule, la coche est écrite, sans case', () => {
+		adresse.url = new URL('http://x/engins/1/prise?zone=2');
+		expect(html(data({ zones: [2] }))).toMatch(/<input type="checkbox" name="vu" value="1" checked=""/);
+		const seule = html({ ...data({ vus: [20] }), peutFaire: false });
+		expect(seule).not.toContain('name="vu"');
+		expect(seule).toMatch(/Complet : <\/span>[\s\S]*?Lances/);
 	});
 
 	it('plus de quatre zones aux noms longs : toutes listées', () => {
@@ -239,8 +268,8 @@ describe('/engins/[id]/prise', () => {
 		const ouverte = { id: 3, ref: 20, zone: 'Coffres', libelle: 'Lances', genre: 'abime', manque: null, note: null, photo: null, signaleeLe: '2026-10-23T18:30', signaleePar: 'Mila Clément', etape: 'signalee', motif: null, bloquante: false };
 		const zones2 = [zones[0], { ...zones[1], elements: [...zones[1].elements, { ref: 21, libelle: 'Tricoises', quantite: null }] }];
 		const page = html({ ...data({ ecarts: { '21': { genre: 'manquant', manque: null, note: '', photo: null } } }), zones: zones2, ouvertes: [ouverte] });
-		expect(page).toContain('À finir, 1 écart, 1 signalé');
-		expect(html({ ...data({ ecarts: { '21': { genre: 'manquant', manque: null, note: '', photo: null } } }), zones: zones2 })).toContain('À finir, 1 écart');
+		expect(page).toContain('1 à voir, 1 écart, 1 signalé');
+		expect(html({ ...data({ ecarts: { '21': { genre: 'manquant', manque: null, note: '', photo: null } } }), zones: zones2 })).toContain('1 à voir, 1 écart');
 	});
 
 	it('la zone choisie : titre en majuscules espacées avec son nombre d’éléments, la liste dans une seule carte', () => {

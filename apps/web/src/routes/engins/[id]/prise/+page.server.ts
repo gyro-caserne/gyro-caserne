@@ -34,6 +34,9 @@ async function gesteDe(f: FormData): Promise<GestePrise | null> {
 	switch (champ(f, 'quoi')) {
 		case 'zone':
 			return { quoi: 'zone', zone: idDe(champ(f, 'zone')), vue: champ(f, 'vue') === '1' };
+		// Une case : cochée, elle envoie `vu=1` ; décochée, rien.
+		case 'vu':
+			return { quoi: 'vu', element: idDe(champ(f, 'element')), vu: champ(f, 'vu') === '1' };
 		case 'ecart': {
 			const genre = champ(f, 'genre');
 			const fichier = f.get('photo');
@@ -62,6 +65,7 @@ async function gesteDe(f: FormData): Promise<GestePrise | null> {
 
 const SUCCES: Record<GestePrise['quoi'], string> = {
 	zone: 'Zone enregistrée.',
+	vu: 'Ligne enregistrée.',
 	ecart: 'Écart enregistré.',
 	retirer_ecart: 'Écart retiré.',
 	retrouve: 'Réponse enregistrée.',

@@ -26,6 +26,12 @@
 	const ouverteSur = (ref: number | null) => data.ouvertes.find((o) => o.ref === ref);
 	const ecartsDe = (refs: ElementFiche[]) => refs.filter((x) => s?.ecarts[String(x.ref)]).length;
 	const vue = (ref: number) => s?.zones.includes(ref) ?? false;
+	// Une ligne déjà dite : avec son écart, ou encore signalée (pas retrouvée). Elle ne se coche pas.
+	const dite = (ref: number) => !!s?.ecarts[String(ref)] || !!(ouverteSur(ref) && !s?.retrouves.includes(ouverteSur(ref)!.id));
+	// Cochée en passant, ou dans une zone complète.
+	const cochee = (z: ZoneFiche, ref: number) => !dite(ref) && (vue(z.ref) || (s?.vus.includes(ref) ?? false));
+	// Une ligne encore signalée reste à voir : retrouvée ou non.
+	const restantes = (z: ZoneFiche) => z.elements.filter((x) => !s?.ecarts[String(x.ref)] && !cochee(z, x.ref)).length;
 	const vues = $derived(data.zones.filter((z) => vue(z.ref)).length);
 	// Rouverte : ses écarts qui ont déjà leur anomalie n'en créent pas d'autre ; celles que personne ne suit suivent l'écart.
 	const propre = (ref: number) => data.propres.find((o) => o.ref === ref);
@@ -48,7 +54,8 @@
 	const etatZone = (z: ZoneFiche) => {
 		const n = ecartsDe(z.elements);
 		const signales = z.elements.filter((x) => { const o = ouverteSur(x.ref); return o && !s?.retrouves.includes(o.id); }).length;
-		const etat = vue(z.ref) ? [n ? `Complet sauf ${pluriel(n, 'écart')}` : 'Tout est complet'] : n ? ['À finir', pluriel(n, 'écart')] : [z.elements.length ? `${z.elements.length} à voir` : 'À voir'];
+		const reste = restantes(z);
+		const etat = vue(z.ref) ? [n ? `Complet sauf ${pluriel(n, 'écart')}` : 'Tout est complet'] : [reste ? `${reste} à voir` : z.elements.length ? 'À terminer' : 'À voir', ...(n ? [pluriel(n, 'écart')] : [])];
 		const infos = signales ? [...etat, pluriel(signales, 'signalé')] : etat;
 		return infos.join(', ');
 	};
@@ -141,6 +148,21 @@
 			} else if (zone) document.getElementById('titre-zone')?.focus({ preventScroll: true });
 		};
 	};
+	// Une case cochée en passant : envoyée tout de suite, sans bouger l'écran. Les coups partent l'un après l'autre, pour que
+	// deux coups rapides ne se gênent pas, et le premier commence la prise : les suivants prennent son numéro.
+	let file = Promise.resolve();
+	const cocher: SubmitFunction = async ({ formData }) => {
+		const precedent = file;
+		let fini = () => {};
+		file = new Promise((r) => (fini = r));
+		await precedent;
+		formData.set('prise', String(p?.id ?? ''));
+		return async ({ result, update }) => {
+			if (result.type === 'failure') await invalidateAll();
+			await update({ reset: false });
+			fini();
+		};
+	};
 	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
 	let saisies = $state<Record<string, string>>({});
 </script>
@@ -154,6 +176,11 @@
 {/snippet}
 
 {#snippet trace(quoi: string, t: { par: string; le: string; motif?: string })}{`${quoi} par ${t.par}, ${jourHeure(t.le)}.${t.motif ? ` Motif : ${finDePhrase(t.motif)}` : ''}`}{/snippet}
+
+{#snippet nomLigne(el: ElementFiche)}
+	<span class="libelle">{el.libelle}</span>
+	{#if el.quantite !== null}<span class="quantite"><span aria-hidden="true">{'× '}</span>{el.quantite}<span class="masque">{' '}attendus</span></span>{/if}
+{/snippet}
 
 {#snippet marque()}
 	<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
@@ -338,8 +365,20 @@
 							{@const genre = ecart?.genre ?? 'manquant'}
 							<li class:alerte={o || ecart}>
 								<div class="ligne">
-									<span class="libelle">{el.libelle}</span>
-									{#if el.quantite !== null}<span class="quantite"><span aria-hidden="true">{'× '}</span>{el.quantite}<span class="masque">{' '}attendus</span></span>{/if}
+									{#if data.peutFaire && !dite(el.ref)}
+										<!-- La ligne se coche en passant ; toute la ligne se touche. Sans JavaScript, « Enregistrer » l'envoie. -->
+										<form method="POST" action="?/geste" use:enhance={cocher} class="cocher">
+											<input type="hidden" name="prise" value={p?.id ?? ''} />
+											<input type="hidden" name="quoi" value="vu" />
+											<input type="hidden" name="element" value={el.ref} />
+											<input type="hidden" name="zone" value={z.ref} />
+											<input type="hidden" name="cible" value="element:{el.ref}" />
+											<label class="case"><input type="checkbox" name="vu" value="1" checked={cochee(z, el.ref)} onchange={(ev) => ev.currentTarget.form?.requestSubmit()} />{@render nomLigne(el)}</label>
+											<noscript><button type="submit" class="petit">Enregistrer<span class="masque">{' '}: {el.libelle}</span></button></noscript>
+										</form>
+									{:else}
+										<span class="nom-ligne" class:decale={data.peutFaire}>{#if cochee(z, el.ref)}{@render marque()}<span class="masque">{'Complet : '}</span>{/if}{@render nomLigne(el)}</span>
+									{/if}
 									<!-- Retrouvé, l'élément peut avoir un nouvel écart. -->
 									{#if data.peutFaire && (!o || s?.retrouves.includes(o.id))}
 										<details class="geste" name="ecart" open={pour(`element:${el.ref}`)?.message !== undefined}>
@@ -431,7 +470,7 @@
 								<p class="ok">{@render marque()} {n ? `Complet sauf ${pluriel(n, 'écart')}` : 'Tout est complet'}</p>
 								<button type="submit" class="petit" name="vue" value="0">Revoir la zone<span class="masque">{' '}{z.nom}</span></button>
 							{:else}
-								<Bouton type="submit">{n ? 'Le reste est complet' : 'Tout est complet'}<span class="masque">{' '}: {z.nom}</span></Bouton>
+								<Bouton type="submit">{restantes(z) === 0 && z.elements.length ? 'Terminer la zone' : restantes(z) < z.elements.length ? 'Le reste est complet' : 'Tout est complet'}<span class="masque">{' '}: {z.nom}</span></Bouton>
 								<input type="hidden" name="vue" value="1" />
 							{/if}
 						</form>
@@ -739,6 +778,31 @@
 	}
 	.libelle {
 		flex: 1 1 8rem;
+	}
+	/* La case et son nom : toute la ligne se touche (44 px). Sans case, le nom reste aligné sur ceux qui en ont une. */
+	.cocher,
+	.nom-ligne {
+		flex: 1 1 12rem;
+		display: flex;
+		align-items: center;
+		gap: var(--espace-12);
+		min-height: var(--cible);
+	}
+	.case {
+		flex: 1;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--espace-12);
+		min-height: var(--cible);
+		cursor: pointer;
+	}
+	.decale {
+		padding-left: calc(24px + var(--espace-12));
+	}
+	.nom-ligne :global(svg) {
+		flex: none;
+		color: var(--statut-ok-texte);
 	}
 	.libelle,
 	.quoi {
