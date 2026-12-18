@@ -20,13 +20,19 @@
 	import Pastille from '#lib/ui/Pastille.svelte';
 
 	// Ce téléphone (cet appareil) : ce qu'on peut y faire, selon ce que le navigateur permet.
+	// `attente` : la demande d'autorisation tarde ; `samsung` : Samsung Internet, appli installée ; `adresse` : celle de l'appli.
 	let {
 		etat,
 		appareils,
 		echec = null,
+		attente = false,
+		samsung = false,
+		adresse = '',
 		activer,
 		desactiver
-	}: { etat: EtatTelephone; appareils: number; echec?: EchecTelephone | null; activer: () => void; desactiver: () => void } = $props();
+	}: { etat: EtatTelephone; appareils: number; echec?: EchecTelephone | null; attente?: boolean; samsung?: boolean; adresse?: string; activer: () => void; desactiver: () => void } = $props();
+	// Sur Samsung, la demande peut rester cachée dans l'appli installée : on passe par le navigateur, qui partage l'autorisation.
+	const aideSamsung = $derived(samsung && ((etat === 'en-cours' && attente) || echec === 'sans-reponse'));
 
 	// Ce qui a manqué, et quoi faire.
 	const MESSAGES: Record<EchecTelephone, string> = {
@@ -71,7 +77,21 @@
 		<p>Recevez une notification pour chaque publication de vos murs, chaque commentaire sous les vôtres et chaque message.</p>
 		<div bind:this={zone}><Bouton onclick={activer} desactive={etat === 'en-cours'}>{etat === 'en-cours' ? 'Activation en cours' : echec ? 'Réessayer' : 'Activer sur ce téléphone'}</Bouton></div>
 	{/if}
-	<p class="echec" role="alert">{echec ? MESSAGES[echec] : ''}</p>
+	<p class="echec" role="alert">{echec ? (samsung && echec === 'sans-reponse' ? 'Le téléphone n’a pas affiché la demande.' : MESSAGES[echec]) : ''}</p>
+	<!-- La marche à suivre, annoncée dès qu'elle paraît : pendant l'attente, ou après. -->
+	<div class="aide" role="status">
+		{#if etat === 'en-cours' && attente && !samsung}
+			<p>La demande n’apparaît pas ? Autorisez les notifications du navigateur dans les réglages du téléphone. L’appli attend encore votre réponse.</p>
+		{/if}
+		{#if aideSamsung}
+			<p>Sur Samsung, la demande reste parfois cachée dans l’appli installée. Pour l’autoriser :</p>
+			<ol>
+				<li>Ouvrez <strong>Samsung Internet</strong> (le navigateur, pas l’icône de l’appli) à l’adresse <strong class="adresse">{adresse}</strong>.</li>
+				<li>Connectez-vous si besoin, allez dans Moi, Notifications, puis appuyez sur <strong>Activer sur ce téléphone</strong> et autorisez.</li>
+				<li>Rouvrez l’appli depuis son icône. Elle reçoit alors les notifications.</li>
+			</ol>
+		{/if}
+	</div>
 	{#if appareils > 0}<p class="doux">Activées sur {pluriel(appareils, 'appareil')} en tout.</p>{/if}
 </div>
 
@@ -93,6 +113,17 @@
 	}
 	.doux {
 		color: var(--doux);
+	}
+	.aide {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espace-12);
+	}
+	.aide:empty {
+		display: none;
+	}
+	.adresse {
+		overflow-wrap: anywhere;
 	}
 	.echec:empty {
 		display: none;

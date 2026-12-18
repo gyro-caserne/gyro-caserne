@@ -17,12 +17,14 @@ import { affectationEquipe, anneePlanning, anomalie, anomalieSuivi, attribution,
 // (une prise par engin et par relève), repris par n'importe qui ; à la validation, chaque écart devient une anomalie.
 
 export type Ecart = { genre: GenreEcart; manque: number | null; note: string; photo: number | null };
-// `zones` : refs des zones vues ; `ecarts` : par ref d'élément ; `retrouves` : anomalies ouvertes à clore ; `participants` : personnes.
-export type Saisie = { zones: number[]; ecarts: Record<string, Ecart>; retrouves: number[]; participants: number[] };
-export const SAISIE_VIDE: Saisie = { zones: [], ecarts: {}, retrouves: [], participants: [] };
+// `zones` : refs des zones vues ; `vus` : refs des éléments cochés complets en passant ; `ecarts` : par ref d'élément ;
+// `retrouves` : anomalies ouvertes à clore ; `participants` : personnes.
+export type Saisie = { zones: number[]; vus: number[]; ecarts: Record<string, Ecart>; retrouves: number[]; participants: number[] };
+export const SAISIE_VIDE: Saisie = { zones: [], vus: [], ecarts: {}, retrouves: [], participants: [] };
 
 export type GestePrise =
 	| { quoi: 'zone'; zone: number; vue: boolean }
+	| { quoi: 'vu'; element: number; vu: boolean }
 	| { quoi: 'ecart'; element: number; genre: GenreEcart; manque: number | null; note: string; photo?: Photo | null }
 	| { quoi: 'retirer_ecart'; element: number }
 	| { quoi: 'retrouve'; anomalie: number; oui: boolean }
@@ -335,16 +337,31 @@ export function appliquerGestePrise(saisie: Saisie, geste: GestePrise, ctx: { zo
 		if (!trouve) throw new DonneeInvalide('Élément inconnu');
 		return trouve;
 	};
+	const signale = (ref: number) => ctx.ouvertes.some((o) => o.ref === ref && !saisie.retrouves.includes(o.id));
 	switch (geste.quoi) {
 		case 'zone': {
 			if (!ctx.zones.some((z) => z.ref === geste.zone)) throw new DonneeInvalide('Zone inconnue');
 			const zones = saisie.zones.filter((z) => z !== geste.zone);
 			return { ...saisie, zones: geste.vue ? [...zones, geste.zone] : zones };
 		}
+		case 'vu': {
+			const e = element(geste.element);
+			const vus = saisie.vus.filter((ref) => ref !== e.ref);
+			if (!geste.vu) {
+				// Décochée dans une zone complète : la zone est à revoir, ses autres lignes sans écart restent cochées.
+				const zone = ctx.zones.find((z) => z.elements.some((x) => x.ref === e.ref))!;
+				if (!saisie.zones.includes(zone.ref)) return { ...saisie, vus };
+				const autres = zone.elements.map((x) => x.ref).filter((ref) => ref !== e.ref && !vus.includes(ref) && !saisie.ecarts[String(ref)] && !signale(ref));
+				return { ...saisie, zones: saisie.zones.filter((z) => z !== zone.ref), vus: [...vus, ...autres] };
+			}
+			if (signale(e.ref)) throw new DonneeInvalide('Élément déjà signalé');
+			if (saisie.ecarts[String(e.ref)]) throw new DonneeInvalide('Élément avec un écart');
+			return { ...saisie, vus: [...vus, e.ref] };
+		}
 		case 'ecart': {
 			const e = element(geste.element);
 			// Un élément encore signalé : on dit d'abord s'il est retrouvé ; retrouvé, il peut avoir un nouvel écart.
-			if (ctx.ouvertes.some((o) => o.ref === e.ref && !saisie.retrouves.includes(o.id))) throw new DonneeInvalide('Élément déjà signalé');
+			if (signale(e.ref)) throw new DonneeInvalide('Élément déjà signalé');
 			if (!(GENRES_ECART as readonly string[]).includes(geste.genre)) throw new DonneeInvalide('Écart inconnu');
 			const note = typeof geste.note === 'string' ? geste.note.trim().replace(/\s+/g, ' ') : '';
 			if (note.length > LIMITES_PRISE.note) throw new DonneeInvalide('Note trop longue');
@@ -352,7 +369,8 @@ export function appliquerGestePrise(saisie: Saisie, geste: GestePrise, ctx: { zo
 			const compte = geste.genre === 'manquant' && e.quantite !== null;
 			if (compte && geste.manque !== null && !(entier(geste.manque) && geste.manque >= 1 && geste.manque <= e.quantite!)) throw new DonneeInvalide('Nombre manquant invalide');
 			const avant = saisie.ecarts[String(e.ref)];
-			return { ...saisie, ecarts: { ...saisie.ecarts, [String(e.ref)]: { genre: geste.genre, manque: compte ? geste.manque : null, note, photo: avant?.photo ?? null } } };
+			// L'écart remplace la coche de la ligne.
+			return { ...saisie, vus: saisie.vus.filter((ref) => ref !== e.ref), ecarts: { ...saisie.ecarts, [String(e.ref)]: { genre: geste.genre, manque: compte ? geste.manque : null, note, photo: avant?.photo ?? null } } };
 		}
 		case 'retirer_ecart': {
 			const { [String(geste.element)]: _, ...ecarts } = saisie.ecarts;
@@ -361,7 +379,10 @@ export function appliquerGestePrise(saisie: Saisie, geste: GestePrise, ctx: { zo
 		case 'retrouve': {
 			if (!ctx.ouvertes.some((o) => o.id === geste.anomalie)) throw new DonneeInvalide('Anomalie inconnue');
 			const retrouves = saisie.retrouves.filter((id) => id !== geste.anomalie);
-			return { ...saisie, retrouves: geste.oui ? [...retrouves, geste.anomalie] : retrouves };
+			if (geste.oui) return { ...saisie, retrouves: [...retrouves, geste.anomalie] };
+			// Toujours là : la ligne redevient signalée, sans coche.
+			const ref = ctx.ouvertes.find((o) => o.id === geste.anomalie)!.ref;
+			return { ...saisie, retrouves, vus: saisie.vus.filter((x) => x !== ref) };
 		}
 		case 'participants': {
 			const ids = [...new Set(geste.ids)];
@@ -442,7 +463,7 @@ export async function gestePrise(base: Base, basePhotos: BasePhotos, acteur: Act
 // Le premier geste sur la fiche, sans prise encore en cours : il la commence (ou reprend celle d'un collègue), puis s'applique.
 // Annuler ou choisir les participants ne commence rien.
 export async function premierGestePrise(base: Base, basePhotos: BasePhotos, acteur: Acteur, enginId: number, geste: GestePrise, maintenant: string, reglage: Reglage): Promise<number> {
-	if (geste.quoi === 'participants' || geste.quoi === 'retirer_ecart' || (geste.quoi === 'zone' && !geste.vue)) throw new DonneeInvalide('Prise inconnue');
+	if (geste.quoi === 'participants' || geste.quoi === 'retirer_ecart' || (geste.quoi === 'zone' && !geste.vue) || (geste.quoi === 'vu' && !geste.vu)) throw new DonneeInvalide('Prise inconnue');
 	const id = await commencerPrise(base, basePhotos, acteur, enginId, maintenant, reglage);
 	try {
 		await gestePrise(base, basePhotos, acteur, id, geste, maintenant, reglage, enginId);

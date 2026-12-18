@@ -113,6 +113,41 @@ test.describe('prise de garde', () => {
 		await page.getByRole('button', { name: 'Oui, abandonner' }).click();
 		await expect(page.getByText('Commencée par')).toBeHidden();
 	});
+
+	test('cocher les lignes en passant, à la suite et sans bouger l’écran ; « Le reste est complet » finit la zone', async ({ page }) => {
+		await page.goto('/engins/2/prise');
+		await page.waitForLoadState('networkidle');
+		const abandon = page.getByText('Abandonner la prise');
+		if (await abandon.count()) {
+			await abandon.click();
+			await page.getByRole('button', { name: 'Oui, abandonner' }).click();
+			await expect(abandon).toBeHidden();
+		}
+		const cases = page.locator('.elements input[name="vu"]');
+		expect(await cases.count()).toBeGreaterThan(1);
+		// Toute la ligne se touche, 44 px au moins, nommée par sa ligne.
+		expect((await page.locator('.elements label.case').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await expect(cases.first()).toHaveAccessibleName(/, complet$/);
+		const zone = await page.locator('#titre-zone').textContent();
+		// Trois coups rapides : le premier commence la prise, aucun ne se perd.
+		await cases.nth(0).check();
+		await cases.nth(1).check();
+		await cases.nth(0).uncheck();
+		await expect(page.getByText('Commencée par')).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Le reste est complet/ })).toBeVisible();
+		await expect(page.locator('#titre-zone')).toHaveText(zone!);
+		await sansViolation(page);
+		await page.waitForLoadState('networkidle');
+		await page.reload();
+		await expect(cases.nth(0)).not.toBeChecked();
+		await expect(cases.nth(1)).toBeChecked();
+		await page.getByRole('button', { name: /^Le reste est complet/ }).click();
+		await expect(page.locator('.compteur')).toContainText('1 / sur');
+
+		await abandon.click();
+		await page.getByRole('button', { name: 'Oui, abandonner' }).click();
+		await expect(page.getByText('Commencée par')).toBeHidden();
+	});
 });
 
 test.describe('prise validée', () => {

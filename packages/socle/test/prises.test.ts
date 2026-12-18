@@ -125,6 +125,38 @@ describe('gestes du brouillon (sans base)', () => {
 		expect(() => appliquerGestePrise(SAISIE_VIDE, { quoi: 'ecart', element: 2, genre: 'abime', manque: null, note: '' }, ctx)).toThrow('Élément déjà signalé');
 	});
 
+	it('ligne complète : cochée en passant, décochée, jamais avec un écart ni sur un signalement ouvert', () => {
+		let s = appliquerGestePrise(SAISIE_VIDE, { quoi: 'vu', element: 5, vu: true }, ctx);
+		expect(s.vus).toEqual([5]);
+		expect(appliquerGestePrise(s, { quoi: 'vu', element: 5, vu: true }, ctx).vus).toEqual([5]);
+		expect(appliquerGestePrise(s, { quoi: 'vu', element: 5, vu: false }, ctx).vus).toEqual([]);
+		expect(() => appliquerGestePrise(s, { quoi: 'vu', element: 77, vu: true }, ctx)).toThrow('Élément inconnu');
+		expect(() => appliquerGestePrise(s, { quoi: 'vu', element: 2, vu: true }, ctx)).toThrow('Élément déjà signalé');
+		// Un écart remplace la coche ; avec son écart, la ligne ne se coche pas.
+		s = appliquerGestePrise(s, { quoi: 'ecart', element: 5, genre: 'abime', manque: null, note: '' }, ctx);
+		expect(s.vus).toEqual([]);
+		expect(() => appliquerGestePrise(s, { quoi: 'vu', element: 5, vu: true }, ctx)).toThrow('Élément avec un écart');
+		// Retrouvé, le signalement laisse la ligne se cocher.
+		s = appliquerGestePrise(s, { quoi: 'retrouve', anomalie: 9, oui: true }, ctx);
+		s = appliquerGestePrise(s, { quoi: 'vu', element: 2, vu: true }, ctx);
+		expect(s.vus).toEqual([2]);
+		// « Non, toujours là » : la ligne redevient signalée, sa coche part.
+		expect(appliquerGestePrise(s, { quoi: 'retrouve', anomalie: 9, oui: false }, ctx).vus).toEqual([]);
+	});
+
+	it('décocher une ligne d’une zone complète : la zone est à revoir, ses autres lignes restent cochées', () => {
+		const deux = [{ ref: 1, nom: 'Cabine', prevenir: [], elements: [{ ref: 5, libelle: 'Gilets', quantite: 3 }, { ref: 6, libelle: 'Lampe', quantite: null }, { ref: 7, libelle: 'Extincteur', quantite: null }, { ref: 2, libelle: 'Radio', quantite: null }] }];
+		const c = { ...ctx, zones: deux };
+		let s = appliquerGestePrise(SAISIE_VIDE, { quoi: 'ecart', element: 7, genre: 'abime', manque: null, note: '' }, c);
+		s = appliquerGestePrise(s, { quoi: 'zone', zone: 1, vue: true }, c);
+		s = appliquerGestePrise(s, { quoi: 'vu', element: 5, vu: false }, c);
+		// Ni l'écart ni le signalement encore ouvert ne deviennent des lignes cochées.
+		expect(s).toMatchObject({ zones: [], vus: [6] });
+		// « Annuler » ou « Revoir la zone » garde les lignes cochées une à une.
+		s = appliquerGestePrise(appliquerGestePrise(s, { quoi: 'zone', zone: 1, vue: true }, c), { quoi: 'zone', zone: 1, vue: false }, c);
+		expect(s.vus).toEqual([6]);
+	});
+
 	it('zone vue, retrouvé, participants connus seulement', () => {
 		let s = appliquerGestePrise(SAISIE_VIDE, { quoi: 'zone', zone: 1, vue: true }, ctx);
 		s = appliquerGestePrise(s, { quoi: 'retrouve', anomalie: 9, oui: true }, ctx);
@@ -261,6 +293,14 @@ describe('le premier geste commence la prise', () => {
 		expect(s.participants).toEqual([idDe(j.alice)]);
 		const [v] = await j.base.select().from(ficheVersion).where(eq(ficheVersion.id, p!.versionId));
 		expect(v!.utilisee).toBe(1);
+	});
+
+	it('une ligne cochée commence aussi la prise ; décocher ne commence rien', async () => {
+		const j = await jeu();
+		await expect(premierGestePrise(j.base, j.base.photos, j.alice, j.vsav, { quoi: 'vu', element: j.radio.ref, vu: false }, PENDANT, reglage)).rejects.toThrow('Prise inconnue');
+		await premierGestePrise(j.base, j.base.photos, j.alice, j.vsav, { quoi: 'vu', element: j.radio.ref, vu: true }, PENDANT, reglage);
+		const [p] = await j.base.select().from(priseGarde);
+		expect(JSON.parse(p!.saisie).vus).toEqual([j.radio.ref]);
 	});
 
 	it('un écart avec photo commence aussi la prise', async () => {

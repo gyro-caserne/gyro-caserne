@@ -97,6 +97,20 @@ describe('page Mes notifications', () => {
 		expect(telephone('desactivation-en-cours')).not.toContain('Activation en cours');
 	});
 
+	it('la demande tarde : la marche à suivre s’affiche pendant qu’on attend encore', () => {
+		const rendu = (props: Record<string, unknown>) => render(CeTelephone as any, { props: { etat: 'en-cours', appareils: 0, activer: () => {}, desactiver: () => {}, ...props } }).body;
+		expect(rendu({})).not.toContain('n’apparaît pas');
+		expect(rendu({ attente: true })).toMatch(/Activation en cours[\s\S]*role="status"[^>]*>[\s\S]*La demande n’apparaît pas \? Autorisez les notifications du navigateur dans les réglages du téléphone\. L’appli attend encore votre réponse\./);
+	});
+
+	it('sur Samsung, appli installée : passer par Samsung Internet, en étapes, avec l’adresse de l’appli', () => {
+		const rendu = (props: Record<string, unknown>) => render(CeTelephone as any, { props: { appareils: 0, activer: () => {}, desactiver: () => {}, samsung: true, adresse: 'https://caserne.example', ...props } }).body;
+		const etapes = /Sur Samsung, la demande reste parfois cachée dans l’appli installée\.[\s\S]*<ol[\s\S]*Samsung Internet[\s\S]*https:\/\/caserne\.example[\s\S]*Activer sur ce téléphone[\s\S]*<\/ol>/;
+		expect(rendu({ etat: 'en-cours', attente: true })).toMatch(etapes);
+		expect(rendu({ etat: 'inactif', echec: 'sans-reponse' })).toMatch(etapes);
+		expect(rendu({ etat: 'inactif', echec: 'service' })).not.toMatch(etapes);
+	});
+
 	it('après l’appui : l’état et l’échec à montrer, le bouton jamais laissé « en cours »', () => {
 		expect(issue('actif', 'inactif')).toEqual({ etat: 'actif', echec: null });
 		expect(issue('inactif', 'actif')).toEqual({ etat: 'inactif', echec: null });

@@ -18,4 +18,6 @@ Si l'activation n'aboutit pas, l'écran dit ce qui manque, avec un bouton « Ré
 4. Dans ces mêmes réglages, vérifiez que la batterie n'est pas restreinte et que l'économie de données ne bloque pas le navigateur.
 5. Vérifiez la connexion, puis appuyez sur « Réessayer ».
 
+Sur un Samsung, appli installée : si la demande n'apparaît pas, ouvrez Samsung Internet (le navigateur, pas l'icône) à l'adresse de l'appli, allez dans Moi, Notifications, appuyez sur « Activer sur ce téléphone » et autorisez. Rouvrez ensuite l'appli depuis son icône : elle reçoit les notifications.
+
 Si rien n'y fait, prévenez le chef de centre. L'appli garde une trace de l'étape qui bloque.
