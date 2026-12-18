@@ -65,7 +65,11 @@ describe('/engins/[id]/prise', () => {
 	it('chaque ligne se coche en passant : une case nommée par la ligne, envoyée au changement', () => {
 		adresse.url = new URL('http://x/engins/1/prise?zone=2');
 		const page = html(data({ vus: [20] }));
-		expect(page).toMatch(/name="quoi" value="vu"[\s\S]*?<label class="case[^"]*"><input type="checkbox" name="vu" value="1" checked=""[^>]*\/>[\s\S]*?Lances/);
+		expect(page).toMatch(/name="quoi" value="vu"[\s\S]*?name="cible" value="vu:20"[\s\S]*?<label class="case[^"]*"><input type="checkbox" name="vu" value="1" checked=""[^>]*\/>[\s\S]*?Lances[\s\S]*?<span class="masque[^"]*">, complet<\/span><\/label>/);
+		// Un refus sur la case se dit sous la ligne, sans ouvrir le formulaire d'écart.
+		const refus = html(data(), { cible: 'vu:20', zone: 2, message: 'Prise changée entre-temps.' });
+		expect(refus).toContain('Prise changée entre-temps.');
+		expect(refus).not.toMatch(/<details class="geste[^"]*" name="ecart" open/);
 		expect(html(data())).not.toMatch(/name="vu" value="1" checked/);
 	});
 
@@ -80,7 +84,8 @@ describe('/engins/[id]/prise', () => {
 		expect(fini).toMatch(/Terminer la zone<span class="masque[^"]*"> : Coffres/);
 		expect(fini).toMatch(/href="\?zone=2#titre-zone"[\s\S]*?À terminer, 1 écart/);
 		// Avec son écart, la ligne n'a pas de case.
-		expect(fini).not.toMatch(/name="element" value="21"[^>]*>\s*<input type="hidden" name="zone"[^>]*>\s*<input type="hidden" name="cible"[^>]*>\s*<label class="case/);
+		expect(fini).toContain('value="vu:20"');
+		expect(fini).not.toContain('value="vu:21"');
 	});
 
 	it('une zone complète : ses lignes cochées ; en lecture seule, la coche est écrite, sans case', () => {

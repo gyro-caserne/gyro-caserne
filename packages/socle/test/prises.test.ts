@@ -138,7 +138,10 @@ describe('gestes du brouillon (sans base)', () => {
 		expect(() => appliquerGestePrise(s, { quoi: 'vu', element: 5, vu: true }, ctx)).toThrow('Élément avec un écart');
 		// Retrouvé, le signalement laisse la ligne se cocher.
 		s = appliquerGestePrise(s, { quoi: 'retrouve', anomalie: 9, oui: true }, ctx);
-		expect(appliquerGestePrise(s, { quoi: 'vu', element: 2, vu: true }, ctx).vus).toEqual([2]);
+		s = appliquerGestePrise(s, { quoi: 'vu', element: 2, vu: true }, ctx);
+		expect(s.vus).toEqual([2]);
+		// « Non, toujours là » : la ligne redevient signalée, sa coche part.
+		expect(appliquerGestePrise(s, { quoi: 'retrouve', anomalie: 9, oui: false }, ctx).vus).toEqual([]);
 	});
 
 	it('décocher une ligne d’une zone complète : la zone est à revoir, ses autres lignes restent cochées', () => {

@@ -88,8 +88,12 @@ const demanderAutorisation = () =>
 export async function activerPush(clePublique: string, patienter?: () => void): Promise<EtatPush | EchecActivation> {
 	const dejaAutorisee = Notification.permission === 'granted';
 	const lente = dejaAutorisee ? undefined : setTimeout(() => (patienter?.(), signaler('autorisation-lente', null)), PATIENCE);
-	const autorisation = dejaAutorisee ? 'granted' : await auPlus(demanderAutorisation(), DELAI_AUTORISATION);
-	clearTimeout(lente);
+	let autorisation: NotificationPermission | undefined = 'granted';
+	try {
+		if (!dejaAutorisee) autorisation = await auPlus(demanderAutorisation(), DELAI_AUTORISATION);
+	} finally {
+		clearTimeout(lente);
+	}
 	if (autorisation === 'denied') return 'refuse';
 	// Sans réponse, ou demande fermée sans choix.
 	if (autorisation !== 'granted') return signaler('autorisation', 'sans-reponse');

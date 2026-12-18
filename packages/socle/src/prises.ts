@@ -379,7 +379,10 @@ export function appliquerGestePrise(saisie: Saisie, geste: GestePrise, ctx: { zo
 		case 'retrouve': {
 			if (!ctx.ouvertes.some((o) => o.id === geste.anomalie)) throw new DonneeInvalide('Anomalie inconnue');
 			const retrouves = saisie.retrouves.filter((id) => id !== geste.anomalie);
-			return { ...saisie, retrouves: geste.oui ? [...retrouves, geste.anomalie] : retrouves };
+			if (geste.oui) return { ...saisie, retrouves: [...retrouves, geste.anomalie] };
+			// Toujours là : la ligne redevient signalée, sans coche.
+			const ref = ctx.ouvertes.find((o) => o.id === geste.anomalie)!.ref;
+			return { ...saisie, retrouves, vus: saisie.vus.filter((x) => x !== ref) };
 		}
 		case 'participants': {
 			const ids = [...new Set(geste.ids)];

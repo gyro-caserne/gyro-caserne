@@ -100,7 +100,7 @@ describe('page Mes notifications', () => {
 	it('la demande tarde : la marche à suivre s’affiche pendant qu’on attend encore', () => {
 		const rendu = (props: Record<string, unknown>) => render(CeTelephone as any, { props: { etat: 'en-cours', appareils: 0, activer: () => {}, desactiver: () => {}, ...props } }).body;
 		expect(rendu({})).not.toContain('n’apparaît pas');
-		expect(rendu({ attente: true })).toMatch(/Activation en cours[\s\S]*La demande n’apparaît pas \? Autorisez les notifications du navigateur dans les réglages du téléphone\. L’appli attend encore votre réponse\./);
+		expect(rendu({ attente: true })).toMatch(/Activation en cours[\s\S]*role="status"[^>]*>[\s\S]*La demande n’apparaît pas \? Autorisez les notifications du navigateur dans les réglages du téléphone\. L’appli attend encore votre réponse\./);
 	});
 
 	it('sur Samsung, appli installée : passer par Samsung Internet, en étapes, avec l’adresse de l’appli', () => {

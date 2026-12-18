@@ -109,8 +109,36 @@ describe('activerPush : chaque étape a un délai maximal et un résultat préci
 		const { autorisation } = navigateur(false);
 		autorisation.permission = 'granted';
 		autorisation.requestPermission.mockImplementation(jamais);
-		expect(await activerPush('AQID')).toBe('actif');
+		vi.useFakeTimers();
+		const patienter = vi.fn();
+		const resultat = activerPush('AQID', patienter);
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(await resultat).toBe('actif');
 		expect(autorisation.requestPermission).not.toHaveBeenCalled();
+		expect(patienter).not.toHaveBeenCalled();
+	});
+
+	it('une réponse avant 5 s : la page n’est pas prévenue, rien n’est signalé', async () => {
+		const { envois } = navigateur(false);
+		vi.useFakeTimers();
+		const patienter = vi.fn();
+		expect(await activerPush('AQID', patienter)).toBe('actif');
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(patienter).not.toHaveBeenCalled();
+		expect(signalements(envois)).toEqual([]);
+	});
+
+	it('une demande qui lève une erreur : pas d’attente annoncée après coup', async () => {
+		const { autorisation, envois } = navigateur(false);
+		autorisation.requestPermission.mockImplementation(() => {
+			throw new TypeError('Illegal invocation');
+		});
+		vi.useFakeTimers();
+		const patienter = vi.fn();
+		await expect(activerPush('AQID', patienter)).rejects.toThrow();
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(patienter).not.toHaveBeenCalled();
+		expect(signalements(envois)).toEqual([]);
 	});
 
 	it('un navigateur qui répond à l’ancienne (par rappel, sans promesse) : la réponse est lue', async () => {

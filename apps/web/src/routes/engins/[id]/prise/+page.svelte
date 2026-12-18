@@ -114,6 +114,8 @@
 	// Avec JavaScript, la photo est réduite avant l'envoi (200 Ko au plus, comme ailleurs) ; le focus revient à la zone.
 	let erreurPhoto = $state('');
 	const envoi: SubmitFunction = async ({ formData, cancel }) => {
+		// Après les coches encore en route : un « Tout est complet » ne passe pas devant une ligne décochée.
+		await file;
 		erreurPhoto = '';
 		const fichier = formData.get('photo');
 		if (fichier instanceof File && fichier.size > 0) {
@@ -157,10 +159,18 @@
 		file = new Promise((r) => (fini = r));
 		await precedent;
 		formData.set('prise', String(p?.id ?? ''));
-		return async ({ result, update }) => {
-			if (result.type === 'failure') await invalidateAll();
-			await update({ reset: false });
-			fini();
+		const ref = Number(formData.get('element'));
+		return async ({ result, update, formElement }) => {
+			try {
+				if (result.type === 'failure') await invalidateAll();
+				await update({ reset: false });
+				// Refusée, la case reprend l'état enregistré (la page relue ne la réécrit pas si rien n'a changé).
+				const z = data.zones.find((x) => x.elements.some((e) => e.ref === ref));
+				const champ = formElement.querySelector<HTMLInputElement>('input[name="vu"]');
+				if (result.type !== 'success' && z && champ) champ.checked = cochee(z, ref);
+			} finally {
+				fini();
+			}
 		};
 	};
 	// Ce qui est tapé dans les zones de texte, pour leur compteur ; sinon le texte de départ.
@@ -372,8 +382,8 @@
 											<input type="hidden" name="quoi" value="vu" />
 											<input type="hidden" name="element" value={el.ref} />
 											<input type="hidden" name="zone" value={z.ref} />
-											<input type="hidden" name="cible" value="element:{el.ref}" />
-											<label class="case"><input type="checkbox" name="vu" value="1" checked={cochee(z, el.ref)} onchange={(ev) => ev.currentTarget.form?.requestSubmit()} />{@render nomLigne(el)}</label>
+											<input type="hidden" name="cible" value="vu:{el.ref}" />
+											<label class="case"><input type="checkbox" name="vu" value="1" checked={cochee(z, el.ref)} onchange={(ev) => ev.currentTarget.form?.requestSubmit()} />{@render nomLigne(el)}<span class="masque">, complet</span></label>
 											<noscript><button type="submit" class="petit">Enregistrer<span class="masque">{' '}: {el.libelle}</span></button></noscript>
 										</form>
 									{:else}
@@ -455,6 +465,7 @@
 									<p class="doux">{o.suiviePar ? `Déjà suivie par ${o.suiviePar}, qui la clora.` : 'Déjà suivie, à clore depuis son suivi.'} Changer ou retirer l’écart ne la modifie pas.</p>
 								{/if}
 								{@render message(`element:${el.ref}`)}
+								{@render message(`vu:${el.ref}`)}
 							</li>
 						{/each}
 					</ul>{:else}<p class="doux">Aucun élément dans cette zone.</p>{/if}
