@@ -10,6 +10,8 @@ const ADRESSE = '/moi/notifications/abonnement';
 const ATTENTE_MAX = 4000;
 // Le temps de répondre à la demande d'autorisation, puis celui du service de notifications et de notre serveur.
 const DELAI_AUTORISATION = 60000;
+// Sans réponse au bout de quelques secondes, la demande n'est sans doute pas affichée : la page dit quoi faire, sans cesser d'attendre.
+const PATIENCE = 5000;
 const DELAI_SERVICE = 15000;
 const DELAI_SERVEUR = 10000;
 
@@ -43,7 +45,7 @@ const declarer = (abonnement: PushSubscription) => envoyer('POST', { ...abonneme
 // L'état de cet appareil. Abonné, il est redéclaré au serveur (rattaché à l'agent connecté, recréé s'il avait été retiré),
 // et réabonné si la clé du centre a changé.
 export async function etatPush(clePublique: string): Promise<EtatPush> {
-	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return estIOS(navigator) && !estInstallee(window.matchMedia('(display-mode: standalone)').matches, navigator as { standalone?: boolean }) ? 'ios-a-installer' : 'indisponible';
+	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return estIOS(navigator) && !installee() ? 'ios-a-installer' : 'indisponible';
 	if (Notification.permission === 'denied') return 'refuse';
 	const sw = await inscription();
 	if (!sw) return 'indisponible';
@@ -56,15 +58,38 @@ export async function etatPush(clePublique: string): Promise<EtatPush> {
 	return (await declarer(abonnement)).ok ? 'actif' : 'inactif';
 }
 
-// Une ligne au journal du serveur, avec l'étape seulement, pour voir venir un téléphone qui n'y arrive pas.
-function signaler<T>(etape: 'autorisation' | 'service-worker' | 'service' | 'serveur', resultat: T): T {
-	fetch('/moi/notifications/echec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ etape }) }).catch(() => {});
+export type Navigateur = 'samsung' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'autre';
+// La grande famille du navigateur, seulement (Samsung Internet et Edge se disent aussi Chrome).
+export function navigateurDe(ua: string): Navigateur {
+	if (/SamsungBrowser/.test(ua)) return 'samsung';
+	if (/Edg(A|iOS)?\//.test(ua)) return 'edge';
+	if (/Firefox|FxiOS/.test(ua)) return 'firefox';
+	if (/Chrome|CriOS/.test(ua)) return 'chrome';
+	if (/Safari/.test(ua)) return 'safari';
+	return 'autre';
+}
+const installee = () => estInstallee(window.matchMedia('(display-mode: standalone)').matches, navigator as { standalone?: boolean });
+
+// Une ligne au journal du serveur : l'étape, le navigateur et si l'appli est installée, pour voir venir un téléphone qui n'y arrive pas.
+function signaler<T>(etape: 'autorisation-lente' | 'autorisation' | 'service-worker' | 'service' | 'serveur', resultat: T): T {
+	const corps = { etape, navigateur: navigateurDe(navigator.userAgent), installee: installee() };
+	fetch('/moi/notifications/echec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }).catch(() => {});
 	return resultat;
 }
 
-// Chaque étape a son délai maximal : l'activation finit toujours, avec ce qui a manqué.
-export async function activerPush(clePublique: string): Promise<EtatPush | EchecActivation> {
-	const autorisation = await auPlus(Notification.requestPermission(), DELAI_AUTORISATION);
+// La demande d'autorisation : certains navigateurs répondent encore par un rappel, sans promesse.
+const demanderAutorisation = () =>
+	new Promise<NotificationPermission>((repondre) => {
+		Notification.requestPermission(repondre)?.then(repondre, () => repondre('default'));
+	});
+
+// Chaque étape a son délai maximal : l'activation finit toujours, avec ce qui a manqué. `patienter` : appelé si la demande
+// d'autorisation tarde, pour que la page dise quoi faire pendant qu'on attend encore.
+export async function activerPush(clePublique: string, patienter?: () => void): Promise<EtatPush | EchecActivation> {
+	const dejaAutorisee = Notification.permission === 'granted';
+	const lente = dejaAutorisee ? undefined : setTimeout(() => (patienter?.(), signaler('autorisation-lente', null)), PATIENCE);
+	const autorisation = dejaAutorisee ? 'granted' : await auPlus(demanderAutorisation(), DELAI_AUTORISATION);
+	clearTimeout(lente);
 	if (autorisation === 'denied') return 'refuse';
 	// Sans réponse, ou demande fermée sans choix.
 	if (autorisation !== 'granted') return signaler('autorisation', 'sans-reponse');

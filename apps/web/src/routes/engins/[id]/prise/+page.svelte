@@ -798,7 +798,7 @@
 		cursor: pointer;
 	}
 	.decale {
-		padding-left: calc(24px + var(--espace-12));
+		padding-left: calc(var(--espace-24) + var(--espace-12));
 	}
 	.nom-ligne :global(svg) {
 		flex: none;
