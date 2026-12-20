@@ -9,7 +9,7 @@ Suivie de bout en bout le 12/11/2026 (répétition générale, centre jetable su
 ## Ce qu'il faut
 
 - Un compte GitHub et un compte Cloudflare au nom du centre (pas d'une personne, pour qu'ils restent au centre).
-- Un ordinateur sous Linux, macOS, ou Windows avec WSL.
+- Un ordinateur sous Linux, macOS ou Windows. Sous Windows, sans WSL : Git for Windows, et pnpm qui lance ses scripts avec Git Bash (`pnpm config set script-shell "C:\Program Files\Git\bin\bash.exe"`).
 - Node 24 et pnpm (`corepack enable pnpm`).
 
 ## Installer
