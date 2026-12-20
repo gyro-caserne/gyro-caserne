@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { avecEntreePlanifiee } from './src/entree-du-worker.ts';
 
@@ -13,7 +13,7 @@ if (!existsSync(fichierCentre)) {
 	throw new Error(`Centre « ${centre} » introuvable : créez centres/${centre}/centre.ts`);
 }
 // Lire le centre ici arrête la compilation s'il est mal décrit, au lieu de planter l'appli chez l'agent
-await import(fichierCentre);
+await import(pathToFileURL(fichierCentre).href);
 
 export default defineConfig({
 	plugins: [

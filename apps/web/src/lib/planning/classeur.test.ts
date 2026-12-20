@@ -19,7 +19,8 @@ const donnees: DonneesFichierPlanning = {
 async function xml(classeur: Blob, chemin: string): Promise<string> {
 	const fichier = join(mkdtempSync(join(tmpdir(), 'planning-')), 'c.xlsx');
 	writeFileSync(fichier, Buffer.from(await classeur.arrayBuffer()));
-	return execFileSync('unzip', ['-p', fichier, chemin], { encoding: 'utf8' });
+	// Windows n'a pas unzip, mais son tar lit les zip.
+	return process.platform === 'win32' ? execFileSync('tar', ['-xOf', fichier, chemin], { encoding: 'utf8' }) : execFileSync('unzip', ['-p', fichier, chemin], { encoding: 'utf8' });
 }
 
 describe('classeur du planning', () => {

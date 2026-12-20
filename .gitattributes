@@ -1,0 +1,2 @@
+# Fins de ligne LF partout, y compris sous Windows : les tests lisent les fichiers tels quels.
+* text=auto eol=lf

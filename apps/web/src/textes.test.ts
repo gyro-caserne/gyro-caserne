@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // La charte, section « Les textes » : jamais de point médian, de tiret cadratin, de flèche ni de barre
 // pour séparer des informations dans un texte que voit un agent. On écrit une phrase, avec des virgules.
-const appli = new URL('.', import.meta.url).pathname;
-const socle = new URL('../../../packages/socle/src/', import.meta.url).pathname;
+const appli = fileURLToPath(new URL('.', import.meta.url));
+const socle = fileURLToPath(new URL('../../../packages/socle/src/', import.meta.url));
 
 const SEPARATEURS: [RegExp, string][] = [
 	[/·/, 'point médian'],
@@ -157,7 +158,7 @@ const produits = (dossier: string) => tous(dossier).filter((f) => /\.(ts|svelte)
 
 function relevees(f: string): string[] {
 	const source = readFileSync(f, 'utf8');
-	const nom = relative(join(appli, '../../..'), f);
+	const nom = relative(join(appli, '../../..'), f).replaceAll('\\', '/');
 	if (!f.endsWith('.svelte')) return fautes(nom, chaines(source));
 	return [...fautes(nom, textesSvelte(source)), ...fautesBalisage(nom, balisage(source))];
 }
@@ -214,7 +215,7 @@ describe('textes visibles', () => {
 
 	it('aucun texte de notification du socle ne met deux-points entre deux idées', () => {
 		expect(fautesNotifications('exemple.ts', "const texte = `Vous êtes de garde : ${quand}.`;\navis(base, ids, 'x', `Nuit du ${jour}, par ${nom}`, '/');\nconst titre = 'Date invalide : ' + x;")).toEqual(['exemple.ts:1 deux-points entre deux idées : Vous êtes de garde : ', 'exemple.ts:3 deux-points entre deux idées : Date invalide : ']);
-		expect(produits(socle).flatMap((f) => fautesNotifications(relative(join(appli, '../../..'), f), readFileSync(f, 'utf8')))).toEqual([]);
+		expect(produits(socle).flatMap((f) => fautesNotifications(relative(join(appli, '../../..'), f).replaceAll('\\', '/'), readFileSync(f, 'utf8')))).toEqual([]);
 	});
 
 	it('emoji : jamais à l’écran ; un seul, en fin de texte, dans les seuls avis conviviaux', () => {
@@ -223,7 +224,7 @@ describe('textes visibles', () => {
 		const racine = readdirSync(appli).filter((f) => /\.ts$/.test(f) && !/\.(test|d)\.ts$/.test(f)).map((f) => join(appli, f));
 		const fichiers = [...racine, ...produits(join(appli, 'lib')), ...produits(join(appli, 'routes')), ...produits(socle)];
 		const trouvees = fichiers.flatMap((f) => {
-			const nom = relative(join(appli, '../../..'), f);
+			const nom = relative(join(appli, '../../..'), f).replaceAll('\\', '/');
 			if (nom in SANS_GARDE_EMOJI) return [];
 			const source = readFileSync(f, 'utf8');
 			const textes = f.endsWith('.svelte') ? textesSvelte(source) : chaines(source);
