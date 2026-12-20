@@ -2,7 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { activerPush, desactiverPush, etatPush, type EchecActivation, type EtatPush } from '#lib/push.ts';
+	import { activerPush, desactiverPush, etatPush, navigateurDe, type EchecActivation, type EtatPush } from '#lib/push.ts';
+	import { estInstallee } from '#lib/installation.ts';
 	import Carte from '#lib/ui/Carte.svelte';
 	import EnTetePage from '#lib/ui/EnTetePage.svelte';
 	import Interrupteur from '#lib/ui/Interrupteur.svelte';
@@ -14,7 +15,12 @@
 
 	let etat = $state<EtatTelephone>('verification');
 	let echec = $state<EchecTelephone | null>(null);
+	let attente = $state(false);
+	let samsung = $state(false);
+	let adresse = $state('');
 	onMount(() => {
+		samsung = navigateurDe(navigator.userAgent) === 'samsung' && estInstallee(window.matchMedia('(display-mode: standalone)').matches, navigator as { standalone?: boolean });
+		adresse = location.origin;
 		if (!data.clePublique) etat = 'sans-cles';
 		else etatPush(data.clePublique).then((e) => (etat = e)).catch(() => (etat = 'indisponible'));
 	});
@@ -23,10 +29,11 @@
 		const avant = etat;
 		etat = avant === 'actif' ? 'desactivation-en-cours' : 'en-cours';
 		echec = null;
+		attente = false;
 		({ etat, echec } = issue(await faire().catch(() => null), avant));
 		await invalidateAll();
 	}
-	const activer = () => changer(() => activerPush(data.clePublique!));
+	const activer = () => changer(() => activerPush(data.clePublique!, () => (attente = true)));
 	const desactiver = () => changer(desactiverPush);
 	// La case garde sa position après l'envoi : la page relue la confirme.
 	const garder = () => ({ update }: { update: (o: { reset: boolean }) => Promise<void> }) => update({ reset: false });
@@ -52,7 +59,7 @@
 	{/if}
 
 	<Carte titre="Ce téléphone">
-		<CeTelephone etat={data.clePublique ? etat : 'sans-cles'} appareils={data.appareils} {echec} {activer} {desactiver} />
+		<CeTelephone etat={data.clePublique ? etat : 'sans-cles'} appareils={data.appareils} {echec} {attente} {samsung} {adresse} {activer} {desactiver} />
 	</Carte>
 
 	<Carte titre="Par sujet">

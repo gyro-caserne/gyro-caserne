@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { anneePlanning, feteCentre, gardeFete, gardeFeteCentre, semaineChangee, vacancesScolaires } from '@gyro-caserne/socle';
 import { actions, load } from './+page.server';
 import { charger, envoyer, locaux, preparer } from '../de-test.ts';
 
 describe('/planning/preparer', () => {
+	afterEach(() => vi.useRealTimers());
+
 	it('réservé à qui gère le planning (403)', async () => {
 		const { base, alice } = await preparer({ publiee: false });
 		await expect(charger(load, locaux(base, alice))).rejects.toMatchObject({ status: 403 });
@@ -78,6 +80,9 @@ describe('/planning/preparer', () => {
 	});
 
 	it('année publiée : déplacer une équipe est refusé ; accepter l’échange change deux semaines', async () => {
+		// À la mi-juin : en fin d'année, les deux dernières semaines peuvent être commencées.
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date(`${new Date().getFullYear()}-06-15T12:00:00Z`));
 		const { base, chef, annee, ids } = await preparer();
 		const l = locaux(base, chef);
 		const q = `?annee=${annee}`;

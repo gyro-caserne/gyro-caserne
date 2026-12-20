@@ -72,6 +72,19 @@ describe('/engins/[id]/prise', () => {
 		expect((await charger(moi, vsav)).prise.saisie.zones).toEqual([]);
 	});
 
+	it('cocher une ligne en passant : le premier coup commence la prise, décocher la retire', async () => {
+		const { base, alice, vsav, types } = await preparer();
+		const moi = locaux(base, alice);
+		const zone = (await lireFiche(base, types.VSAV)).zones[0]!;
+		const ligne = zone.elements[0]!;
+		const cocher = (prise: string, vu: boolean) => agir('geste', moi, vsav, [['prise', prise], ['quoi', 'vu'], ['element', String(ligne.ref)], ['zone', String(zone.ref)], ['cible', `element:${ligne.ref}`], ...(vu ? [['vu', '1'] as [string, string]] : [])]);
+		expect(await cocher('', true)).toMatchObject({ zone: zone.ref, succes: 'Ligne enregistrée.' });
+		const p = (await charger(moi, vsav)).prise;
+		expect(p.saisie.vus).toEqual([ligne.ref]);
+		await cocher(String(p.id), false);
+		expect((await charger(moi, vsav)).prise.saisie.vus).toEqual([]);
+	});
+
 	it('premier geste sans le droit, ou sur un engin parti : refus dit sur la page, aucun brouillon ; sans droit, peutFaire est faux', async () => {
 		const { base, sans, alice, vsav, parti, types } = await preparer();
 		const zone = String((await lireFiche(base, types.VSAV)).zones[0]!.ref);

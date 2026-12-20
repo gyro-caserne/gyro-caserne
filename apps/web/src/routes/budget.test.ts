@@ -286,7 +286,8 @@ describe('budget de requêtes, chef de centre avec 150 agents', () => {
 		const annee = Number(maintenantParis().slice(0, 4));
 		const m = maintenantParis();
 		for (const a of [annee, annee + 1]) await reglerRoulement(base, locals.acteur, a, ids, m);
-		await publierAnnee(base, locals.acteur, annee, m);
+		// L'année suivante aussi : en fin d'année, la prochaine astreinte de l'agent tombe en janvier.
+		for (const a of [annee, annee + 1]) await publierAnnee(base, locals.acteur, a, m);
 		const semaines = (await preparerAnnee(base, locals.acteur, annee, m, centre.astreinte)).semaines;
 		// Écrites telles quelles : une année publiée refuse de changer ses semaines passées.
 		await base.insert(semaineChangee).values(semaines.slice(0, 30).map((s) => ({ debut: s.debut, equipeId: ids[0]! })));
