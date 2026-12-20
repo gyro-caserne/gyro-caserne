@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // (pastilles, compteurs, marques écrites). Un interrupteur est une ligne, pas une pilule : « Interrupteur ».
 const racine = fileURLToPath(new URL('.', import.meta.url));
 const fichiers = (dossier: string): string[] =>
-	readdirSync(join(racine, dossier), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(dossier, e.name)) : e.name.endsWith('.svelte') ? [join(dossier, e.name)] : []));
+	readdirSync(join(racine, dossier), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(`${dossier}/${e.name}`) : e.name.endsWith('.svelte') ? [`${dossier}/${e.name}`] : []));
 const source = (f: string) => readFileSync(join(racine, f), 'utf8');
 
 function pilules(f: string): string[] {
