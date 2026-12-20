@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // La charte (skill du projet) ne doit citer que ce qui existe : sinon elle guide vers du code disparu.
-const depot = new URL('../../../', import.meta.url).pathname;
-const appli = new URL('.', import.meta.url).pathname;
+const depot = fileURLToPath(new URL('../../../', import.meta.url));
+const appli = fileURLToPath(new URL('.', import.meta.url));
 const charte = join(depot, '.claude/skills/charte-gyro/SKILL.md');
 const texte = existsSync(charte) ? readFileSync(charte, 'utf8') : '';
 const cites = [...texte.matchAll(/`([^`\s]+)`/g)].map((m) => m[1]!);

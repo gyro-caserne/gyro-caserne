@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copieEnMemoire, detailsPdf, TAILLE_PDF_MAX, trierFichiers } from './fichiers.ts';
 import { lirePdf } from './lire-pdf.ts';
@@ -81,7 +82,7 @@ describe('lirePdfSansEchec', () => {
 describe('pdf.js hors du paquet des pages', () => {
 	const fichiers = (dossier: string): string[] =>
 		readdirSync(dossier, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(dossier, e.name)) : /\.(ts|svelte)$/.test(e.name) && !e.name.endsWith('.test.ts') ? [join(dossier, e.name)] : []));
-	const source = fichiers(new URL('../..', import.meta.url).pathname).map((f) => ({ f, texte: readFileSync(f, 'utf8') }));
+	const source = fichiers(fileURLToPath(new URL('../..', import.meta.url))).map((f) => ({ f: f.replaceAll('\\', '/'), texte: readFileSync(f, 'utf8') }));
 
 	it('seul pdfjs.ts charge pdfjs-dist, par import() ; lire-pdf.ts n’est importé que par import()', () => {
 		// Les types seuls (`import type`) ne pèsent rien dans le paquet.

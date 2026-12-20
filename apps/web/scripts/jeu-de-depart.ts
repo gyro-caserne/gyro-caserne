@@ -5,6 +5,7 @@
 // Avec --comptes-de-test=<boîte> (centre exemple seulement) : un compte par profil, boîte+rôle, et des publications fictives.
 // Avec les fictifs ou les comptes de test : un été fictif à préparer (relançable) ; proposé seulement si l'année a son roulement.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { affectationEquipe, attribution, chargerAnomaliesFictives, chargerHabillementFictif, chargerComptesDeTest, chargerEnginsFictifs, chargerEteFictif, chargerJeuDeDepart, chargerMaterielFictif, chargerPlanningFictif, chargerRemplacementsFictifs, creerBaseD1, creerBasePhotos, equipe, personne, profil, responsabilite } from '@gyro-caserne/socle';
 import { and, eq, inArray } from 'drizzle-orm';
 import { getPlatformProxy } from 'wrangler';
@@ -49,8 +50,8 @@ if (enLigne) {
 
 try {
 	const { env, dispose } = await getPlatformProxy<{ BASE: D1Database; PHOTOS: D1Database }>({
-		configPath: config.pathname,
-		persist: { path: new URL('.wrangler/state/v3', dossier).pathname },
+		configPath: fileURLToPath(config),
+		persist: { path: fileURLToPath(new URL('.wrangler/state/v3', dossier)) },
 		remoteBindings: enLigne
 	});
 	try {

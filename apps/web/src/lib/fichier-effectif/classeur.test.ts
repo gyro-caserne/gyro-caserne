@@ -30,7 +30,8 @@ const donnees: DonneesFichier = {
 async function xml(classeur: Blob, chemin: string): Promise<string> {
 	const fichier = join(mkdtempSync(join(tmpdir(), 'classeur-')), 'c.xlsx');
 	writeFileSync(fichier, Buffer.from(await classeur.arrayBuffer()));
-	return execFileSync('unzip', ['-p', fichier, chemin], { encoding: 'utf8' });
+	// Windows n'a pas unzip, mais son propre tar lit les zip (pas celui de Git Bash).
+	return process.platform === 'win32' ? execFileSync(join(process.env.SystemRoot!, 'System32', 'tar.exe'), ['-xOf', fichier, chemin], { encoding: 'utf8' }) : execFileSync('unzip', ['-p', fichier, chemin], { encoding: 'utf8' });
 }
 
 // Classeur d'une seule feuille « Effectif », écrit tel quel.
