@@ -92,15 +92,42 @@ describe('sondages nominatifs', () => {
 		expect(suivi.sondage!.parReponse.map((l) => l.map((p) => p.prenom))).toEqual([[], ['Alice']]);
 		expect(suivi.sondage!.sansReponse.map((p) => p.id).sort()).toEqual([bruno, chloe, chefDeGarde].sort());
 		expect(suivi.relance).toEqual({ ouverte: true, aRelancer: 2, par: null });
+		await base.insert(abonnementPush).values({ personneId: chloe, endpoint: 'https://push/chloe', p256dh: 'x', auth: 'x', creeLe: maintenant });
 		expect(await relancer(base, acteur(chefDeGarde), id, maintenant)).toBe(2);
 		const ligne = (await filDeNotifications(base, acteur(bruno), maintenant)).lignes[0]!;
 		expect(ligne).toMatchObject({ type: 'relance', phrase: 'Garde Un vous demande de répondre au sondage « Quel soir ? ».' });
 		const [envoi] = await base.select().from(envoiPush);
-		if (envoi) expect(JSON.parse(envoi.donnees).texte).toBe('Garde Un vous demande de répondre au sondage « Quel soir ? ».');
+		expect(JSON.parse(envoi!.donnees)).toMatchObject({ titre: 'Repas d’équipe', texte: 'Garde Un vous demande de répondre au sondage « Quel soir ? ».' });
 		await expect(relancer(base, acteur(chef), id, maintenant)).rejects.toThrow('Déjà relancé aujourd’hui');
 		// Fermé : plus de relance.
 		await expect(relancer(base, acteur(chefDeGarde), id, '2026-12-06T10:00')).rejects.toThrow('Sondage fermé');
 		expect((await suiviPublication(base, acteur(chefDeGarde), id, '2026-12-06', '2026-12-06T10:00')).relance!.ouverte).toBe(false);
+	});
+
+	it('à plusieurs réponses, qui a voté n’est pas relancé ; pas encore ouvert, pas de relance', async () => {
+		const { base, alice, bruno, chloe, chefDeGarde, e1 } = await jeu();
+		const id = await publier(base, base.photos, acteur(chefDeGarde), `equipe:${e1.id}`, { type: 'message', texte: 'Dates', sondage: { question: 'Quand ?', reponses: ['Jeudi', 'Vendredi', 'Samedi'], plusieurs: true, nominatif: true, ouverture: maintenant, cloture: '2026-12-05T18:00' } }, maintenant);
+		await voter(base, acteur(alice), id, [0, 2], maintenant);
+		await voter(base, acteur(bruno), id, [1], maintenant);
+		const suivi = await suiviPublication(base, acteur(chefDeGarde), id, aujourdhui, maintenant);
+		expect(suivi.sondage!.parReponse.map((l) => l.map((p) => p.prenom))).toEqual([['Alice'], ['Bruno'], ['Alice']]);
+		expect(suivi.sondage!.sansReponse.map((p) => p.id).sort()).toEqual([chloe, chefDeGarde].sort());
+		expect(await relancer(base, acteur(chefDeGarde), id, maintenant)).toBe(1);
+		const plusTard = await publier(base, base.photos, acteur(chefDeGarde), `equipe:${e1.id}`, { type: 'message', texte: 'Plus tard', sondage: { question: 'Quand ?', reponses: ['Oui', 'Non'], nominatif: true, ouverture: '2026-12-03T10:00', cloture: '2026-12-05T18:00' } }, maintenant);
+		await expect(relancer(base, acteur(chefDeGarde), plusTard, maintenant)).rejects.toThrow('Sondage pas encore ouvert');
+	});
+
+	it('une personne d’un profil extérieur qui n’a le mur qu’en lecture n’est ni attendue ni relancée', async () => {
+		const { base, chef, alice } = await jeu();
+		const [lectrice] = await base.insert(profil).values({ nom: 'Amie', typePersonne: 'exterieur', mursOuverts: JSON.stringify({ vie: 'lecture' }) }).returning();
+		const [ecrivain] = await base.insert(profil).values({ nom: 'Réserve', typePersonne: 'exterieur', mursOuverts: JSON.stringify({ vie: 'ecriture' }) }).returning();
+		const [lit] = await base.insert(personne).values({ email: 'lit@exemple.fr', prenom: 'Lise', nom: 'Lectrice', profilId: lectrice!.id }).returning();
+		const [ecrit] = await base.insert(personne).values({ email: 'ecrit@exemple.fr', prenom: 'Eric', nom: 'Reserve', profilId: ecrivain!.id }).returning();
+		const id = await publier(base, base.photos, acteur(chef), 'vie', { type: 'message', texte: 'Sortie', sondage: { question: 'Où ?', reponses: ['Mer', 'Montagne'], nominatif: true, ouverture: maintenant, cloture: '2026-12-05T18:00' } }, maintenant);
+		await voter(base, acteur(alice), id, 0, maintenant);
+		const attendus = (await suiviPublication(base, acteur(chef), id, aujourdhui, maintenant)).sondage!.sansReponse.map((p) => p.id);
+		expect(attendus).toContain(ecrit!.id);
+		expect(attendus).not.toContain(lit!.id);
 	});
 });
 

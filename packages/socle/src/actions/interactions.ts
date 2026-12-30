@@ -206,7 +206,7 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 	}
 	if (ligne.sondageReponses !== null && ligne.sondageNominatif === 1) {
 		const choix: string[] = JSON.parse(ligne.sondageReponses);
-		const attendus = convoques === null ? membres : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
+		const attendus = convoques === null ? votantsDuMur(membres, cle) : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
 		suivi.sondage = {
 			reponses: choix,
 			parReponse: choix.map((_, i) => votes.filter((v) => v.reponse === i).map(personneDe).sort(parNom)),
@@ -234,6 +234,9 @@ const relanceDuJour = (base: Base, id: number, jour: string) =>
 const relanceOuverte = (ligne: { annuleeLe: string | null; debut: string | null }, lectureSeule: boolean, maintenant: string) =>
 	ligne.debut !== null && ligne.annuleeLe === null && !lectureSeule && ligne.debut.slice(0, 16) > maintenant.slice(0, 16);
 
+// Les membres du mur qui peuvent voter : pas une personne d'un profil extérieur qui ne l'a qu'en lecture.
+const votantsDuMur = <T extends { a: { ouverts: Map<string, string> | null } }>(membres: T[], cle: string) => membres.filter((x) => x.a.ouverts?.get(cle) !== 'lecture');
+
 // On relance un sondage nominatif ouvert (hors événement), sur un mur où l'on vote encore.
 const sondageARelancer = (ligne: { sondageOuverture: string | null; sondageCloture: string | null }, lectureSeule: boolean, maintenant: string) =>
 	!lectureSeule && etatSondage(ligne.sondageOuverture, ligne.sondageCloture, maintenant) === 'ouvert';
@@ -251,7 +254,8 @@ export async function relancer(base: Base, acteur: Acteur, id: number, maintenan
 	const surSondage = ligne.debut === null;
 	if (surSondage && ligne.sondageReponses === null) throw new DonneeInvalide('Pas un événement');
 	if (surSondage && ligne.sondageNominatif !== 1) throw new DonneeInvalide('Sondage anonyme');
-	if (surSondage && !sondageARelancer(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Sondage fermé');
+	if (surSondage && !sondageARelancer(ligne, mur.lectureSeule, maintenant))
+		throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : etatSondage(ligne.sondageOuverture, ligne.sondageCloture, maintenant) === 'avenir' ? 'Sondage pas encore ouvert' : 'Sondage fermé');
 	if (!surSondage && ligne.annuleeLe !== null) throw new DonneeInvalide('Cet événement est annulé');
 	if (!surSondage && !relanceOuverte(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Cet événement a commencé');
 	const convoques: Convocation | null = surSondage ? null : JSON.parse(ligne.convoques ?? '"tous"');
@@ -266,7 +270,7 @@ export async function relancer(base: Base, acteur: Acteur, id: number, maintenan
 	]);
 	if (relances.length > 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
 	const parAgent = agentsDuJour([agents, affectations, tenues], jour);
-	const attendus = convoques === null ? membresDe(parAgent, cle) : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
+	const attendus = convoques === null ? votantsDuMur(membresDe(parAgent, cle), cle) : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
 	const sansReponse = attendus.filter((x) => !reponses.some((r) => r.personneId === x.id)).map((x) => x.id);
 	const ids = sansReponse.filter((x) => x !== acteur.id);
 	if (ids.length === 0) throw new DonneeInvalide(sansReponse.length > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu');
