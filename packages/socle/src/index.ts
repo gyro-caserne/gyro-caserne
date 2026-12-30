@@ -48,7 +48,7 @@ export { enregistrerFete, noterFeteCentre, quandFete, supprimerFete, type Donnee
 export { accepterProposition, proposerAnnee, type PropositionAnnee } from './planning/suivante.ts';
 export { agendaDe, changerLienAgenda, monLienAgenda } from './planning/agenda.ts';
 export { astreinteDe, type Astreinte, type AstreinteAccueil } from './planning/astreinte.ts';
-export { manoeuvreChangee, planningDuMatin } from './planning/manoeuvres.ts';
+export { manoeuvreChangee, planningDuMatin, type SondagePetitDejeuner } from './planning/manoeuvres.ts';
 export { chargerEteFictif, chargerPlanningFictif } from './planning/fictif.ts';
 export { apercuPlanning, appliquerPlanning, donneesFichierPlanning, FEUILLES as FEUILLES_PLANNING, type ApercuPlanning, type DonneesFichierPlanning, type FichierPlanningLu } from './planning/fichier.ts';
 export { ajouterMesVacances, mesVacances, periodeParDefaut, rappelsEte, reglerEte, relancerEte, reponsesEte, retirerMesVacances, toutLete, type EteVue } from './planning/ete.ts';

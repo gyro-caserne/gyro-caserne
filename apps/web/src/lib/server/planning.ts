@@ -33,5 +33,5 @@ export const heureDAnnoncer = (maintenant: string) => maintenant.slice(11, 16) >
 
 export function annoncerSiJournee(locals: App.Locals) {
 	const maintenant = maintenantParis();
-	if (heureDAnnoncer(maintenant)) enArrierePlan(locals, () => planningDuMatin(locals.base, maintenant, centre.manoeuvres.petitDejeuner));
+	if (heureDAnnoncer(maintenant)) enArrierePlan(locals, () => planningDuMatin(locals.base, maintenant, centre.manoeuvres));
 }

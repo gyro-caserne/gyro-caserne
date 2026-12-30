@@ -101,7 +101,7 @@ describe('page d’un mur', () => {
 				pub({
 					type: 'evenement',
 					evenement: { debut: '2026-11-05T19:30', fin: null, lieu: 'Caserne', convoques: [2], convoque: true, moment: 'avenir' as const, reponse: null, compte: { present: 0, absent: 0, incertain: 0 }, presents: [] },
-					sondage: { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert', resultats: [3, 1], vote: 0 },
+					sondage: { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert', resultats: [3, 1], votes: [0], votants: 4, plusieurs: false, seul: null },
 					photos: [7, 8],
 					jaime: 2,
 					commentaires: 1
@@ -323,11 +323,11 @@ describe('gestes sur une publication', () => {
 
 	it('sondage d’un événement : sans convocation, ni vote ni changement de vote, et la raison', () => {
 		const evenement = { debut: '2026-11-05T19:30', fin: null, lieu: 'Caserne', convoques: [2], convoque: false, moment: 'avenir' as const, reponse: null, compte: { present: 0, absent: 0, incertain: 0 }, presents: [] };
-		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: null, vote: null };
+		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: null, votes: [], votants: null, plusieurs: false, seul: null };
 		const sansVote = agir(pub({ type: 'evenement', evenement, sondage }));
 		expect(sansVote).not.toContain('action="?/voter"');
 		expect(sansVote).toContain('Sondage réservé aux convoqués.');
-		const dejaVote = agir(pub({ type: 'evenement', evenement, sondage: { ...sondage, resultats: [1, 0], vote: 0 } }));
+		const dejaVote = agir(pub({ type: 'evenement', evenement, sondage: { ...sondage, resultats: [1, 0], votes: [0], votants: 1 } }));
 		expect(dejaVote).toContain('Oui : 1 voix, 100 % (votre choix)');
 		expect(dejaVote).not.toContain('Changer mon vote');
 		expect(dejaVote).toContain('Sondage réservé aux convoqués.');
@@ -335,13 +335,13 @@ describe('gestes sur une publication', () => {
 	});
 
 	it('sondage : les choix, puis les résultats en nombre et en pourcentage (jamais la couleur seule)', () => {
-		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: [3, 1], vote: null };
+		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: [3, 1], votes: [], votants: 4, plusieurs: false, seul: null };
 		const avant = agir(pub({ sondage }));
 		expect(avant).toContain('action="?/voter"');
 		expect(avant).toMatch(/<button[^>]*name="reponse" value="0"[^>]*>Oui</);
 		expect(avant).toContain('4 réponses');
 		expect(avant).not.toContain('75 %');
-		const apres = agir(pub({ sondage: { ...sondage, vote: 0 } }));
+		const apres = agir(pub({ sondage: { ...sondage, votes: [0] } }));
 		expect(apres).toContain('Oui : 3 voix, 75 % (votre choix)');
 		expect(apres).toContain('Non : 1 voix, 25 %');
 		expect(apres).toMatch(/class="barre[^"]*" aria-hidden="true"/);

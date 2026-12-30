@@ -381,7 +381,7 @@ describe('TuileDate', () => {
 });
 
 describe('Sondage', () => {
-	const base = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: '2026-10-29T08:00', cloture: '2026-11-02T20:00', etat: 'ouvert', resultats: null, vote: null };
+	const base = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], plusieurs: false, seul: null, ouverture: '2026-10-29T08:00', cloture: '2026-11-02T20:00', etat: 'ouvert', resultats: null, votes: [], votants: null };
 	const sondage = (s: Record<string, unknown> = {}, agir = true) => html(Sondage, { id: 4, sondage: { ...base, ...s }, agir });
 	it('ouvert : son état, ses dates et les choix', () => {
 		const page = sondage();
@@ -396,7 +396,7 @@ describe('Sondage', () => {
 		expect(page).not.toContain('?/voter');
 	});
 	it('fermé : les résultats pour tous, aucun bouton de vote', () => {
-		const page = sondage({ etat: 'ferme', resultats: [3, 1] });
+		const page = sondage({ etat: 'ferme', resultats: [3, 1], votants: 4 });
 		expect(page).toContain('Fermé');
 		expect(page).toContain('Du 29 oct. au lundi 2 nov., 20 h');
 		expect(page).toContain('Oui : 3 voix, 75 %');
@@ -408,8 +408,32 @@ describe('Sondage', () => {
 		const page = html(Sondage, { id: 4, sondage: base, agir: false, nonConvoque: true });
 		expect(page).not.toContain('?/voter');
 		expect(page).toContain('Sondage réservé aux convoqués.');
-		const dejaVote = html(Sondage, { id: 4, sondage: { ...base, resultats: [0, 1], vote: 1 }, agir: false, nonConvoque: true });
+		const dejaVote = html(Sondage, { id: 4, sondage: { ...base, resultats: [0, 1], votes: [1], votants: 1 }, agir: false, nonConvoque: true });
 		expect(dejaVote).not.toContain('Changer mon vote');
+	});
+	it('plusieurs réponses : des cases à cocher, puis « Voter » ; la consigne le dit', () => {
+		const page = sondage({ reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs: true });
+		expect(page).toContain('Plusieurs réponses possibles.');
+		expect(page).toMatch(/<input type="checkbox" name="reponse" value="0"[^>]*\/>\s*Lundi/);
+		expect(page).toMatch(/<input type="checkbox" name="reponse" value="2"[^>]*\/>\s*Jeudi/);
+		expect(page).toMatch(/<button[^>]*type="submit"[^>]*>(<!---->)?Voter<span class="masque[^"]*"> : Petit déjeuner \?<\/span>/);
+		expect(page).not.toMatch(/<button[^>]*name="reponse"/);
+	});
+	it('plusieurs réponses, après le vote : le pourcentage des votants, chacun de mes choix, le nombre de votants ; mes cases cochées pour changer', () => {
+		const page = sondage({ reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs: true, resultats: [2, 1, 2], votes: [0, 2], votants: 3 });
+		expect(page).toContain('Lundi : 2 voix, 67 % (votre choix)');
+		expect(page).toContain('Mardi : 1 voix, 33 %<');
+		expect(page).toContain('Jeudi : 2 voix, 67 % (votre choix)');
+		expect(page).toContain('3 votants');
+		expect(page).toContain('Changer mon vote');
+		expect(page).toMatch(/value="0" checked=""/);
+		expect(page).not.toMatch(/value="1" checked=""/);
+	});
+	it('une seule réponse : « 4 réponses » et une voix au singulier', () => {
+		const page = sondage({ resultats: [1, 3], votes: [1], votants: 4 });
+		expect(page).toContain('Oui : 1 voix, 25 %');
+		expect(page).toContain('Non : 3 voix, 75 % (votre choix)');
+		expect(page).toContain('4 réponses');
 	});
 	it('sans dates (publié avant les dates) : ouvert, sans ligne de dates', () => {
 		const page = sondage({ ouverture: null, cloture: null });

@@ -3,6 +3,7 @@
 	import type { PublicationVue } from '@gyro-caserne/socle';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { jourEtHeure, periodeSondage } from '#lib/murs/quand.ts';
+	import Bouton from './Bouton.svelte';
 
 	let {
 		id,
@@ -15,9 +16,40 @@
 	const s = $derived(sondage);
 	const etat = $derived(s.etat === 'ferme' ? 'Fermé' : s.etat === 'avenir' && s.ouverture ? `Ouvre le ${jourEtHeure(s.ouverture)}` : 'Ouvert');
 	const total = $derived(s.resultats ? s.resultats.reduce((a, b) => a + b, 0) : 0);
-	const pourcent = (n: number) => (total === 0 ? 0 : Math.round((n * 100) / total));
+	// À plusieurs réponses, le pourcentage des votants (le total dépasse 100 %) ; sinon, celui des réponses.
+	const base = $derived(s.plusieurs ? (s.votants ?? 0) : total);
+	const pourcent = (n: number) => (base === 0 ? 0 : Math.round((n * 100) / base));
 	const ouvert = $derived(s.etat === 'ouvert');
+	const aVote = $derived(s.votes.length > 0);
+
+	// La réponse qui se prend seule (« Rien pour moi ») : la cocher décoche les autres, en cocher une autre la décoche.
+	function exclure(e: Event) {
+		const coche = e.target as HTMLInputElement;
+		if (s.seul === null || !coche.checked) return;
+		const cases = coche.form?.querySelectorAll<HTMLInputElement>('input[name="reponse"]') ?? [];
+		for (const c of cases) if (c !== coche && (Number(coche.value) === s.seul || Number(c.value) === s.seul)) c.checked = false;
+	}
 </script>
+
+{#snippet voter(changer: boolean)}
+	<form method="POST" action="?/voter" use:enhance={garderFocus}>
+		<input type="hidden" name="id" value={id} />
+		{#if s.plusieurs}
+			<div role="group" aria-labelledby="question-{id}" class="choix" onchange={exclure}>
+				{#each s.reponses as reponse, i (i)}
+					<label class="case-reponse"><input type="checkbox" name="reponse" value={i} checked={changer && s.votes.includes(i)} /> {reponse}</label>
+				{/each}
+			</div>
+			<div class="voter"><Bouton type="submit">Voter<span class="masque">{' '}: {s.question}</span></Bouton></div>
+		{:else}
+			<div role="group" aria-labelledby="question-{id}" class="choix">
+				{#each s.reponses as reponse, i (i)}
+					<button type="submit" class="reponse" name="reponse" value={i} aria-pressed={changer ? s.votes.includes(i) : undefined}>{reponse}</button>
+				{/each}
+			</div>
+		{/if}
+	</form>
+{/snippet}
 
 <div class="sondage">
 	<p class="tete">
@@ -26,44 +58,31 @@
 	</p>
 	{#if s.ouverture && s.cloture}<p class="doux">{periodeSondage(s.ouverture, s.cloture)}</p>{/if}
 
-	{#if ouvert && agir && s.vote === null}
-		<form method="POST" action="?/voter" use:enhance={garderFocus}>
-			<input type="hidden" name="id" value={id} />
-			<div role="group" aria-labelledby="question-{id}" class="choix">
-				{#each s.reponses as reponse, i (i)}
-					<button type="submit" class="reponse" name="reponse" value={i}>{reponse}</button>
-				{/each}
-			</div>
-		</form>
+	{#if ouvert && agir && !aVote}
+		{#if s.plusieurs}<p class="doux">Plusieurs réponses possibles.</p>{/if}
+		{@render voter(false)}
 		{#if !s.resultats}<p class="doux">Résultats visibles après votre vote.</p>{/if}
 	{:else if s.resultats}
 		<ul class="resultats">
 			{#each s.reponses as reponse, i (i)}
 				{@const n = s.resultats[i] ?? 0}
 				<li>
-					<span>{reponse} : {n} voix, {pourcent(n)} %{s.vote === i ? ' (votre choix)' : ''}</span>
-					<span class="barre" class:choisie={s.vote === i} aria-hidden="true"><span style="width: {pourcent(n)}%"></span></span>
+					<span>{reponse} : {n} voix, {pourcent(n)} %{s.votes.includes(i) ? ' (votre choix)' : ''}</span>
+					<span class="barre" class:choisie={s.votes.includes(i)} aria-hidden="true"><span style="width: {pourcent(n)}%"></span></span>
 				</li>
 			{/each}
 		</ul>
 		{#if ouvert && agir}
 			<details class="repli">
 				<summary>Changer mon vote</summary>
-				<form method="POST" action="?/voter" use:enhance={garderFocus}>
-					<input type="hidden" name="id" value={id} />
-					<div role="group" aria-labelledby="question-{id}" class="choix">
-						{#each s.reponses as reponse, i (i)}
-							<button type="submit" class="reponse" name="reponse" value={i} aria-pressed={s.vote === i}>{reponse}</button>
-						{/each}
-					</div>
-				</form>
+				{@render voter(true)}
 			</details>
 		{/if}
 		{#if ouvert && nonConvoque}<p class="doux">Sondage réservé aux convoqués.</p>{/if}
 	{:else if ouvert}
 		<p class="doux">{nonConvoque ? 'Sondage réservé aux convoqués.' : 'Les résultats sont réservés à ceux qui ont voté.'}</p>
 	{/if}
-	{#if s.resultats}<p class="doux">{pluriel(total, 'réponse')}</p>{/if}
+	{#if s.resultats}<p class="doux">{s.plusieurs ? pluriel(s.votants ?? 0, 'votant') : pluriel(total, 'réponse')}</p>{/if}
 </div>
 
 <style>
@@ -130,6 +149,26 @@
 	.reponse[aria-pressed='true']::before {
 		content: '✓ ';
 		content: '✓ ' / '';
+	}
+	/* Une case par réponse : toute la ligne se touche. */
+	.case-reponse {
+		display: flex;
+		align-items: center;
+		gap: var(--espace-12);
+		min-height: var(--cible);
+		padding: 0 var(--espace-16);
+		border: 1px solid var(--statut-neutre-trait);
+		border-radius: var(--rayon-bouton);
+		background: var(--surface);
+		font: 500 var(--texte-15) var(--police);
+		cursor: pointer;
+	}
+	.case-reponse:has(input:checked) {
+		border: 2px solid var(--encre);
+		font-weight: 700;
+	}
+	.voter {
+		margin-top: var(--espace-8);
 	}
 	.resultats {
 		list-style: none;

@@ -174,6 +174,17 @@ describe('interactions', () => {
 		for (const reponse of ['2', 'abc', '']) expect(await agir('voter', locaux(base, bruno), 'vie', [['id', id], ['reponse', reponse]])).toMatchObject({ status: 400, data: { message: 'Choisissez une réponse.' } });
 	});
 
+	it('voter à plusieurs réponses : toutes les cases cochées d’un coup ; « Rien pour moi » seul ; rien de coché refusé', async () => {
+		const { base, alice, bruno } = await preparer();
+		const id = String(await publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Samedi', sondage: { question: 'Petit déjeuner ?', reponses: ['Croissant', 'Pain au chocolat', 'Rien pour moi'], plusieurs: true, ...datesSondage(maintenantParis()) } }, maintenantParis()));
+		await base.update(publication).set({ sondageSeul: 2 });
+		expect(await agir('voter', locaux(base, bruno), 'vie', [['id', id], ['reponse', '0'], ['reponse', '1']])).toMatchObject({ succes: 'Vote enregistré.' });
+		expect((await base.select().from(voteSondage)).map((v) => v.reponse).sort()).toEqual([0, 1]);
+		expect(await agir('voter', locaux(base, bruno), 'vie', [['id', id], ['reponse', '0'], ['reponse', '2']])).toMatchObject({ status: 400, data: { message: '« Rien pour moi » se choisit seul.' } });
+		expect(await agir('voter', locaux(base, bruno), 'vie', [['id', id]])).toMatchObject({ status: 400, data: { message: 'Choisissez une réponse.' } });
+		expect((await base.select().from(voteSondage)).map((v) => v.reponse).sort()).toEqual([0, 1]);
+	});
+
 	it('prendre connaissance d’une annonce, une fois', async () => {
 		const { base, chef, alice } = await preparer();
 		const id = String(await publier(base, base.photos, chef, 'centre', { type: 'annonce', texte: 'Note', priseDeConnaissance: true }, maintenantParis()));
