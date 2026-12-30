@@ -42,12 +42,13 @@ export interface Centre {
 	conservationPublicationsMois?: number;
 	/** Le suivi des anomalies : étapes « en attente » (oui si omis) et « vérifiée » par une autre personne (non si omis), libellés renommés */
 	anomalies?: Partial<ReglageAnomalies>;
-	/** Les manœuvres : heures proposées à la saisie (08:30 à 11:30 si omises) et choix du sondage petit-déjeuner (« Oui », « Non » si omis) */
+	/** Les manœuvres : heures proposées à la saisie (08:30 à 11:30 si omises), choix du sondage petit-déjeuner (« Oui », « Non » si omis),
+	 * plusieurs réponses possibles (non si omis) et le choix qui se prend seul (« Rien pour moi », aucun si omis) */
 	manoeuvres?: Partial<ReglageManoeuvres>;
 }
 
-export type ReglageManoeuvres = { debut: string; fin: string; petitDejeuner: string[] };
-export const MANOEUVRES_PAR_DEFAUT: ReglageManoeuvres = { debut: '08:30', fin: '11:30', petitDejeuner: ['Oui', 'Non'] };
+export type ReglageManoeuvres = { debut: string; fin: string; petitDejeuner: string[]; petitDejeunerPlusieurs: boolean; petitDejeunerSeul: string | null };
+export const MANOEUVRES_PAR_DEFAUT: ReglageManoeuvres = { debut: '08:30', fin: '11:30', petitDejeuner: ['Oui', 'Non'], petitDejeunerPlusieurs: false, petitDejeunerSeul: null };
 
 export type EtapeReglable = 'signalee' | 'prise_en_charge' | 'en_attente' | 'reparee' | 'verifiee';
 export type ReglageAnomalies = { enAttente: boolean; verifiee: boolean; libelles: Partial<Record<EtapeReglable, string>> };
@@ -112,7 +113,10 @@ export function erreursCentre(centre: Centre): string[] {
 	const m = { ...MANOEUVRES_PAR_DEFAUT, ...centre.manoeuvres };
 	for (const [nom, h] of [['début', m.debut], ['fin', m.fin]]) if (!heure.test(h!)) erreurs.push(`manœuvres, ${nom} : heure « ${h} » au format HH:MM attendue`);
 	if (heure.test(m.debut) && heure.test(m.fin) && m.fin <= m.debut) erreurs.push(`manœuvres : la fin (${m.debut} → ${m.fin}) doit suivre le début, le même jour`);
-	if (m.petitDejeuner.length < 2 || m.petitDejeuner.length > 6) erreurs.push('manœuvres, petit-déjeuner : de 2 à 6 choix');
+	if (m.petitDejeuner.length < 2 || m.petitDejeuner.length > 10) erreurs.push('manœuvres, petit-déjeuner : de 2 à 10 choix');
+	const seul = m.petitDejeunerSeul?.trim();
+	if (seul !== undefined && !m.petitDejeuner.some((c) => String(c).trim() === seul)) erreurs.push(`manœuvres, petit-déjeuner : « ${seul} » n’est pas un des choix`);
+	else if (seul !== undefined && !m.petitDejeunerPlusieurs) erreurs.push('manœuvres, petit-déjeuner : un choix seul n’a de sens qu’avec plusieurs réponses');
 	const vus = new Set<string>();
 	for (const brut of m.petitDejeuner) {
 		const choix = String(brut).trim();
@@ -129,5 +133,5 @@ export function defineCentre(centre: Centre): CentreDeclare {
 	const erreurs = erreursCentre(centre);
 	if (erreurs.length) throw new Error(`Centre « ${centre.id} » mal décrit :\n- ${erreurs.join('\n- ')}`);
 	const a = centre.anomalies;
-	return { ...centre, conservationMessagesMois: centre.conservationMessagesMois ?? 12, conservationPublicationsMois: centre.conservationPublicationsMois ?? 24, anomalies: { enAttente: a?.enAttente ?? true, verifiee: a?.verifiee ?? false, libelles: a?.libelles ?? {} }, manoeuvres: { ...MANOEUVRES_PAR_DEFAUT, ...centre.manoeuvres, petitDejeuner: (centre.manoeuvres?.petitDejeuner ?? MANOEUVRES_PAR_DEFAUT.petitDejeuner).map((c) => c.trim()) } };
+	return { ...centre, conservationMessagesMois: centre.conservationMessagesMois ?? 12, conservationPublicationsMois: centre.conservationPublicationsMois ?? 24, anomalies: { enAttente: a?.enAttente ?? true, verifiee: a?.verifiee ?? false, libelles: a?.libelles ?? {} }, manoeuvres: { ...MANOEUVRES_PAR_DEFAUT, ...centre.manoeuvres, petitDejeuner: (centre.manoeuvres?.petitDejeuner ?? MANOEUVRES_PAR_DEFAUT.petitDejeuner).map((c) => c.trim()), petitDejeunerSeul: centre.manoeuvres?.petitDejeunerSeul?.trim() ?? null } };
 }

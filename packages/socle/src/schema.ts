@@ -248,6 +248,9 @@ export const publication = sqliteTable(
 		// Dates du sondage (« AAAA-MM-JJTHH:MM », heure de Paris) ; vides pour un sondage publié sans dates.
 		sondageOuverture: text('sondage_ouverture'),
 		sondageCloture: text('sondage_cloture'),
+		// Plusieurs réponses possibles (1) ou une seule (0) ; `sondageSeul` : le rang de la réponse qui se prend seule (« Rien pour moi »).
+		sondagePlusieurs: integer('sondage_plusieurs').notNull().default(0),
+		sondageSeul: integer('sondage_seul'),
 		// Manœuvre annulée (planning) : la publication reste, marquée « Annulée ».
 		annuleeLe: text('annulee_le'),
 		// Publiée par le rapporteur au nom de ce comité (Vie du centre seulement) ; l'auteur reste la personne.
@@ -287,11 +290,11 @@ export const reponseEvenement = sqliteTable(
 	(t) => [primaryKey({ columns: [t.publicationId, t.personneId] }), check('reponse_evenement_reponse', checkDans('reponse', REPONSES_EVENEMENT))]
 );
 
-// Une seule réponse par personne : son rang dans la liste des réponses du sondage.
+// Une ligne par réponse choisie : son rang dans la liste des réponses du sondage (une seule ligne par personne, sauf à plusieurs réponses).
 export const voteSondage = sqliteTable(
 	'vote_sondage',
 	{ publicationId: versPublication(), personneId: versPersonne(), reponse: integer('reponse').notNull() },
-	(t) => [primaryKey({ columns: [t.publicationId, t.personneId] })]
+	(t) => [primaryKey({ columns: [t.publicationId, t.personneId, t.reponse] })]
 );
 
 export const priseConnaissance = sqliteTable(

@@ -151,10 +151,13 @@ describe('defineCentre', () => {
 	});
 
 	it('manœuvres : de 8 h 30 à 11 h 30 et « Oui », « Non » au petit-déjeuner par défaut ; ou le choix du centre', () => {
-		expect(defineCentre(exemple).manoeuvres).toEqual({ debut: '08:30', fin: '11:30', petitDejeuner: ['Oui', 'Non'] });
-		expect(defineCentre({ ...exemple, manoeuvres: { debut: '07:45', fin: '12:00' } }).manoeuvres).toEqual({ debut: '07:45', fin: '12:00', petitDejeuner: ['Oui', 'Non'] });
+		const unique = { petitDejeunerPlusieurs: false, petitDejeunerSeul: null };
+		expect(defineCentre(exemple).manoeuvres).toEqual({ debut: '08:30', fin: '11:30', petitDejeuner: ['Oui', 'Non'], ...unique });
+		expect(defineCentre({ ...exemple, manoeuvres: { debut: '07:45', fin: '12:00' } }).manoeuvres).toEqual({ debut: '07:45', fin: '12:00', petitDejeuner: ['Oui', 'Non'], ...unique });
 		const choix = ['Croissant', 'Pain au chocolat', 'Pain au raisin', 'Rien pour moi'];
-		expect(defineCentre({ ...exemple, manoeuvres: { petitDejeuner: choix } }).manoeuvres).toEqual({ debut: '08:30', fin: '11:30', petitDejeuner: choix });
+		expect(defineCentre({ ...exemple, manoeuvres: { petitDejeuner: choix } }).manoeuvres).toEqual({ debut: '08:30', fin: '11:30', petitDejeuner: choix, ...unique });
+		// Plusieurs réponses, « Rien pour moi » seul.
+		expect(defineCentre({ ...exemple, manoeuvres: { petitDejeuner: choix, petitDejeunerPlusieurs: true, petitDejeunerSeul: ' Rien pour moi' } }).manoeuvres).toMatchObject({ petitDejeunerPlusieurs: true, petitDejeunerSeul: 'Rien pour moi' });
 	});
 
 	it('manœuvres : heures au format HH:MM, la fin après le début', () => {
@@ -165,10 +168,17 @@ describe('defineCentre', () => {
 		expect(erreursCentre({ ...exemple, manoeuvres: { fin: '08:00' } })).toEqual(['manœuvres : la fin (08:30 → 08:00) doit suivre le début, le même jour']);
 	});
 
-	it('manœuvres : de 2 à 6 choix de petit-déjeuner, distincts, de 1 à 100 caractères', () => {
+	it('manœuvres : le choix qui se prend seul est l’un des choix, avec plusieurs réponses seulement', () => {
+		const choix = ['Croissant', 'Rien pour moi'];
+		expect(erreursCentre({ ...exemple, manoeuvres: { petitDejeuner: choix, petitDejeunerPlusieurs: true, petitDejeunerSeul: 'Rien' } })).toEqual(['manœuvres, petit-déjeuner : « Rien » n’est pas un des choix']);
+		expect(erreursCentre({ ...exemple, manoeuvres: { petitDejeuner: choix, petitDejeunerSeul: 'Rien pour moi' } })).toEqual(['manœuvres, petit-déjeuner : un choix seul n’a de sens qu’avec plusieurs réponses']);
+	});
+
+	it('manœuvres : de 2 à 10 choix de petit-déjeuner, distincts, de 1 à 100 caractères', () => {
 		const avec = (petitDejeuner: string[]) => erreursCentre({ ...exemple, manoeuvres: { petitDejeuner } });
-		expect(avec(['Oui'])).toEqual(['manœuvres, petit-déjeuner : de 2 à 6 choix']);
-		expect(avec(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toEqual(['manœuvres, petit-déjeuner : de 2 à 6 choix']);
+		expect(avec(['Oui'])).toEqual(['manœuvres, petit-déjeuner : de 2 à 10 choix']);
+		expect(avec('abcdefghij'.split(''))).toEqual([]);
+		expect(avec('abcdefghijk'.split(''))).toEqual(['manœuvres, petit-déjeuner : de 2 à 10 choix']);
 		expect(avec(['Croissant', ' '])).toEqual(['manœuvres, petit-déjeuner : choix vide']);
 		expect(avec(['Croissant', 'x'.repeat(101)])).toEqual([`manœuvres, petit-déjeuner : choix « ${'x'.repeat(101)} », 100 caractères au plus`]);
 		expect(avec(['Croissant', 'croissant '])).toEqual(['manœuvres, petit-déjeuner : choix « croissant » en double']);
