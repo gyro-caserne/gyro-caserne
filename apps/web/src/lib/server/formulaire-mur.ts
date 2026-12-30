@@ -20,7 +20,7 @@ export function erreurLecture(erreur: unknown): never {
 }
 
 // Saisie à réafficher après un refus (les photos ne reviennent pas : il faut les choisir à nouveau).
-export type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; ouverture?: string; cloture?: string };
+export type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; nominatif?: boolean; ouverture?: string; cloture?: string };
 // `id` : ce qui vient d'être créé (publication, commentaire), pour y mettre le focus.
 export type Reponse = { cible: string; succes?: string; id?: number; message?: string; erreurs?: Record<string, string>; valeurs?: Valeurs };
 
@@ -70,6 +70,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 		question: texte(f, 'question'),
 		reponses: f.getAll('reponse').filter((v) => typeof v === 'string'),
 		plusieurs: f.get('plusieurs') === 'oui',
+		nominatif: f.get('nominatif') === 'oui',
 		ouverture: texte(f, 'ouverture'),
 		cloture: texte(f, 'cloture')
 	};
@@ -85,7 +86,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	const type = valeurs.type as DonneesPublication['type'];
 	const reponses = valeurs.reponses!.map((r) => r.trim()).filter(Boolean);
 	const donnees: DonneesPublication = { type, texte: texteMentionne(f), priseDeConnaissance: type === 'annonce' && valeurs.priseDeConnaissance };
-	if (valeurs.question!.trim() || reponses.length > 0) donnees.sondage = { question: valeurs.question!, reponses, plusieurs: valeurs.plusieurs, ouverture: valeurs.ouverture!, cloture: valeurs.cloture! };
+	if (valeurs.question!.trim() || reponses.length > 0) donnees.sondage = { question: valeurs.question!, reponses, plusieurs: valeurs.plusieurs, nominatif: valeurs.nominatif, ouverture: valeurs.ouverture!, cloture: valeurs.cloture! };
 	// Les champs d'un événement ne comptent que pour un événement (la case de prise de connaissance, que pour une annonce) ; aucune équipe cochée : tout le mur.
 	if (type === 'evenement') donnees.evenement = { debut: valeurs.debut!, lieu: valeurs.lieu!, convoques: valeurs.equipes!.length > 0 ? valeurs.equipes!.map(Number) : 'tous' };
 	// « Moi » : la valeur vide.
@@ -150,6 +151,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Une seule réponse': { texte: 'Ce sondage n’accepte qu’une réponse.' },
 	'Sondage pas encore ouvert': { texte: 'Ce sondage n’est pas encore ouvert.' },
 	'Sondage fermé': { texte: 'Ce sondage est fermé.' },
+	'Sondage anonyme': { texte: 'Ce sondage est anonyme. On ne sait pas qui n’a pas répondu.' },
 	'Cet événement est passé': { texte: 'Cet événement est passé. Vous ne pouvez plus répondre.' },
 	'Déjà relancé aujourd’hui': { texte: 'Déjà relancé aujourd’hui.' },
 	'Tout le monde a répondu': { texte: 'Tout le monde a répondu.' },

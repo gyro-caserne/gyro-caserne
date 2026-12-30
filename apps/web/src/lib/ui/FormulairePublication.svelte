@@ -19,7 +19,7 @@
 	import ChoixRadio from './ChoixRadio.svelte';
 	import Compteur from './Compteur.svelte';
 
-	type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; ouverture?: string; cloture?: string };
+	type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; nominatif?: boolean; ouverture?: string; cloture?: string };
 	let {
 		murs,
 		choisi,
@@ -228,6 +228,7 @@
 				{/if}
 			</div>
 			<label class="case"><input type="checkbox" name="plusieurs" value="oui" checked={valeurs.plusieurs} /> Plusieurs réponses possibles</label>
+			<label class="case"><input type="checkbox" name="nominatif" value="oui" checked={valeurs.nominatif} /> Noms visibles par l’auteur et les modérateurs</label>
 			<div class="dates">
 				<div class="champ">
 					<label for="publier-ouverture">Ouvre le</label>

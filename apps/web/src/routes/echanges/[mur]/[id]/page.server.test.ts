@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { attribution, commenter, journal, notification, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit } from '@gyro-caserne/socle';
+import { attribution, commenter, journal, notification, prendreConnaissance, publication, publier, repondreEvenement, responsabilite, responsabiliteDroit, voter } from '@gyro-caserne/socle';
 import { maintenantParis } from '#lib/aujourdhui.ts';
 import { locaux, preparer, requeteFormulaire } from '../../de-test.ts';
 import { actions, load } from './+page.server';
@@ -71,6 +71,24 @@ describe('une publication seule', () => {
 		expect(await relancer(alice)).toMatchObject({ succes: 'Relance envoyée à 2 personnes.' });
 		expect(await relancer(alice)).toMatchObject({ data: { message: 'Déjà relancé aujourd’hui.' } });
 		expect((await charger(locaux(base, alice), 'vie', ev)).suivi.relance).toMatchObject({ ouverte: true, par: 'Alice Test' });
+	});
+
+	it('sondage nominatif : un suivi avec qui a choisi quoi, et la relance des sans-réponse ; anonyme, pas de suivi', async () => {
+		const { base, alice, bruno } = await preparer();
+		const sondage = (nominatif: boolean) =>
+			publier(base, base.photos, alice, 'vie', { type: 'message', texte: 'Repas', sondage: { question: 'Quel soir ?', reponses: ['Jeudi', 'Vendredi'], nominatif, ouverture: maintenantParis(), cloture: demain() } }, maintenantParis());
+		const id = await sondage(true);
+		await voter(base, alice, id, 1, maintenantParis());
+		const suivi = (await charger(locaux(base, alice), 'vie', id)).suivi;
+		expect(suivi.sondage.parReponse.map((l: { prenom: string }[]) => l.map((p) => p.prenom))).toEqual([[], ['Alice']]);
+		expect(suivi.sondage.sansReponse.map((p: { prenom: string }) => p.prenom)).toContain('Bruno');
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const relancer = async (pub: number) => (actions.relancer as any)({ locals: locaux(base, alice), params: { mur: 'vie', id: String(pub) }, request: await requeteFormulaire([['id', String(pub)]]) });
+		expect(await relancer(id)).toMatchObject({ succes: expect.stringMatching(/^Relance envoyée à \d+ personnes?\.$/) });
+		const anonyme = await sondage(false);
+		expect((await charger(locaux(base, alice), 'vie', anonyme)).suivi).toBeNull();
+		expect(await relancer(anonyme)).toMatchObject({ data: { message: 'Ce sondage est anonyme. On ne sait pas qui n’a pas répondu.' } });
+		expect((await charger(locaux(base, bruno), 'vie', id)).suivi).toBeNull();
 	});
 
 	it('le titulaire du droit de suivi voit le suivi d’une manœuvre du planning', async () => {

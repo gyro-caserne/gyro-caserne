@@ -2,7 +2,7 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import centreExemple from '../../../centres/exemple/centre.ts';
 import { droitsDe, type Acteur } from '../src/droits.ts';
-import { relancer, repondreEvenement, suiviPublication } from '../src/actions/interactions.ts';
+import { relancer, repondreEvenement, suiviPublication, voter } from '../src/actions/interactions.ts';
 import { lireMur, lirePublication, publier } from '../src/actions/publications.ts';
 import { DonneeInvalide, RefusDroit } from '../src/erreurs.ts';
 import { chargerJeuDeDepart } from '../src/jeu-de-depart.ts';
@@ -55,6 +55,81 @@ async function jeu() {
 	};
 	return { base, chef, marc, chefDeGarde, alice, bruno, chloe, david, e1: e1!, e2: e2!, manoeuvre, nouvelle };
 }
+
+describe('sondages nominatifs', () => {
+	const pdj = { sondageQuestion: 'Petit-déjeuner ?', sondageReponses: '["Croissant","Pain au chocolat","Rien pour moi"]', sondageOuverture: '2026-11-29T06:00', sondageCloture: '2026-12-11T18:00' };
+
+	it('petit-déjeuner nominatif : qui a choisi quoi, et les convoqués sans vote, pour qui suit le planning', async () => {
+		const { base, marc, alice, bruno, chloe, chefDeGarde, manoeuvre } = await jeu();
+		const id = await manoeuvre(undefined, { ...pdj, sondagePlusieurs: 1, sondageNominatif: 1 });
+		await voter(base, acteur(alice), id, [0, 1], maintenant);
+		await voter(base, acteur(bruno), id, [2], maintenant);
+		const suivi = await suiviPublication(base, acteur(marc), id, aujourdhui);
+		expect(suivi.sondage!.reponses).toEqual(['Croissant', 'Pain au chocolat', 'Rien pour moi']);
+		expect(suivi.sondage!.parReponse.map((l) => l.map((p) => p.prenom))).toEqual([['Alice'], ['Alice'], ['Bruno']]);
+		expect(suivi.sondage!.sansReponse.map((p) => p.id).sort()).toEqual([chloe, chefDeGarde].sort());
+		// La relance d'une manœuvre reste celle de la présence.
+		expect(suivi.evenement).toBeDefined();
+		expect((await lirePublication(base, acteur(alice), id, maintenant)).publication.sondage!.nominatif).toBe(true);
+	});
+
+	it('anonyme : ni noms ni sans-réponse, et pas de relance du sondage', async () => {
+		const { base, chef, alice, bruno } = await jeu();
+		const dates = { ouverture: maintenant, cloture: '2026-12-05T18:00' };
+		const id = await publier(base, base.photos, acteur(chef), 'vie', { type: 'message', texte: 'Sortie', sondage: { question: 'Où ?', reponses: ['Mer', 'Montagne'], ...dates } }, maintenant);
+		await voter(base, acteur(alice), id, 0, maintenant);
+		expect((await suiviPublication(base, acteur(chef), id, aujourdhui)).sondage).toBeUndefined();
+		expect((await lirePublication(base, acteur(bruno), id, maintenant)).publication.sondage!.nominatif).toBe(false);
+		await expect(relancer(base, acteur(chef), id, maintenant)).rejects.toThrow('Sondage anonyme');
+	});
+
+	it('nominatif hors événement : les membres du mur sans vote, relancés une fois par jour, avec la question', async () => {
+		const { base, chef, alice, bruno, chloe, chefDeGarde, e1 } = await jeu();
+		const dates = { ouverture: maintenant, cloture: '2026-12-05T18:00' };
+		const id = await publier(base, base.photos, acteur(chefDeGarde), `equipe:${e1.id}`, { type: 'message', texte: 'Repas d’équipe', sondage: { question: 'Quel soir ?', reponses: ['Jeudi', 'Vendredi'], nominatif: true, ...dates } }, maintenant);
+		await voter(base, acteur(alice), id, 1, maintenant);
+		const suivi = await suiviPublication(base, acteur(chefDeGarde), id, aujourdhui, maintenant);
+		expect(suivi.sondage!.parReponse.map((l) => l.map((p) => p.prenom))).toEqual([[], ['Alice']]);
+		expect(suivi.sondage!.sansReponse.map((p) => p.id).sort()).toEqual([bruno, chloe, chefDeGarde].sort());
+		expect(suivi.relance).toEqual({ ouverte: true, aRelancer: 2, par: null });
+		await base.insert(abonnementPush).values({ personneId: chloe, endpoint: 'https://push/chloe', p256dh: 'x', auth: 'x', creeLe: maintenant });
+		expect(await relancer(base, acteur(chefDeGarde), id, maintenant)).toBe(2);
+		const ligne = (await filDeNotifications(base, acteur(bruno), maintenant)).lignes[0]!;
+		expect(ligne).toMatchObject({ type: 'relance', phrase: 'Garde Un vous demande de répondre au sondage « Quel soir ? ».' });
+		const [envoi] = await base.select().from(envoiPush);
+		expect(JSON.parse(envoi!.donnees)).toMatchObject({ titre: 'Repas d’équipe', texte: 'Garde Un vous demande de répondre au sondage « Quel soir ? ».' });
+		await expect(relancer(base, acteur(chef), id, maintenant)).rejects.toThrow('Déjà relancé aujourd’hui');
+		// Fermé : plus de relance.
+		await expect(relancer(base, acteur(chefDeGarde), id, '2026-12-06T10:00')).rejects.toThrow('Sondage fermé');
+		expect((await suiviPublication(base, acteur(chefDeGarde), id, '2026-12-06', '2026-12-06T10:00')).relance!.ouverte).toBe(false);
+	});
+
+	it('à plusieurs réponses, qui a voté n’est pas relancé ; pas encore ouvert, pas de relance', async () => {
+		const { base, alice, bruno, chloe, chefDeGarde, e1 } = await jeu();
+		const id = await publier(base, base.photos, acteur(chefDeGarde), `equipe:${e1.id}`, { type: 'message', texte: 'Dates', sondage: { question: 'Quand ?', reponses: ['Jeudi', 'Vendredi', 'Samedi'], plusieurs: true, nominatif: true, ouverture: maintenant, cloture: '2026-12-05T18:00' } }, maintenant);
+		await voter(base, acteur(alice), id, [0, 2], maintenant);
+		await voter(base, acteur(bruno), id, [1], maintenant);
+		const suivi = await suiviPublication(base, acteur(chefDeGarde), id, aujourdhui, maintenant);
+		expect(suivi.sondage!.parReponse.map((l) => l.map((p) => p.prenom))).toEqual([['Alice'], ['Bruno'], ['Alice']]);
+		expect(suivi.sondage!.sansReponse.map((p) => p.id).sort()).toEqual([chloe, chefDeGarde].sort());
+		expect(await relancer(base, acteur(chefDeGarde), id, maintenant)).toBe(1);
+		const plusTard = await publier(base, base.photos, acteur(chefDeGarde), `equipe:${e1.id}`, { type: 'message', texte: 'Plus tard', sondage: { question: 'Quand ?', reponses: ['Oui', 'Non'], nominatif: true, ouverture: '2026-12-03T10:00', cloture: '2026-12-05T18:00' } }, maintenant);
+		await expect(relancer(base, acteur(chefDeGarde), plusTard, maintenant)).rejects.toThrow('Sondage pas encore ouvert');
+	});
+
+	it('une personne d’un profil extérieur qui n’a le mur qu’en lecture n’est ni attendue ni relancée', async () => {
+		const { base, chef, alice } = await jeu();
+		const [lectrice] = await base.insert(profil).values({ nom: 'Amie', typePersonne: 'exterieur', mursOuverts: JSON.stringify({ vie: 'lecture' }) }).returning();
+		const [ecrivain] = await base.insert(profil).values({ nom: 'Réserve', typePersonne: 'exterieur', mursOuverts: JSON.stringify({ vie: 'ecriture' }) }).returning();
+		const [lit] = await base.insert(personne).values({ email: 'lit@exemple.fr', prenom: 'Lise', nom: 'Lectrice', profilId: lectrice!.id }).returning();
+		const [ecrit] = await base.insert(personne).values({ email: 'ecrit@exemple.fr', prenom: 'Eric', nom: 'Reserve', profilId: ecrivain!.id }).returning();
+		const id = await publier(base, base.photos, acteur(chef), 'vie', { type: 'message', texte: 'Sortie', sondage: { question: 'Où ?', reponses: ['Mer', 'Montagne'], nominatif: true, ouverture: maintenant, cloture: '2026-12-05T18:00' } }, maintenant);
+		await voter(base, acteur(alice), id, 0, maintenant);
+		const attendus = (await suiviPublication(base, acteur(chef), id, aujourdhui, maintenant)).sondage!.sansReponse.map((p) => p.id);
+		expect(attendus).toContain(ecrit!.id);
+		expect(attendus).not.toContain(lit!.id);
+	});
+});
 
 describe('droit de suivi des activités du planning', () => {
 	it('le titulaire suit les publications du planning comme un modérateur ; un agent non ; rien de plus ailleurs', async () => {

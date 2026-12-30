@@ -435,6 +435,13 @@ describe('Sondage', () => {
 		expect(sondage(avec)).toMatch(consigne);
 		expect(sondage({ ...avec, resultats: [1, 0, 0], votes: [0], votants: 1 })).toMatch(consigne);
 	});
+	it('nominatif : chacun sait, avant de voter, qui verra son nom ; rien de tel pour un sondage anonyme', () => {
+		// Lu avec les choix : relié au groupe de vote, à une réponse comme à plusieurs.
+		expect(sondage({ nominatif: true })).toMatch(/<p class="doux[^"]*" id="nominatif-4">L’auteur et les modérateurs voient qui a choisi quoi\.<\/p>[\s\S]*<div role="group"[^>]*aria-describedby="nominatif-4"/);
+		expect(sondage({ nominatif: true, plusieurs: true })).toMatch(/<div role="group"[^>]*aria-describedby="consigne-4-voter nominatif-4"/);
+		expect(html(Sondage, { id: 4, sondage: { ...base, nominatif: true }, agir: true, planning: true })).toContain('Les chefs de centre et ceux qui suivent les activités du planning voient qui a choisi quoi.');
+		expect(sondage()).not.toContain('qui a choisi quoi');
+	});
 	it('une seule réponse : « 4 réponses » et une voix au singulier', () => {
 		const page = sondage({ resultats: [1, 3], votes: [1], votants: 4 });
 		expect(page).toContain('Oui : 1 voix, 25 %');

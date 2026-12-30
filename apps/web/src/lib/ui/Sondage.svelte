@@ -10,8 +10,9 @@
 		sondage,
 		agir = false,
 		nonConvoque = false,
+		planning = false,
 		garderFocus = () => {}
-	}: { id: number; sondage: NonNullable<PublicationVue['sondage']>; agir?: boolean; nonConvoque?: boolean; garderFocus?: SubmitFunction } = $props();
+	}: { id: number; sondage: NonNullable<PublicationVue['sondage']>; agir?: boolean; nonConvoque?: boolean; planning?: boolean; garderFocus?: SubmitFunction } = $props();
 
 	const s = $derived(sondage);
 	const etat = $derived(s.etat === 'ferme' ? 'Fermé' : s.etat === 'avenir' && s.ouverture ? `Ouvre le ${jourEtHeure(s.ouverture)}` : 'Ouvert');
@@ -38,14 +39,14 @@
 		<input type="hidden" name="id" value={id} />
 		{#if s.plusieurs}
 			<p class="doux" id="consigne-{id}-{changer ? 'changer' : 'voter'}">{consigne}</p>
-			<div role="group" aria-labelledby="question-{id}" aria-describedby="consigne-{id}-{changer ? 'changer' : 'voter'}" class="choix" onchange={exclure}>
+			<div role="group" aria-labelledby="question-{id}" aria-describedby="consigne-{id}-{changer ? 'changer' : 'voter'}{s.nominatif ? ` nominatif-${id}` : ''}" class="choix" onchange={exclure}>
 				{#each s.reponses as reponse, i (i)}
 					<label class="case-reponse"><input type="checkbox" name="reponse" value={i} checked={changer && s.votes.includes(i)} /> {reponse}</label>
 				{/each}
 			</div>
 			<div class="voter"><Bouton type="submit">Voter<span class="masque">{' '}: {s.question}</span></Bouton></div>
 		{:else}
-			<div role="group" aria-labelledby="question-{id}" class="choix">
+			<div role="group" aria-labelledby="question-{id}" aria-describedby={s.nominatif ? `nominatif-${id}` : undefined} class="choix">
 				{#each s.reponses as reponse, i (i)}
 					<button type="submit" class="reponse" name="reponse" value={i} aria-pressed={changer ? s.votes.includes(i) : undefined}>{reponse}</button>
 				{/each}
@@ -60,6 +61,8 @@
 		<span class="etat {s.etat}">{etat}</span>
 	</p>
 	{#if s.ouverture && s.cloture}<p class="doux">{periodeSondage(s.ouverture, s.cloture)}</p>{/if}
+	<!-- Dit avant le vote : chacun sait qui verra son nom. -->
+	{#if s.nominatif}<p class="doux" id="nominatif-{id}">{planning ? 'Les chefs de centre et ceux qui suivent les activités du planning voient qui a choisi quoi.' : 'L’auteur et les modérateurs voient qui a choisi quoi.'}</p>{/if}
 
 	{#if ouvert && agir && !aVote}
 		{@render voter(false)}

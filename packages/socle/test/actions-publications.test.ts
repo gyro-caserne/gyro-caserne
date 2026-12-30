@@ -139,7 +139,7 @@ describe('publier', () => {
 		const { base, agent, autre, chef } = await jeu();
 		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Quelles dates ?', reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs: true, ...dates } }, maintenant);
 		const [ligne] = await base.select().from(publication).where(eq(publication.id, id));
-		expect(ligne).toMatchObject({ sondagePlusieurs: 1, sondageSeul: null });
+		expect(ligne).toMatchObject({ sondagePlusieurs: 1, sondageSeul: null, sondageNominatif: 0 });
 		await base.insert(voteSondage).values([
 			{ publicationId: id, personneId: autre, reponse: 0 },
 			{ publicationId: id, personneId: autre, reponse: 2 },
@@ -148,7 +148,10 @@ describe('publier', () => {
 		const sondage = async (qui: number) => (await lireMur(base, acteur(qui), 'vie', {}, maintenant)).publications[0]!.sondage!;
 		expect(await sondage(autre)).toMatchObject({ plusieurs: true, seul: null, resultats: [1, 0, 2], votes: [0, 2], votants: 2 });
 		expect(await sondage(chef)).toMatchObject({ votes: [2], votants: 2 });
-		expect(await sondage(agent)).toMatchObject({ votes: [], resultats: [1, 0, 2] });
+		expect(await sondage(agent)).toMatchObject({ votes: [], resultats: [1, 0, 2], nominatif: false });
+		// Nominatif, si l'auteur le choisit.
+		const nominatif = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Qui vient ?', reponses: ['Oui', 'Non'], nominatif: true, ...dates } }, maintenant);
+		expect((await base.select().from(publication).where(eq(publication.id, nominatif)))[0]).toMatchObject({ sondageNominatif: 1 });
 	});
 
 	it('sondage : dates obligatoires, clôture après l’ouverture, à venir, dans l’année et avant l’événement', async () => {
@@ -455,7 +458,7 @@ describe('lireMur', () => {
 					{ prenom: 'Autre', nom: 'Test', couleur: null }
 				]
 			},
-			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], plusieurs: false, seul: null, ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], votes: [2], votants: 2 },
+			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], plusieurs: false, seul: null, nominatif: false, ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], votes: [2], votants: 2 },
 			priseDeConnaissance: null,
 			derniersCommentaires: [{ id: expect.any(Number), auteur: { prenom: 'Autre', nom: 'Test' }, texte: 'Super', creeLe: maintenant, supprimable: false, photos: [] }],
 			droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false }
@@ -481,7 +484,7 @@ describe('lireMur', () => {
 		expect(await sondage(acteur(chef))).toMatchObject({ resultats: [0, 1] });
 		expect(await sondage(superAdmin)).toMatchObject({ resultats: [0, 1] });
 		// Ni résultats ni nombre de votants à qui n'a pas voté.
-		expect(await sondage(acteur(tiers))).toEqual({ question: 'Pizza ?', reponses: ['Oui', 'Non'], plusieurs: false, seul: null, ...dates, etat: 'ouvert', resultats: null, votes: [], votants: null });
+		expect(await sondage(acteur(tiers))).toEqual({ question: 'Pizza ?', reponses: ['Oui', 'Non'], plusieurs: false, seul: null, nominatif: false, ...dates, etat: 'ouvert', resultats: null, votes: [], votants: null });
 		expect((await lirePublication(base, acteur(tiers), id, maintenant)).publication.sondage!.resultats).toBeNull();
 	});
 

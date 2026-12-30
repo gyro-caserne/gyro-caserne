@@ -29,13 +29,16 @@ test('créer, voter à plusieurs réponses, changer son vote', async ({ page }, 
 	await expect(formulaire.getByLabel('Réponse 2', { exact: true })).toHaveValue('Samedi');
 	await formulaire.getByLabel('Réponse 3', { exact: true }).fill('Dimanche');
 	await formulaire.getByLabel('Plusieurs réponses possibles').check();
+	await formulaire.getByLabel('Noms visibles par l’auteur et les modérateurs').check();
 	await formulaire.getByRole('button', { name: /^Publier/ }).click();
 	await page.waitForURL(/\/echanges\/vie#publication-\d+$/);
 	const id = /#publication-(\d+)$/.exec(page.url())![1]!;
 	await page.goto(`/echanges/vie/${id}`);
 
+	// Nominatif : dit avant le vote.
+	await expect(page.getByText('L’auteur et les modérateurs voient qui a choisi quoi.')).toBeVisible();
 	const choix = page.getByRole('group', { name: 'Quelles dates ?' });
-	await expect(choix).toHaveAccessibleDescription('Plusieurs réponses possibles.');
+	await expect(choix).toHaveAccessibleDescription('Plusieurs réponses possibles. L’auteur et les modérateurs voient qui a choisi quoi.');
 	await choix.getByRole('checkbox', { name: 'Vendredi' }).check();
 	await choix.getByRole('checkbox', { name: 'Dimanche' }).check();
 	await sansViolation(page);
@@ -43,6 +46,12 @@ test('créer, voter à plusieurs réponses, changer son vote', async ({ page }, 
 	await expect(page.getByText('Vendredi : 1 voix, 100 % (votre choix)')).toBeVisible();
 	await expect(page.getByText('Samedi : 0 voix, 0 %', { exact: true })).toBeVisible();
 	await expect(page.getByText('1 votant', { exact: true })).toBeVisible();
+	// Le suivi de l'auteur : qui a choisi quoi.
+	const suivi = page.locator('section#suivi');
+	await expect(suivi.getByRole('heading', { name: /^Sondage/ })).toBeVisible();
+	await expect(suivi.getByText('Vendredi (1)', { exact: true })).toBeVisible();
+	await expect(suivi.getByText('Samedi (0)', { exact: true })).toBeVisible();
+	await sansViolation(page);
 
 	// Changer d'avis : mes cases sont cochées ; deux votes de suite restent justes.
 	await page.locator('summary', { hasText: 'Changer mon vote' }).click();

@@ -91,7 +91,8 @@ describe('petit-déjeuner à plusieurs réponses', () => {
 	it('une seule réponse par défaut ; selon le centre, plusieurs, « Rien pour moi » seul', async () => {
 		const { base } = await jeu();
 		await planningDuMatin(base, '2026-11-15T08:00');
-		expect((await base.select().from(publication))[0]).toMatchObject({ sondagePlusieurs: 0, sondageSeul: null });
+		// Nominatif : la liste de commande.
+		expect((await base.select().from(publication))[0]).toMatchObject({ sondagePlusieurs: 0, sondageSeul: null, sondageNominatif: 1 });
 		const autre = await jeu();
 		await planningDuMatin(autre.base, '2026-11-15T08:00', pdj);
 		expect((await autre.base.select().from(publication))[0]).toMatchObject({ sondageReponses: JSON.stringify(pdj.petitDejeuner), sondagePlusieurs: 1, sondageSeul: 2 });
@@ -103,7 +104,11 @@ describe('petit-déjeuner à plusieurs réponses', () => {
 		const { base, chef, id, ids } = await jeu();
 		await planningDuMatin(base, '2026-11-15T08:00', pdj);
 		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00');
-		expect((await base.select().from(publication))[0]).toMatchObject({ lieu: 'Parking', sondagePlusieurs: 1, sondageSeul: 2 });
+		expect((await base.select().from(publication))[0]).toMatchObject({ lieu: 'Parking', sondagePlusieurs: 1, sondageSeul: 2, sondageNominatif: 1 });
+		// Un sondage publié anonyme (avant ce réglage) le reste après une modification.
+		await base.update(publication).set({ sondageNominatif: 0 });
+		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Garage', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00');
+		expect((await base.select().from(publication))[0]).toMatchObject({ lieu: 'Garage', sondageNominatif: 0 });
 		// Petit-déjeuner retiré : plus de sondage du tout.
 		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: false }, '2026-11-16T10:00', pdj);
 		expect((await base.select().from(publication))[0]).toMatchObject({ sondageReponses: null, sondagePlusieurs: 0, sondageSeul: null });

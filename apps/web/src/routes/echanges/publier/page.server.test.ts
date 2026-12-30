@@ -209,9 +209,11 @@ describe('publier', () => {
 		const { base, alice } = await preparer();
 		const sondage = (plus: [string, string][]) => reussir(locaux(base, alice), [['mur', 'vie'], ['type', 'message'], ['texte', 'Dates'], ['question', 'Quand ?'], ['reponse', 'Lundi'], ['reponse', 'Mardi'], ...champsDates(), ...plus]);
 		await sondage([['plusieurs', 'oui']]);
-		expect(await derniere(base)).toMatchObject({ sondagePlusieurs: 1 });
+		expect(await derniere(base)).toMatchObject({ sondagePlusieurs: 1, sondageNominatif: 0 });
 		await sondage([]);
 		expect(await derniere(base)).toMatchObject({ sondagePlusieurs: 0 });
+		await sondage([['nominatif', 'oui']]);
+		expect(await derniere(base)).toMatchObject({ sondageNominatif: 1 });
 	});
 
 	it('sans sondage, les dates préremplies sont ignorées', async () => {

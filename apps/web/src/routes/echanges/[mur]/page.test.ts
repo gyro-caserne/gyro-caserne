@@ -101,7 +101,7 @@ describe('page d’un mur', () => {
 				pub({
 					type: 'evenement',
 					evenement: { debut: '2026-11-05T19:30', fin: null, lieu: 'Caserne', convoques: [2], convoque: true, moment: 'avenir' as const, reponse: null, compte: { present: 0, absent: 0, incertain: 0 }, presents: [] },
-					sondage: { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert', resultats: [3, 1], votes: [0], votants: 4, plusieurs: false, seul: null },
+					sondage: { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert', resultats: [3, 1], votes: [0], votants: 4, plusieurs: false, seul: null, nominatif: false },
 					photos: [7, 8],
 					jaime: 2,
 					commentaires: 1
@@ -323,7 +323,7 @@ describe('gestes sur une publication', () => {
 
 	it('sondage d’un événement : sans convocation, ni vote ni changement de vote, et la raison', () => {
 		const evenement = { debut: '2026-11-05T19:30', fin: null, lieu: 'Caserne', convoques: [2], convoque: false, moment: 'avenir' as const, reponse: null, compte: { present: 0, absent: 0, incertain: 0 }, presents: [] };
-		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: null, votes: [], votants: null, plusieurs: false, seul: null };
+		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: null, votes: [], votants: null, plusieurs: false, seul: null, nominatif: false };
 		const sansVote = agir(pub({ type: 'evenement', evenement, sondage }));
 		expect(sansVote).not.toContain('action="?/voter"');
 		expect(sansVote).toContain('Sondage réservé aux convoqués.');
@@ -335,7 +335,7 @@ describe('gestes sur une publication', () => {
 	});
 
 	it('sondage : les choix, puis les résultats en nombre et en pourcentage (jamais la couleur seule)', () => {
-		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: [3, 1], votes: [], votants: 4, plusieurs: false, seul: null };
+		const sondage = { question: 'Petit déjeuner ?', reponses: ['Oui', 'Non'], ouverture: null, cloture: null, etat: 'ouvert' as const, resultats: [3, 1], votes: [], votants: 4, plusieurs: false, seul: null, nominatif: false };
 		const avant = agir(pub({ sondage }));
 		expect(avant).toContain('action="?/voter"');
 		expect(avant).toMatch(/<button[^>]*name="reponse" value="0"[^>]*>Oui</);

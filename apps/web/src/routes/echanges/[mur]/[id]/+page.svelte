@@ -183,8 +183,34 @@
 	{/if}
 </section>
 
-{#snippet listeNoms(liste: Personne[])}
-	{#if liste.length === 0}<p>personne</p>{:else}<ul class="noms" role="list">{#each liste as x (x.id)}<li>{nom(x)}</li>{/each}</ul>{/if}
+{#snippet noms(liste: Personne[])}<ul class="noms" role="list">{#each liste as x (x.id)}<li>{nom(x)}</li>{/each}</ul>{/snippet}
+
+<!-- Plus de 5 noms : repliés, leur nombre en vue ; une liste courte reste ouverte. `replier` : faux dans un dépliage déjà replié. -->
+{#snippet listeNoms(liste: Personne[], replier = true)}
+	{#if liste.length === 0}<p>personne</p>
+	{:else if replier && liste.length > 5}
+		<details class="repli">
+			<summary>Voir les {liste.length} noms</summary>
+			{@render noms(liste)}
+		</details>
+	{:else}{@render noms(liste)}{/if}
+{/snippet}
+
+<!-- Les sans-réponse et leur relance : une par jour pour tous ceux qui peuvent relancer (événement, ou sondage nominatif hors événement). -->
+{#snippet sansReponse(libelle: string, nombre: number, qui: string)}
+	<dt class="sans-reponse-relance">
+		<span>{libelle} ({nombre})</span>
+		{#if relance?.par}
+			<span id="relance-faite" class="relance-faite" tabindex="-1">Relancé aujourd’hui par {relance.par}</span>
+		{:else if relance?.aRelancer === 0}
+			<span class="relance-faite">{nombre > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu'}</span>
+		{:else if relance && data.estPersonne}
+			<form method="POST" action="?/relancer" use:enhance={surRelance}>
+				<input type="hidden" name="id" value={p.id} />
+				<Bouton type="submit" variante="secondaire">Relancer<span class="masque">{` les ${relance.aRelancer} ${qui} sans réponse`}</span></Bouton>
+			</form>
+		{/if}
+	</dt>
 {/snippet}
 
 {#if data.suivi}
@@ -195,13 +221,13 @@
 			{#if prise.faite.length > 0}
 				<details class="repli">
 					<summary>Qui a pris connaissance</summary>
-					{@render listeNoms(prise.faite)}
+					{@render listeNoms(prise.faite, false)}
 				</details>
 			{/if}
 			{#if prise.manquante.length > 0}
 				<details class="repli">
 					<summary>Qui n’a pas encore pris connaissance</summary>
-					{@render listeNoms(prise.manquante)}
+					{@render listeNoms(prise.manquante, false)}
 				</details>
 			{/if}
 		{/if}
@@ -210,26 +236,34 @@
 				{#each CATEGORIES as [cle, libelle] (cle)}
 					<div>
 						{#if cle === 'sans_reponse' && relance?.ouverte}
-							<!-- La relance, à côté du nombre de sans-réponse : une par jour pour tous ceux qui peuvent relancer. -->
-							<dt class="sans-reponse-relance">
-								<span>{libelle} ({data.suivi.evenement[cle].length})</span>
-								{#if relance.par}
-									<span id="relance-faite" class="relance-faite" tabindex="-1">Relancé aujourd’hui par {relance.par}</span>
-								{:else if relance.aRelancer === 0}
-									<span class="relance-faite">{data.suivi.evenement[cle].length > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu'}</span>
-								{:else if data.estPersonne}
-									<form method="POST" action="?/relancer" use:enhance={surRelance}>
-										<input type="hidden" name="id" value={p.id} />
-										<Bouton type="submit" variante="secondaire">Relancer<span class="masque">{` les ${relance.aRelancer} ${relance.aRelancer > 1 ? 'convoqués' : 'convoqué'} sans réponse`}</span></Bouton>
-									</form>
-								{/if}
-							</dt>
+							{@render sansReponse(libelle, data.suivi.evenement[cle].length, relance.aRelancer > 1 ? 'convoqués' : 'convoqué')}
 						{:else}
 							<dt>{libelle} ({data.suivi.evenement[cle].length})</dt>
 						{/if}
 						<dd>{@render listeNoms(data.suivi.evenement[cle])}</dd>
 					</div>
 				{/each}
+			</dl>
+		{/if}
+		{#if data.suivi.sondage}
+			{@const sd = data.suivi.sondage}
+			<!-- Sondage nominatif : qui a choisi chaque réponse. Hors événement, la relance porte sur lui. -->
+			<h3 class="titre-sondage">Sondage{#if p.sondage}<span class="masque">{' '}: {p.sondage.question}</span>{/if}</h3>
+			<dl class="categories">
+				{#each sd.reponses as reponse, i (i)}
+					<div>
+						<dt>{reponse} ({sd.parReponse[i]?.length ?? 0})</dt>
+						<dd>{@render listeNoms(sd.parReponse[i] ?? [])}</dd>
+					</div>
+				{/each}
+				<div>
+					{#if !data.suivi.evenement && relance?.ouverte}
+						{@render sansReponse('Sans réponse', sd.sansReponse.length, relance.aRelancer > 1 ? 'personnes' : 'personne')}
+					{:else}
+						<dt>Sans réponse ({sd.sansReponse.length})</dt>
+					{/if}
+					<dd>{@render listeNoms(sd.sansReponse)}</dd>
+				</div>
 			</dl>
 		{/if}
 	</section>
@@ -394,6 +428,10 @@
 		align-items: center;
 		font-weight: 600;
 		cursor: pointer;
+	}
+	.titre-sondage {
+		margin: var(--espace-8) 0 0;
+		font: 700 var(--texte-18) var(--police-titre);
 	}
 	.categories {
 		display: grid;
