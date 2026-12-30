@@ -28,7 +28,7 @@ export type DonneesPublication = {
 	texte: string;
 	priseDeConnaissance?: boolean;
 	evenement?: { debut: string; lieu: string; convoques: Convoques };
-	sondage?: { question: string; reponses: string[]; ouverture: string; cloture: string };
+	sondage?: { question: string; reponses: string[]; plusieurs?: boolean; ouverture: string; cloture: string };
 	photos?: Photo[];
 	// Un PDF au plus, avec l'aperçu de sa page 1 fait par le navigateur.
 	pdf?: Pdf | null;
@@ -63,8 +63,9 @@ export type PublicationVue = {
 	jaimeParMoi: boolean;
 	// `moment` : à venir, en cours (3 h après le début) ou passé ; on ne répond plus dès le début.
 	evenement: { debut: string; fin: string | null; lieu: string; convoques: Convoques; convoque: boolean; moment: 'avenir' | 'enCours' | 'passe'; reponse: ReponseEvenement | null; compte: Record<ReponseEvenement, number>; presents: { prenom: string; nom: string; couleur: string | null }[] } | null;
-	// `resultats` : null pour qui n'a pas voté, sauf qui suit la publication (droits.suivre) ; donnés à tous une fois le sondage fermé, jamais avant l'ouverture.
-	sondage: { question: string; reponses: string[]; ouverture: string | null; cloture: string | null; etat: EtatSondage; resultats: number[] | null; vote: number | null } | null;
+	// `resultats` et `votants` : null pour qui n'a pas voté, sauf qui suit la publication (droits.suivre) ; donnés à tous une fois le sondage fermé,
+	// jamais avant l'ouverture. `votes` : les rangs choisis par la personne. `seul` : le rang de la réponse qui se prend seule (« Rien pour moi »).
+	sondage: { question: string; reponses: string[]; plusieurs: boolean; seul: number | null; ouverture: string | null; cloture: string | null; etat: EtatSondage; resultats: number[] | null; votes: number[]; votants: number | null } | null;
 	// `le` : quand l'acteur a pris connaissance, null s'il ne l'a pas encore fait. `faites` sur `attendues` : parmi les membres naturels du mur, sans l'auteur.
 	priseDeConnaissance: { le: string | null; faites: number; attendues: number } | null;
 	// Les 2 derniers, du plus ancien au plus récent.
@@ -84,10 +85,10 @@ export function etatSondage(ouverture: string | null, cloture: string | null, ma
 }
 
 function exigerSondage(sondage: DonneesPublication['sondage'], debutEvenement: string | undefined, maintenant: string) {
-	if (!sondage) return { sondageQuestion: null, sondageReponses: null, sondageOuverture: null, sondageCloture: null };
+	if (!sondage) return { sondageQuestion: null, sondageReponses: null, sondageOuverture: null, sondageCloture: null, sondagePlusieurs: 0 };
 	const question = texte(sondage.question, 'Question', 200, true);
 	const reponses = Array.isArray(sondage.reponses) ? sondage.reponses.map((r) => texte(r, 'Réponse', 100, true)) : [];
-	if (reponses.length < 2 || reponses.length > 6) throw new DonneeInvalide('De 2 à 6 réponses');
+	if (reponses.length < 2 || reponses.length > 10) throw new DonneeInvalide('De 2 à 10 réponses');
 	if (!sondage.ouverture || !sondage.cloture) throw new DonneeInvalide('Dates du sondage manquantes');
 	exigerDateHeure(sondage.ouverture, 'Ouverture');
 	exigerDateHeure(sondage.cloture, 'Clôture');
@@ -97,7 +98,7 @@ function exigerSondage(sondage: DonneesPublication['sondage'], debutEvenement: s
 	if (cloture <= maintenant.slice(0, 16)) throw new DonneeInvalide('Clôture déjà passée');
 	if (cloture > `${ajouterJours(ouverture.slice(0, 10), 365)}${ouverture.slice(10)}`) throw new DonneeInvalide('Clôture dans plus d’un an');
 	if (debutEvenement && cloture > debutEvenement.slice(0, 16)) throw new DonneeInvalide('Clôture après le début de l’événement');
-	return { sondageQuestion: question, sondageReponses: JSON.stringify(reponses), sondageOuverture: ouverture, sondageCloture: cloture };
+	return { sondageQuestion: question, sondageReponses: JSON.stringify(reponses), sondageOuverture: ouverture, sondageCloture: cloture, sondagePlusieurs: sondage.plusieurs === true ? 1 : 0 };
 }
 
 async function exigerEvenement(base: Base, mur: Mur, donnees: DonneesPublication, maintenant: string) {
@@ -412,7 +413,14 @@ async function vuesDe(
 			.where(inArray(reponseEvenement.publicationId, ids))
 			.groupBy(reponseEvenement.publicationId, reponseEvenement.reponse),
 		base
-			.select({ publicationId: voteSondage.publicationId, reponse: voteSondage.reponse, n: count(), deMoi: sql<number>`max(${voteSondage.personneId} = ${moi})` })
+			.select({
+				publicationId: voteSondage.publicationId,
+				reponse: voteSondage.reponse,
+				n: count(),
+				deMoi: sql<number>`max(${voteSondage.personneId} = ${moi})`,
+				// Les personnes qui ont voté, une fois chacune, même à plusieurs réponses.
+				votants: sql<number>`(select count(distinct v.personne_id) from vote_sondage v where v.publication_id = ${voteSondage.publicationId})`
+			})
 			.from(voteSondage)
 			.where(inArray(voteSondage.publicationId, ids))
 			.groupBy(voteSondage.publicationId, voteSondage.reponse),
@@ -499,7 +507,7 @@ async function vuesDe(
 		const convocation: Convocation = JSON.parse(p.convoques ?? '"tous"');
 		const convoques = equipesConvoquees(convocation);
 		const droits = droitsSur(acteur, mur, p, droitsActeur);
-		const monVote = sesVotes.find((v) => v.deMoi === 1)?.reponse ?? null;
+		const mesVotes = sesVotes.filter((v) => v.deMoi === 1).map((v) => v.reponse).sort((a, b) => a - b);
 		const etat = etatSondage(p.sondageOuverture, p.sondageCloture, maintenant);
 		const fiche = auteurs.find((a) => `personne:${a.id}` === p.auteur);
 		const auNomDe = comites.find((c) => c.id === p.comiteId);
@@ -543,11 +551,15 @@ async function vuesDe(
 					: {
 							question: p.sondageQuestion,
 							reponses: choix,
+							plusieurs: p.sondagePlusieurs === 1,
+							seul: p.sondageSeul,
 							ouverture: p.sondageOuverture,
 							cloture: p.sondageCloture,
 							etat,
-							resultats: etat !== 'avenir' && (etat === 'ferme' || monVote !== null || droits.suivre) ? choix.map((_, i) => sesVotes.find((v) => v.reponse === i)?.n ?? 0) : null,
-							vote: monVote
+							...(etat !== 'avenir' && (etat === 'ferme' || mesVotes.length > 0 || droits.suivre)
+								? { resultats: choix.map((_, i) => sesVotes.find((v) => v.reponse === i)?.n ?? 0), votants: sesVotes[0]?.votants ?? 0 }
+								: { resultats: null, votants: null }),
+							votes: mesVotes
 						},
 			priseDeConnaissance: p.priseDeConnaissance === 1 ? priseVue(p) : null,
 			derniersCommentaires: vusCommentaires

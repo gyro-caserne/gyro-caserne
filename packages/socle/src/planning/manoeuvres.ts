@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import type { Base } from '../base.ts';
-import { MANOEUVRES_PAR_DEFAUT } from '@gyro-caserne/centre';
+import { MANOEUVRES_PAR_DEFAUT, type ReglageManoeuvres } from '@gyro-caserne/centre';
 import { ajouterJours, exigerDateHeure, finEvenement } from '../dates.ts';
 import { ligneJournal } from '../journal.ts';
 import { notifierConvoques } from '../notifications.ts';
@@ -41,10 +41,16 @@ function quand(m: { debut: string; fin: string | null }): string {
 
 type Manoeuvre = typeof manoeuvre.$inferSelect;
 
-// Les colonnes de la publication d'une manœuvre. `choix` : ceux du sondage petit-déjeuner. `ouverture` : celle du sondage déjà publié,
+// Le sondage petit-déjeuner : ses choix, plusieurs réponses ou une seule, et le choix qui se prend seul (« Rien pour moi »).
+export type SondagePetitDejeuner = Pick<ReglageManoeuvres, 'petitDejeuner' | 'petitDejeunerPlusieurs' | 'petitDejeunerSeul'>;
+
+// Les colonnes de la publication d'une manœuvre. `pdj` : le sondage petit-déjeuner. `ouverture` : celle du sondage déjà publié,
 // gardée lors d'un changement. `cloture` : celle du sondage, gardée si la date de la manœuvre ne change pas.
-export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme' | 'lieu' | 'convoques' | 'petitDejeuner'>, maintenant: string, choix: string[], ouverture?: string | null, cloture?: string | null) {
+export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme' | 'lieu' | 'convoques' | 'petitDejeuner'>, maintenant: string, pdj: SondagePetitDejeuner, ouverture?: string | null, cloture?: string | null) {
 	const sondage = m.petitDejeuner === 1;
+	const choix = pdj.petitDejeuner;
+	const plusieurs = sondage && pdj.petitDejeunerPlusieurs;
+	const seul = plusieurs && pdj.petitDejeunerSeul !== null ? choix.indexOf(pdj.petitDejeunerSeul) : -1;
 	return {
 		texte: `Manœuvre ${m.theme}`,
 		debut: m.debut,
@@ -54,15 +60,17 @@ export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme'
 		sondageQuestion: sondage ? QUESTION : null,
 		sondageReponses: sondage ? JSON.stringify(choix) : null,
 		sondageOuverture: sondage ? (ouverture ?? maintenant.slice(0, 16)) : null,
-		sondageCloture: sondage ? (cloture ?? clotureSondage(m.debut, maintenant)) : null
+		sondageCloture: sondage ? (cloture ?? clotureSondage(m.debut, maintenant)) : null,
+		sondagePlusieurs: plusieurs ? 1 : 0,
+		sondageSeul: seul >= 0 ? seul : null
 	};
 }
 
-const pdj = (m: Pick<Manoeuvre, 'petitDejeuner'>) => (m.petitDejeuner === 1 ? ' Pour le petit-déjeuner, répondez au sondage avant vendredi 18 h.' : '');
+const phrasePdj = (m: Pick<Manoeuvre, 'petitDejeuner'>) => (m.petitDejeuner === 1 ? ' Pour le petit-déjeuner, répondez au sondage avant vendredi 18 h.' : '');
 
 // Chaque matin (voir planifie.ts) : annonce les manœuvres à 14 jours ou moins, relance le mercredi d'avant.
 // Seulement les années publiées ; une manœuvre annulée ou commencée n'est plus traitée. `choix` : ceux du petit-déjeuner, réglés par le centre.
-export async function planningDuMatin(base: Base, maintenant: string, choix: string[] = MANOEUVRES_PAR_DEFAUT.petitDejeuner): Promise<{ publiees: number; relances: number }> {
+export async function planningDuMatin(base: Base, maintenant: string, pdj: SondagePetitDejeuner = MANOEUVRES_PAR_DEFAUT): Promise<{ publiees: number; relances: number }> {
 	const aujourdhui = exigerDateHeure(maintenant, 'Date');
 	const [annees, liste] = await base.batch([
 		base.select({ annee: anneePlanning.annee, publieeLe: anneePlanning.publieeLe }).from(anneePlanning),
@@ -92,16 +100,16 @@ export async function planningDuMatin(base: Base, maintenant: string, choix: str
 			const [lignes] = await base.batch([
 				base
 					.insert(publication)
-					.values({ mur: 'centre', auteur: AUTEUR_PLANNING, type: 'evenement', creeLe: maintenant, ...colonnesPublication(m, maintenant, choix) })
+					.values({ mur: 'centre', auteur: AUTEUR_PLANNING, type: 'evenement', creeLe: maintenant, ...colonnesPublication(m, maintenant, pdj) })
 					.returning({ id: publication.id }),
 				base.update(manoeuvre).set({ publicationId: sqlDernierePublication(), annonceeLe: maintenant }).where(eq(manoeuvre.id, m.id)),
 				ligneJournal(base, { acteur: AUTEUR_PLANNING, action: 'annoncer_manoeuvre', cibleType: 'manoeuvre', cibleId: m.id }, maintenant)
 			]);
-			await notifierConvoques(base, lignes[0]!.id, maintenant, { titre: 'Manœuvre annoncée', texte: `${m.theme}, ${quand(m)}, ${m.lieu}.${pdj(m)}`, seulementSansReponse: false });
+			await notifierConvoques(base, lignes[0]!.id, maintenant, { titre: 'Manœuvre annoncée', texte: `${m.theme}, ${quand(m)}, ${m.lieu}.${phrasePdj(m)}`, seulementSansReponse: false });
 			n++;
 		} else if (m.publicationId !== null && m.relanceLe === null && aujourdhui >= mercrediDeRelance(m.debut) && m.annonceeLe.slice(0, 10) < aujourdhui) {
 			await base.update(manoeuvre).set({ relanceLe: maintenant }).where(eq(manoeuvre.id, m.id));
-			await notifierConvoques(base, m.publicationId, maintenant, { titre: 'Rappel de manœuvre', texte: `${m.theme}, ${quand(m)}, ${m.lieu}. Dites si vous serez présent.${pdj(m)}`, seulementSansReponse: true });
+			await notifierConvoques(base, m.publicationId, maintenant, { titre: 'Rappel de manœuvre', texte: `${m.theme}, ${quand(m)}, ${m.lieu}. Dites si vous serez présent.${phrasePdj(m)}`, seulementSansReponse: true });
 			relances++;
 		}
 	}

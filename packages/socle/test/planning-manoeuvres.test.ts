@@ -85,6 +85,31 @@ describe('annonce à deux semaines', () => {
 	});
 });
 
+describe('petit-déjeuner à plusieurs réponses', () => {
+	const pdj = { petitDejeuner: ['Croissant', 'Pain au chocolat', 'Rien pour moi'], petitDejeunerPlusieurs: true, petitDejeunerSeul: 'Rien pour moi' };
+
+	it('une seule réponse par défaut ; selon le centre, plusieurs, « Rien pour moi » seul', async () => {
+		const { base } = await jeu();
+		await planningDuMatin(base, '2026-11-15T08:00');
+		expect((await base.select().from(publication))[0]).toMatchObject({ sondagePlusieurs: 0, sondageSeul: null });
+		const autre = await jeu();
+		await planningDuMatin(autre.base, '2026-11-15T08:00', pdj);
+		expect((await autre.base.select().from(publication))[0]).toMatchObject({ sondageReponses: JSON.stringify(pdj.petitDejeuner), sondagePlusieurs: 1, sondageSeul: 2 });
+		await voter(autre.base, autre.alice, (await autre.base.select().from(publication))[0]!.id, [0, 1], '2026-11-15T09:00');
+		await expect(voter(autre.base, autre.alice, (await autre.base.select().from(publication))[0]!.id, [0, 2], '2026-11-15T09:00')).rejects.toThrow('« Rien pour moi » se choisit seul');
+	});
+
+	it('une manœuvre modifiée garde le sondage publié tel quel, même si la configuration a changé', async () => {
+		const { base, chef, id, ids } = await jeu();
+		await planningDuMatin(base, '2026-11-15T08:00', pdj);
+		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00');
+		expect((await base.select().from(publication))[0]).toMatchObject({ lieu: 'Parking', sondagePlusieurs: 1, sondageSeul: 2 });
+		// Petit-déjeuner retiré : plus de sondage du tout.
+		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: false }, '2026-11-16T10:00', pdj);
+		expect((await base.select().from(publication))[0]).toMatchObject({ sondageReponses: null, sondagePlusieurs: 0, sondageSeul: null });
+	});
+});
+
 describe('relance du mercredi', () => {
 	it('aux convoqués sans réponse, une fois, le mercredi d’avant', async () => {
 		const { base, alice, chef, ids } = await jeu();
@@ -215,13 +240,14 @@ describe('après la revue', () => {
 
 describe('heure de fin et choix du petit-déjeuner', () => {
 	const choix = ['Croissant', 'Pain au chocolat', 'Pain au raisin', 'Rien pour moi'];
+	const reglage = { petitDejeuner: choix, petitDejeunerPlusieurs: false, petitDejeunerSeul: null };
 
 	it('la fin : gardée, dans l’annonce et sa notification ; « En cours » jusqu’à elle sur le mur, l’accueil et le planning', async () => {
 		const { base, chef, alice, ids } = await jeu();
 		await base.delete(manoeuvre);
 		const id = await enregistrerManoeuvre(base, chef, { debut: '2026-11-29T07:45', fin: '2026-11-29T12:00', theme: 'Secours routier', lieu: 'Caserne', convoques: [ids[0]!], petitDejeuner: true }, saisie);
 		expect((await base.select().from(manoeuvre).where(eq(manoeuvre.id, id)))[0]!.fin).toBe('2026-11-29T12:00');
-		await planningDuMatin(base, '2026-11-15T08:00', choix);
+		await planningDuMatin(base, '2026-11-15T08:00', reglage);
 		const [p] = await base.select().from(publication);
 		expect(p).toMatchObject({ debut: '2026-11-29T07:45', fin: '2026-11-29T12:00' });
 		expect(JSON.parse(p!.sondageReponses!)).toEqual(choix);
@@ -256,7 +282,7 @@ describe('heure de fin et choix du petit-déjeuner', () => {
 	it('une manœuvre déjà publiée garde ses choix ; la fin modifiée suit sur la publication', async () => {
 		const { base, chef, ids, id } = await jeu();
 		await planningDuMatin(base, '2026-11-15T08:00');
-		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', fin: '2026-11-29T12:00', theme: 'Feux de forêt', lieu: 'Caserne', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00', choix);
+		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', fin: '2026-11-29T12:00', theme: 'Feux de forêt', lieu: 'Caserne', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00', reglage);
 		const [p] = await base.select().from(publication);
 		expect(JSON.parse(p!.sondageReponses!)).toEqual(['Oui', 'Non']);
 		expect(p!.fin).toBe('2026-11-29T12:00');
@@ -269,9 +295,9 @@ describe('heure de fin et choix du petit-déjeuner', () => {
 		await base.delete(manoeuvre);
 		const d = { debut: '2026-11-29T07:45', fin: '2026-11-29T12:00', theme: 'Feux', lieu: 'Caserne', convoques: [ids[0]!], petitDejeuner: false };
 		const id = await enregistrerManoeuvre(base, chef, d, saisie);
-		await planningDuMatin(base, '2026-11-15T08:00', choix);
+		await planningDuMatin(base, '2026-11-15T08:00', reglage);
 		expect((await base.select().from(publication))[0]!.sondageReponses).toBeNull();
-		await enregistrerManoeuvre(base, chef, { ...d, id, petitDejeuner: true }, '2026-11-16T10:00', choix);
+		await enregistrerManoeuvre(base, chef, { ...d, id, petitDejeuner: true }, '2026-11-16T10:00', reglage);
 		expect(JSON.parse((await base.select().from(publication))[0]!.sondageReponses!)).toEqual(choix);
 	});
 
@@ -279,7 +305,7 @@ describe('heure de fin et choix du petit-déjeuner', () => {
 		const { base, chef, alice, bruno } = await jeu();
 		await base.delete(manoeuvre);
 		await enregistrerManoeuvre(base, chef, { debut: '2026-11-29T07:45', fin: '2026-11-29T12:00', theme: 'Feux', lieu: 'Caserne', convoques: 'tous', petitDejeuner: true }, saisie);
-		await planningDuMatin(base, '2026-11-15T08:00', choix);
+		await planningDuMatin(base, '2026-11-15T08:00', reglage);
 		const [p] = await base.select().from(publication);
 		await voter(base, alice, p!.id, 3, '2026-11-16T10:00');
 		await voter(base, bruno, p!.id, 1, '2026-11-16T10:00');
@@ -287,7 +313,7 @@ describe('heure de fin et choix du petit-déjeuner', () => {
 		const vue = (await lireMur(base, alice, 'centre', {}, '2026-11-16T10:00')).publications[0]!;
 		expect(vue.sondage).toMatchObject({ reponses: choix });
 		expect(vue.sondage!.resultats).toEqual([0, 1, 0, 1]);
-		expect(await planningDuMatin(base, '2026-11-25T08:00', choix)).toEqual({ publiees: 0, relances: 1 });
+		expect(await planningDuMatin(base, '2026-11-25T08:00', reglage)).toEqual({ publiees: 0, relances: 1 });
 	});
 
 	it('une manœuvre d’une heure, finie : plus sur l’accueil', async () => {
@@ -305,10 +331,10 @@ describe('heure de fin et choix du petit-déjeuner', () => {
 		const [p] = await base.select().from(publication);
 		await voter(base, alice, p!.id, 0, '2026-11-16T10:00');
 		const d = { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Caserne', convoques: [ids[0]!], petitDejeuner: false };
-		await enregistrerManoeuvre(base, chef, d, '2026-11-16T11:00', choix);
+		await enregistrerManoeuvre(base, chef, d, '2026-11-16T11:00', reglage);
 		expect(await base.select().from(voteSondage)).toHaveLength(0);
 		// Remis : les choix du centre, sans ancien vote qui changerait de sens.
-		await enregistrerManoeuvre(base, chef, { ...d, petitDejeuner: true }, '2026-11-16T12:00', choix);
+		await enregistrerManoeuvre(base, chef, { ...d, petitDejeuner: true }, '2026-11-16T12:00', reglage);
 		expect(JSON.parse((await base.select().from(publication))[0]!.sondageReponses!)).toEqual(choix);
 		expect(await base.select().from(voteSondage)).toHaveLength(0);
 	});

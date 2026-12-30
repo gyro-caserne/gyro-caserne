@@ -265,6 +265,36 @@ describe('sondages', () => {
 		await expect(voter(base, acteur(autre), sans, 0, maintenant)).rejects.toThrow(DonneeInvalide);
 	});
 
+	it('plusieurs réponses : on en choisit une ou plusieurs, revoter remplace le tout ; une seule si le sondage le dit', async () => {
+		const { base, agent, autre } = await jeu();
+		const sondage = (plusieurs: boolean) => publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Dates ?', reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs, ...dates } }, maintenant);
+		const id = await sondage(true);
+		const mesVotes = async () => (await base.select().from(voteSondage).where(eq(voteSondage.publicationId, id))).map((v) => v.reponse).sort();
+		await voter(base, acteur(autre), id, [0, 2], maintenant);
+		expect(await mesVotes()).toEqual([0, 2]);
+		await voter(base, acteur(autre), id, [1], maintenant);
+		expect(await mesVotes()).toEqual([1]);
+		await voter(base, acteur(autre), id, 2, maintenant);
+		expect(await mesVotes()).toEqual([2]);
+		await expect(voter(base, acteur(autre), id, [], maintenant)).rejects.toThrow('Choisissez une réponse');
+		await expect(voter(base, acteur(autre), id, [0, 0], maintenant)).rejects.toThrow('Réponse en double');
+		await expect(voter(base, acteur(autre), id, [0, 3], maintenant)).rejects.toThrow('Réponse inconnue');
+		expect(await mesVotes()).toEqual([2]);
+		const unique = await sondage(false);
+		await expect(voter(base, acteur(autre), unique, [0, 1], maintenant)).rejects.toThrow('Une seule réponse');
+		await voter(base, acteur(autre), unique, [1], maintenant);
+	});
+
+	it('la réponse qui se prend seule (« Rien pour moi ») : jamais avec une autre', async () => {
+		const { base, agent, autre } = await jeu();
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Petit-déjeuner ?', reponses: ['Croissant', 'Pain au chocolat', 'Rien pour moi'], plusieurs: true, ...dates } }, maintenant);
+		await base.update(publication).set({ sondageSeul: 2 }).where(eq(publication.id, id));
+		await expect(voter(base, acteur(autre), id, [0, 2], maintenant)).rejects.toThrow('« Rien pour moi » se choisit seul');
+		await voter(base, acteur(autre), id, [2], maintenant);
+		await voter(base, acteur(autre), id, [0, 1], maintenant);
+		expect(await base.select().from(voteSondage)).toHaveLength(2);
+	});
+
 	it('refusé : non-lecteur, lecture seule, super administrateur', async () => {
 		const { base, agent, chef, affecter, e1 } = await jeu();
 		const sondage = { ...message(), sondage: { question: 'Pizza ?', reponses: ['Oui', 'Non'], ...dates } };
