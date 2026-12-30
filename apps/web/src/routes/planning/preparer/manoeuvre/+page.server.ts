@@ -36,7 +36,7 @@ export const actions: Actions = {
 					petitDejeuner: valeurs.petitDejeuner === 'oui'
 				},
 				maintenantParis(),
-				centre.manoeuvres.petitDejeuner
+				centre.manoeuvres
 			);
 		} catch (erreur) {
 			return echecPlanning(erreur, 'manoeuvre', valeurs);

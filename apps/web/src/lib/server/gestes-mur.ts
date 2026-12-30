@@ -100,7 +100,15 @@ export const gestes = {
 		}),
 	voter: (r: Requete) =>
 		surPublication(r, async (acteur, id, f) => {
-			await voter(r.locals.base, acteur, id, entier(f, 'reponse') ?? -1, maintenantParis());
+			// Une case cochée par réponse choisie (un seul bouton pour un sondage à une réponse) ; un rang illisible est refusé.
+			const rangs = f.getAll('reponse').map((v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : -1));
+			try {
+				await voter(r.locals.base, acteur, id, rangs, maintenantParis());
+			} catch (erreur) {
+				// « « Rien pour moi » se choisit seul » : la phrase, avec son point.
+				if (erreur instanceof DonneeInvalide && erreur.message.endsWith('se choisit seul')) throw new DonneeInvalide(`${erreur.message}.`);
+				throw erreur;
+			}
 			return 'Vote enregistré.';
 		}),
 	prendreConnaissance: (r: Requete) =>

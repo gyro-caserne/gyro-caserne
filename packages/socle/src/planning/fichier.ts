@@ -300,7 +300,7 @@ export async function appliquerPlanning(base: Base, acteur: Acteur, annee: numbe
 	});
 	for (const v of a.ajouts) ecritures.push(base.insert(manoeuvre).values(v));
 	const lues = a.modifications.length ? await base.select({ id: manoeuvre.id, ...colonnesExistante }).from(manoeuvre).leftJoin(publication, eq(publication.id, manoeuvre.publicationId)).where(inArray(manoeuvre.id, parmi(a.modifications.map((x) => x.id)))) : [];
-	for (const { id, ...v } of a.modifications) ecritures.push(...ecrituresModification(base, id, lues.find((x) => x.id === id)!, v, maintenant, reglageManoeuvres.petitDejeuner));
+	for (const { id, ...v } of a.modifications) ecritures.push(...ecrituresModification(base, id, lues.find((x) => x.id === id)!, v, maintenant, reglageManoeuvres));
 	for (const x of a.retraits) ecritures.push(...ecrituresRetrait(base, x.id, x.publicationId, maintenant));
 	for (const v of a.apercu.vacances.ajoutees) ecritures.push(base.insert(vacancesScolaires).values(v));
 	if (a.vacancesRetirees.length) ecritures.push(base.delete(vacancesScolaires).where(inArray(vacancesScolaires.id, parmi(a.vacancesRetirees))));

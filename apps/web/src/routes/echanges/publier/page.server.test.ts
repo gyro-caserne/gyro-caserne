@@ -198,11 +198,20 @@ describe('publier', () => {
 			expect(Object.keys(r.data.erreurs), message).toEqual([champ]);
 		}
 		const vie = (corps: [string, string][]) => agir(locaux(base, alice), [['mur', 'vie'], ['type', 'message'], ['texte', 'x'], ...champsDates(), ...corps]);
-		expect(await vie([['question', 'Q'], ['reponse', 'Oui']])).toMatchObject({ status: 400, data: { erreurs: { sondage: 'Proposez de 2 à 6 réponses.' } } });
+		expect(await vie([['question', 'Q'], ['reponse', 'Oui']])).toMatchObject({ status: 400, data: { erreurs: { sondage: 'Proposez de 2 à 10 réponses.' } } });
 		expect(await vie([['reponse', 'Oui'], ['reponse', 'Non']])).toMatchObject({ status: 400, data: { erreurs: { sondage: 'Indiquez la question du sondage.' } } });
 		expect(await vie([['question', 'q'.repeat(201)], ['reponse', 'Oui'], ['reponse', 'Non']])).toMatchObject({ status: 400, data: { erreurs: { sondage: 'La question ne peut pas dépasser 200 caractères.' } } });
 		expect(await vie([['question', 'Q'], ['reponse', 'r'.repeat(101)], ['reponse', 'Non']])).toMatchObject({ status: 400, data: { erreurs: { sondage: 'Une réponse ne peut pas dépasser 100 caractères.' } } });
 		expect(await base.select().from(publication)).toHaveLength(0);
+	});
+
+	it('« Plusieurs réponses possibles » coché : le sondage l’enregistre ; sinon, une seule', async () => {
+		const { base, alice } = await preparer();
+		const sondage = (plus: [string, string][]) => reussir(locaux(base, alice), [['mur', 'vie'], ['type', 'message'], ['texte', 'Dates'], ['question', 'Quand ?'], ['reponse', 'Lundi'], ['reponse', 'Mardi'], ...champsDates(), ...plus]);
+		await sondage([['plusieurs', 'oui']]);
+		expect(await derniere(base)).toMatchObject({ sondagePlusieurs: 1 });
+		await sondage([]);
+		expect(await derniere(base)).toMatchObject({ sondagePlusieurs: 0 });
 	});
 
 	it('sans sondage, les dates préremplies sont ignorées', async () => {

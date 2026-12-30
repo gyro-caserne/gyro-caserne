@@ -119,19 +119,36 @@ describe('publier', () => {
 		await expect(publier(base, base.photos, acteur(chef), 'vie', { ...message(), priseDeConnaissance: true }, maintenant)).rejects.toThrow(DonneeInvalide);
 	});
 
-	it('sondage : question de 1 à 200, 2 à 6 réponses de 1 à 100', async () => {
+	it('sondage : question de 1 à 200, 2 à 10 réponses de 1 à 100', async () => {
 		const { base, agent } = await jeu();
 		const avec = (question: string, reponses: string[]) => publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question, reponses, ...dates } }, maintenant);
 		await expect(avec('', ['Oui', 'Non'])).rejects.toThrow(DonneeInvalide);
 		await expect(avec('q'.repeat(201), ['Oui', 'Non'])).rejects.toThrow('Question trop longue');
 		await expect(avec('Pizza ?', ['Oui'])).rejects.toThrow(DonneeInvalide);
-		await expect(avec('Pizza ?', ['1', '2', '3', '4', '5', '6', '7'])).rejects.toThrow(DonneeInvalide);
+		await expect(avec('Pizza ?', '1234567891'.split('').map((c, i) => `${c}${i}`))).resolves.toBeGreaterThan(0);
+		await expect(avec('Pizza ?', '12345678912'.split('').map((c, i) => `${c}${i}`))).rejects.toThrow('De 2 à 10 réponses');
 		await expect(avec('Pizza ?', ['Oui', ' '])).rejects.toThrow(DonneeInvalide);
 		await expect(avec('Pizza ?', ['Oui', 'r'.repeat(101)])).rejects.toThrow('Réponse trop longue');
 		await expect(publier(base, base.photos, acteur(agent), 'vie', message('t'.repeat(4001)), maintenant)).rejects.toThrow('Texte trop long');
 		const id = await avec(' Pizza ? ', ['Oui', 'Non']);
 		const [ligne] = await base.select().from(publication).where(eq(publication.id, id));
-		expect(ligne).toMatchObject({ sondageQuestion: 'Pizza ?', sondageReponses: '["Oui","Non"]', sondageOuverture: dates.ouverture, sondageCloture: dates.cloture });
+		expect(ligne).toMatchObject({ sondageQuestion: 'Pizza ?', sondageReponses: '["Oui","Non"]', sondageOuverture: dates.ouverture, sondageCloture: dates.cloture, sondagePlusieurs: 0, sondageSeul: null });
+	});
+
+	it('sondage à plusieurs réponses : choisi à la publication, lu avec les votes de chacun et le nombre de votants', async () => {
+		const { base, agent, autre, chef } = await jeu();
+		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Quelles dates ?', reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs: true, ...dates } }, maintenant);
+		const [ligne] = await base.select().from(publication).where(eq(publication.id, id));
+		expect(ligne).toMatchObject({ sondagePlusieurs: 1, sondageSeul: null });
+		await base.insert(voteSondage).values([
+			{ publicationId: id, personneId: autre, reponse: 0 },
+			{ publicationId: id, personneId: autre, reponse: 2 },
+			{ publicationId: id, personneId: chef, reponse: 2 }
+		]);
+		const sondage = async (qui: number) => (await lireMur(base, acteur(qui), 'vie', {}, maintenant)).publications[0]!.sondage!;
+		expect(await sondage(autre)).toMatchObject({ plusieurs: true, seul: null, resultats: [1, 0, 2], votes: [0, 2], votants: 2 });
+		expect(await sondage(chef)).toMatchObject({ votes: [2], votants: 2 });
+		expect(await sondage(agent)).toMatchObject({ votes: [], resultats: [1, 0, 2] });
 	});
 
 	it('sondage : dates obligatoires, clôture après l’ouverture, à venir, dans l’année et avant l’événement', async () => {
@@ -438,7 +455,7 @@ describe('lireMur', () => {
 					{ prenom: 'Autre', nom: 'Test', couleur: null }
 				]
 			},
-			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], vote: 2 },
+			sondage: { question: 'Dessert ?', reponses: ['Oui', 'Non', 'Peut-être'], plusieurs: false, seul: null, ouverture: maintenant, cloture: '2026-11-02T19:00', etat: 'ouvert', resultats: [1, 0, 1], votes: [2], votants: 2 },
 			priseDeConnaissance: null,
 			derniersCommentaires: [{ id: expect.any(Number), auteur: { prenom: 'Autre', nom: 'Test' }, texte: 'Super', creeLe: maintenant, supprimable: false, photos: [] }],
 			droits: { modifier: false, supprimer: false, epingler: false, fermer: false, suivre: false }
@@ -446,7 +463,7 @@ describe('lireMur', () => {
 		const vueChef = (await lireMur(base, acteur(chef), 'vie', {}, maintenant)).publications[0]!;
 		expect(vueChef.droits).toEqual({ modifier: true, supprimer: true, epingler: true, fermer: true, suivre: true });
 		expect(vueChef.jaimeParMoi).toBe(false);
-		expect(vueChef.sondage!.vote).toBeNull();
+		expect(vueChef.sondage!.votes).toEqual([]);
 		expect(vueChef.evenement!.reponse).toBe('incertain');
 		// Pendant l'événement (3 h, sans heure de fin), puis après : on ne peut plus y répondre.
 		const moment = async (quand: string) => (await lireMur(base, acteur(agent), 'vie', {}, quand)).publications[0]!.evenement!.moment;
@@ -459,11 +476,12 @@ describe('lireMur', () => {
 		const id = await publier(base, base.photos, acteur(agent), 'vie', { ...message(), sondage: { question: 'Pizza ?', reponses: ['Oui', 'Non'], ...dates } }, maintenant);
 		await base.insert(voteSondage).values({ publicationId: id, personneId: autre, reponse: 1 });
 		const sondage = async (qui: Acteur) => (await lireMur(base, qui, 'vie', {}, maintenant)).publications[0]!.sondage!;
-		expect(await sondage(acteur(autre))).toMatchObject({ resultats: [0, 1], vote: 1 });
-		expect(await sondage(acteur(agent))).toMatchObject({ resultats: [0, 1], vote: null });
+		expect(await sondage(acteur(autre))).toMatchObject({ resultats: [0, 1], votes: [1], votants: 1 });
+		expect(await sondage(acteur(agent))).toMatchObject({ resultats: [0, 1], votes: [] });
 		expect(await sondage(acteur(chef))).toMatchObject({ resultats: [0, 1] });
 		expect(await sondage(superAdmin)).toMatchObject({ resultats: [0, 1] });
-		expect(await sondage(acteur(tiers))).toEqual({ question: 'Pizza ?', reponses: ['Oui', 'Non'], ...dates, etat: 'ouvert', resultats: null, vote: null });
+		// Ni résultats ni nombre de votants à qui n'a pas voté.
+		expect(await sondage(acteur(tiers))).toEqual({ question: 'Pizza ?', reponses: ['Oui', 'Non'], plusieurs: false, seul: null, ...dates, etat: 'ouvert', resultats: null, votes: [], votants: null });
 		expect((await lirePublication(base, acteur(tiers), id, maintenant)).publication.sondage!.resultats).toBeNull();
 	});
 
@@ -477,7 +495,7 @@ describe('lireMur', () => {
 		expect(await sondage(acteur(tiers), '2026-10-30T08:00')).toMatchObject({ etat: 'ouvert', resultats: null });
 		await base.insert(voteSondage).values({ publicationId: id, personneId: autre, reponse: 1 });
 		expect(await sondage(acteur(tiers), '2026-11-04T14:29')).toMatchObject({ etat: 'ouvert', resultats: null });
-		expect(await sondage(acteur(tiers), '2026-11-04T14:30')).toMatchObject({ etat: 'ferme', resultats: [0, 1], vote: null });
+		expect(await sondage(acteur(tiers), '2026-11-04T14:30')).toMatchObject({ etat: 'ferme', resultats: [0, 1], votes: [], votants: 1 });
 		expect((await lirePublication(base, acteur(tiers), id, '2026-11-05T09:00')).publication.sondage).toMatchObject({ etat: 'ferme', resultats: [0, 1] });
 	});
 

@@ -20,7 +20,7 @@ export function erreurLecture(erreur: unknown): never {
 }
 
 // Saisie à réafficher après un refus (les photos ne reviennent pas : il faut les choisir à nouveau).
-export type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; ouverture?: string; cloture?: string };
+export type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; ouverture?: string; cloture?: string };
 // `id` : ce qui vient d'être créé (publication, commentaire), pour y mettre le focus.
 export type Reponse = { cible: string; succes?: string; id?: number; message?: string; erreurs?: Record<string, string>; valeurs?: Valeurs };
 
@@ -69,6 +69,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 		equipes: f.getAll('equipe').filter((v) => typeof v === 'string'),
 		question: texte(f, 'question'),
 		reponses: f.getAll('reponse').filter((v) => typeof v === 'string'),
+		plusieurs: f.get('plusieurs') === 'oui',
 		ouverture: texte(f, 'ouverture'),
 		cloture: texte(f, 'cloture')
 	};
@@ -84,7 +85,7 @@ export async function lirePublication(f: FormData, js = false): Promise<{ donnee
 	const type = valeurs.type as DonneesPublication['type'];
 	const reponses = valeurs.reponses!.map((r) => r.trim()).filter(Boolean);
 	const donnees: DonneesPublication = { type, texte: texteMentionne(f), priseDeConnaissance: type === 'annonce' && valeurs.priseDeConnaissance };
-	if (valeurs.question!.trim() || reponses.length > 0) donnees.sondage = { question: valeurs.question!, reponses, ouverture: valeurs.ouverture!, cloture: valeurs.cloture! };
+	if (valeurs.question!.trim() || reponses.length > 0) donnees.sondage = { question: valeurs.question!, reponses, plusieurs: valeurs.plusieurs, ouverture: valeurs.ouverture!, cloture: valeurs.cloture! };
 	// Les champs d'un événement ne comptent que pour un événement (la case de prise de connaissance, que pour une annonce) ; aucune équipe cochée : tout le mur.
 	if (type === 'evenement') donnees.evenement = { debut: valeurs.debut!, lieu: valeurs.lieu!, convoques: valeurs.equipes!.length > 0 ? valeurs.equipes!.map(Number) : 'tous' };
 	// « Moi » : la valeur vide.
@@ -119,7 +120,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Question vide': { champ: 'sondage', texte: 'Indiquez la question du sondage.' },
 	'Question trop longue': { champ: 'sondage', texte: 'La question ne peut pas dépasser 200 caractères.' },
 	'Réponse trop longue': { champ: 'sondage', texte: 'Une réponse ne peut pas dépasser 100 caractères.' },
-	'De 2 à 6 réponses': { champ: 'sondage', texte: 'Proposez de 2 à 6 réponses.' },
+	'De 2 à 10 réponses': { champ: 'sondage', texte: 'Proposez de 2 à 10 réponses.' },
 	'Mur inconnu': { champ: 'mur', texte: 'Choisissez où publier.' },
 	'Comité inconnu': { champ: 'auNomDe', texte: 'Choisissez au nom de qui publier.' },
 	'Publication au nom d’un comité réservée à Vie du centre': { champ: 'auNomDe', texte: 'On ne publie au nom d’un comité que dans Vie du centre.' },
@@ -144,6 +145,9 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'Commentaire inconnu': { texte: 'Ce commentaire n’existe plus.' },
 	'2 photos au plus': { texte: '2 photos au plus.' },
 	'Réponse inconnue': { texte: 'Choisissez une réponse.' },
+	'Choisissez une réponse': { texte: 'Choisissez une réponse.' },
+	'Réponse en double': { texte: 'Une réponse est en double.' },
+	'Une seule réponse': { texte: 'Ce sondage n’accepte qu’une réponse.' },
 	'Sondage pas encore ouvert': { texte: 'Ce sondage n’est pas encore ouvert.' },
 	'Sondage fermé': { texte: 'Ce sondage est fermé.' },
 	'Cet événement est passé': { texte: 'Cet événement est passé. Vous ne pouvez plus répondre.' },

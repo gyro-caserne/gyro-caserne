@@ -92,6 +92,15 @@ describe('page Publier', () => {
 		expect(radio(evenement, 'type', 'evenement')).toContain('checked');
 	});
 
+	it('sondage : de 2 à 10 réponses, et « Plusieurs réponses possibles », décoché par défaut et gardé après un refus', () => {
+		const page = html();
+		expect(page).toContain('Réponses (2 à 10)');
+		expect(page.match(/name="reponse"/g)).toHaveLength(10);
+		expect(page).toMatch(/<label class="case[^"]*"><input type="checkbox" name="plusieurs" value="oui"\s*\/> Plusieurs réponses possibles<\/label>/);
+		const refus = html({}, { cible: 'publier', erreurs: { sondage: 'Proposez de 2 à 10 réponses.' }, valeurs: { mur: 'vie', question: 'Quand ?', plusieurs: true } });
+		expect(refus).toMatch(/name="plusieurs" value="oui" checked=""/);
+	});
+
 	it('refus : chaque erreur reliée à son champ, sondage ouvert, saisie gardée', () => {
 		const relie = (page: string, nom: string, message: string) => {
 			const champ = page.match(new RegExp(`<input[^>]*name="${nom}"[^>]*>`))?.[0] ?? '';
@@ -108,7 +117,7 @@ describe('page Publier', () => {
 		expect(cloture).toMatch(/<input[^>]*name="cloture"[^>]*value="2026-10-29T12:00"/);
 		expect(cloture).toMatch(/<textarea[^>]*>Bonjour<\/textarea>/);
 		relie(html({}, { cible: 'publier', erreurs: { ouverture: 'Indiquez une date et une heure d’ouverture valides.' }, valeurs }), 'ouverture', 'Indiquez une date et une heure d’ouverture valides.');
-		relie(html({}, { cible: 'publier', erreurs: { sondage: 'Proposez de 2 à 6 réponses.' }, valeurs }), 'question', 'Proposez de 2 à 6 réponses.');
+		relie(html({}, { cible: 'publier', erreurs: { sondage: 'Proposez de 2 à 10 réponses.' }, valeurs }), 'question', 'Proposez de 2 à 10 réponses.');
 		relie(html({ murs: [centre, vie] }, { cible: 'publier', erreurs: { priseDeConnaissance: 'Seuls les modérateurs du mur demandent une prise de connaissance.' }, valeurs: { ...valeurs, type: 'annonce' } }), 'priseDeConnaissance', 'Seuls les modérateurs du mur demandent une prise de connaissance.');
 		const mur = html({}, { cible: 'publier', erreurs: { mur: 'Choisissez où publier.' }, valeurs: {} });
 		expect(mur).toMatch(/<fieldset[^>]*aria-describedby="publier-mur-erreur"/);

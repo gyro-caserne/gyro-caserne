@@ -116,9 +116,10 @@ export async function repondreEvenement(base: Base, acteur: Acteur, id: number, 
 	await base.insert(reponseEvenement).values({ publicationId: id, personneId: moi, reponse }).onConflictDoUpdate({ target: [reponseEvenement.publicationId, reponseEvenement.personneId], set: { reponse } });
 }
 
-// Un vote par personne : le rang de la réponse choisie ; voter à nouveau le change. Seulement entre l'ouverture et la clôture,
-// et, pour le sondage d'un événement, seulement les convoqués (ils seuls sont comptés pour le petit-déjeuner).
-export async function voter(base: Base, acteur: Acteur, id: number, reponse: number, maintenant: string): Promise<void> {
+// Le vote d'une personne : le rang de la réponse choisie, ou les rangs à plusieurs réponses ; voter à nouveau remplace le tout.
+// Seulement entre l'ouverture et la clôture, et, pour le sondage d'un événement, seulement les convoqués (ils seuls sont comptés
+// pour le petit-déjeuner). La réponse qui se prend seule (« Rien pour moi ») n'accompagne aucune autre.
+export async function voter(base: Base, acteur: Acteur, id: number, reponse: number | number[], maintenant: string): Promise<void> {
 	const { ligne, cle, appartenances, moi } = await pourAgir(base, acteur, id, exigerDateHeure(maintenant, 'Date'));
 	if (ligne.sondageReponses === null) throw new DonneeInvalide('Pas de sondage');
 	if (ligne.annuleeLe !== null) throw new DonneeInvalide('Cet événement est annulé');
@@ -127,8 +128,17 @@ export async function voter(base: Base, acteur: Acteur, id: number, reponse: num
 	if (etat === 'avenir') throw new DonneeInvalide('Sondage pas encore ouvert');
 	if (etat === 'ferme') throw new DonneeInvalide('Sondage fermé');
 	const choix: string[] = JSON.parse(ligne.sondageReponses);
-	if (!Number.isInteger(reponse) || reponse < 0 || reponse >= choix.length) throw new DonneeInvalide('Réponse inconnue');
-	await base.insert(voteSondage).values({ publicationId: id, personneId: moi, reponse }).onConflictDoUpdate({ target: [voteSondage.publicationId, voteSondage.personneId], set: { reponse } });
+	const rangs = Array.isArray(reponse) ? reponse : [reponse];
+	if (rangs.length === 0) throw new DonneeInvalide('Choisissez une réponse');
+	if (rangs.some((r) => !Number.isInteger(r) || r < 0 || r >= choix.length)) throw new DonneeInvalide('Réponse inconnue');
+	if (new Set(rangs).size !== rangs.length) throw new DonneeInvalide('Réponse en double');
+	if (rangs.length > 1 && ligne.sondagePlusieurs !== 1) throw new DonneeInvalide('Une seule réponse');
+	if (rangs.length > 1 && ligne.sondageSeul !== null && rangs.includes(ligne.sondageSeul)) throw new DonneeInvalide(`« ${choix[ligne.sondageSeul]} » se choisit seul`);
+	// D'un bloc : l'ancien vote part, le nouveau arrive.
+	await base.batch([
+		base.delete(voteSondage).where(and(eq(voteSondage.publicationId, id), eq(voteSondage.personneId, moi))),
+		base.insert(voteSondage).values(rangs.map((r) => ({ publicationId: id, personneId: moi, reponse: r })))
+	]);
 }
 
 // Une fois : la date retenue est la première.

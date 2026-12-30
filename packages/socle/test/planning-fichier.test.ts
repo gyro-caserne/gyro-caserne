@@ -174,7 +174,7 @@ describe('fichier du planning', () => {
 	it('la fin des manœuvres : colonne « Fin » ; vide, la durée réglée par le centre ; contrôlée', async () => {
 		const { base, chef, ids } = await jeu();
 		await reglerRoulement(base, chef, 2027, ids, maintenant);
-		const reglageManoeuvres = { debut: '07:45', fin: '12:00', petitDejeuner: ['Croissant', 'Rien pour moi'] };
+		const reglageManoeuvres = { debut: '07:45', fin: '12:00', petitDejeuner: ['Croissant', 'Rien pour moi'], petitDejeunerPlusieurs: false, petitDejeunerSeul: null };
 		const d = await donneesFichierPlanning(base, chef, 2027, maintenant, reglage);
 		expect(d.feuilles[1]!.entetes).toEqual(['Réf.', 'Date', 'Début', 'Fin', 'Thème', 'Lieu', 'Équipes', 'Petit-déjeuner']);
 		const lu = relu(d, (f) => {

@@ -1,4 +1,4 @@
-import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPdfOrphelins, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur } from '@gyro-caserne/socle';
+import { ancienneteDuMatin, creerBaseD1, creerBasePhotos, effacerAgentsPartis, equipeSansChefDemain, effacerAnciens, gardesDuMatin, effacerSouhaitsPasses, effacerVieillesDemandesReferents, effacerPdfOrphelins, effacerPhotosOrphelines, effacerVieillesNotifications, effacerVieillesPublications, effacerVieillesReservations, fileDEnvoisVide, mettreAJourReleves, planningDuMatin, rappelsEte, remplacementsDuMoment, resumeErreur, type SondagePetitDejeuner } from '@gyro-caserne/socle';
 import { aujourdhuiParis, maintenantParis } from './lib/aujourdhui.ts';
 import { envoyerCourriel, type EnvCourriel } from './lib/server/courriel.ts';
 import { envoyerLot } from './lib/server/envoi-push.ts';
@@ -27,7 +27,7 @@ export const CRON_NUIT = '30 3 * * *';
 export const CRON_REVEIL = '*/10 * * * *';
 
 // Le worker de SvelteKit, plus le gestionnaire planifié.
-export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { conservationMessagesMois: number; conservationPublicationsMois: number; position: { latitude: number; longitude: number }; departement?: string; manoeuvres: { petitDejeuner: string[] }; astreinte: Parameters<typeof equipeSansChefDemain>[2] }) {
+export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { conservationMessagesMois: number; conservationPublicationsMois: number; position: { latitude: number; longitude: number }; departement?: string; manoeuvres: SondagePetitDejeuner; astreinte: Parameters<typeof equipeSansChefDemain>[2] }) {
 	return {
 		fetch: kit.fetch,
 		scheduled(controleur: ScheduledController, env: Env, ctx: ExecutionContext) {
@@ -48,7 +48,7 @@ export function avecPlanifie<K extends { fetch: unknown }>(kit: K, centre: { con
 				// Les manœuvres du planning s'annoncent le matin, pas en pleine nuit : à 8 h (Paris), et à 8 h 10 si le passage de 8 h a manqué.
 				// Une annonce faite n'est jamais refaite ; deux passages espacés ne se croisent pas.
 				if (['08:00', '08:10'].includes(maintenant.slice(11, 16))) {
-					taches.push(planningDuMatin(base, maintenant, centre.manoeuvres.petitDejeuner).catch((e) => console.error('Planning du matin', resumeErreur(e))));
+					taches.push(planningDuMatin(base, maintenant, centre.manoeuvres).catch((e) => console.error('Planning du matin', resumeErreur(e))));
 					// Les rappels des vacances d'été : chacun n'est envoyé qu'une fois.
 					taches.push(rappelsEte(base, maintenant).catch((e) => console.error('Rappels de l’été', resumeErreur(e))));
 					// La veille d'une relève : l'équipe d'astreinte sans chef de garde, en urgence au chef de centre et à l'adjoint (rien n'est lu les autres jours).

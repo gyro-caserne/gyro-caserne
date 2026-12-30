@@ -19,7 +19,7 @@
 	import ChoixRadio from './ChoixRadio.svelte';
 	import Compteur from './Compteur.svelte';
 
-	type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; ouverture?: string; cloture?: string };
+	type Valeurs = { mur?: string; auNomDe?: string; type?: string; texte?: string; priseDeConnaissance?: boolean; debut?: string; lieu?: string; equipes?: string[]; question?: string; reponses?: string[]; plusieurs?: boolean; ouverture?: string; cloture?: string };
 	let {
 		murs,
 		choisi,
@@ -77,6 +77,9 @@
 	);
 	// svelte-ignore state_referenced_locally
 	let nombreReponses = $state(Math.max(2, (valeurs.reponses ?? []).filter((r) => r.trim()).length));
+	// Les réponses tapées, gardées quand « + Ajouter une réponse » fait paraître un champ de plus.
+	// svelte-ignore state_referenced_locally
+	let reponses = $state(Array.from({ length: 10 }, (_, i) => valeurs.reponses?.[i] ?? ''));
 
 	const choix = $derived(murs.find((m) => m.cle === mur));
 	const unModere = $derived(murs.some((m) => m.peutModerer));
@@ -215,15 +218,16 @@
 		<div class="contenu-sondage">
 			<Champ id="publier-question" name="question" libelle="Question" maxlength={200} valeur={valeurs.question ?? ''} erreur={erreurs.sondage} />
 			<div class="reponses" role="group" aria-labelledby="publier-reponses-titre">
-				<span id="publier-reponses-titre" class="titre-reponses">Réponses (2 à 6)</span>
-				{#if !js}<p class="aide">Une seule par personne. Laissez vides les réponses en trop.</p>{/if}
-				{#each [0, 1, 2, 3, 4, 5] as i (i)}
-					<input class="saisie" name="reponse" aria-label="Réponse {i + 1}" maxlength="100" value={valeurs.reponses?.[i] ?? ''} hidden={js && i >= nombreReponses} />
+				<span id="publier-reponses-titre" class="titre-reponses">Réponses (2 à 10)</span>
+				{#if !js}<p class="aide">Laissez vides les réponses en trop.</p>{/if}
+				{#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as i (i)}
+					<input class="saisie" name="reponse" aria-label="Réponse {i + 1}" maxlength="100" bind:value={reponses[i]} hidden={js && i >= nombreReponses} />
 				{/each}
-				{#if js && nombreReponses < 6}
+				{#if js && nombreReponses < 10}
 					<button type="button" class="ajouter" onclick={() => nombreReponses++}>+ Ajouter une réponse</button>
 				{/if}
 			</div>
+			<label class="case"><input type="checkbox" name="plusieurs" value="oui" checked={valeurs.plusieurs} /> Plusieurs réponses possibles</label>
 			<div class="dates">
 				<div class="champ">
 					<label for="publier-ouverture">Ouvre le</label>

@@ -6,10 +6,10 @@ Ouvert à tout agent, sur les murs où il peut publier.
 2. Dans « Où publier ? », choisissez le mur. La phrase « Visible par … » dit qui verra le sondage.
 3. Dans « Quel genre ? », choisissez le genre de la publication, puis écrivez « Votre message ».
 4. Appuyez sur « Sondage » et écrivez la « Question ».
-5. Écrivez 2 réponses au moins. « + Ajouter une réponse » en ajoute une, jusqu'à 6.
+5. Écrivez 2 réponses au moins. « + Ajouter une réponse » en ajoute une, jusqu'à 10. Cochez « Plusieurs réponses possibles » si chacun peut en choisir plusieurs (des dates, par exemple).
 6. Vérifiez « Ouvre le » (maintenant, par défaut) et « Ferme le » (dans 7 jours, par défaut ; pour un événement, à son début). La clôture tombe moins d'un an après l'ouverture, et pour un événement au plus tard à son début.
 7. Appuyez sur « Publier dans … ». Vous revenez sur le mur, votre publication en tête.
 
-Chacun répond une fois et peut changer d'avis tant que le sondage est ouvert. Le sondage d'un événement est réservé à ses convoqués. Il voit les résultats après avoir voté. Une fois le sondage fermé, plus personne ne vote et tout le monde voit les résultats.
+Chacun répond une fois (en cochant ses réponses, puis « Voter », s'il y en a plusieurs possibles) et peut changer d'avis tant que le sondage est ouvert. Le sondage d'un événement est réservé à ses convoqués. Il voit les résultats après avoir voté. Une fois le sondage fermé, plus personne ne vote et tout le monde voit les résultats.
 
 Les dates ne se changent plus après la publication.
