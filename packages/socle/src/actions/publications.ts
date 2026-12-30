@@ -28,7 +28,7 @@ export type DonneesPublication = {
 	texte: string;
 	priseDeConnaissance?: boolean;
 	evenement?: { debut: string; lieu: string; convoques: Convoques };
-	sondage?: { question: string; reponses: string[]; plusieurs?: boolean; ouverture: string; cloture: string };
+	sondage?: { question: string; reponses: string[]; plusieurs?: boolean; nominatif?: boolean; ouverture: string; cloture: string };
 	photos?: Photo[];
 	// Un PDF au plus, avec l'aperçu de sa page 1 fait par le navigateur.
 	pdf?: Pdf | null;
@@ -65,7 +65,8 @@ export type PublicationVue = {
 	evenement: { debut: string; fin: string | null; lieu: string; convoques: Convoques; convoque: boolean; moment: 'avenir' | 'enCours' | 'passe'; reponse: ReponseEvenement | null; compte: Record<ReponseEvenement, number>; presents: { prenom: string; nom: string; couleur: string | null }[] } | null;
 	// `resultats` et `votants` : null pour qui n'a pas voté, sauf qui suit la publication (droits.suivre) ; donnés à tous une fois le sondage fermé,
 	// jamais avant l'ouverture. `votes` : les rangs choisis par la personne. `seul` : le rang de la réponse qui se prend seule (« Rien pour moi »).
-	sondage: { question: string; reponses: string[]; plusieurs: boolean; seul: number | null; ouverture: string | null; cloture: string | null; etat: EtatSondage; resultats: number[] | null; votes: number[]; votants: number | null } | null;
+	// `nominatif` : qui suit la publication voit qui a choisi quoi.
+	sondage: { question: string; reponses: string[]; plusieurs: boolean; seul: number | null; nominatif: boolean; ouverture: string | null; cloture: string | null; etat: EtatSondage; resultats: number[] | null; votes: number[]; votants: number | null } | null;
 	// `le` : quand l'acteur a pris connaissance, null s'il ne l'a pas encore fait. `faites` sur `attendues` : parmi les membres naturels du mur, sans l'auteur.
 	priseDeConnaissance: { le: string | null; faites: number; attendues: number } | null;
 	// Les 2 derniers, du plus ancien au plus récent.
@@ -85,7 +86,7 @@ export function etatSondage(ouverture: string | null, cloture: string | null, ma
 }
 
 function exigerSondage(sondage: DonneesPublication['sondage'], debutEvenement: string | undefined, maintenant: string) {
-	if (!sondage) return { sondageQuestion: null, sondageReponses: null, sondageOuverture: null, sondageCloture: null, sondagePlusieurs: 0 };
+	if (!sondage) return { sondageQuestion: null, sondageReponses: null, sondageOuverture: null, sondageCloture: null, sondagePlusieurs: 0, sondageNominatif: 0 };
 	const question = texte(sondage.question, 'Question', 200, true);
 	const reponses = Array.isArray(sondage.reponses) ? sondage.reponses.map((r) => texte(r, 'Réponse', 100, true)) : [];
 	if (reponses.length < 2 || reponses.length > 10) throw new DonneeInvalide('De 2 à 10 réponses');
@@ -98,7 +99,7 @@ function exigerSondage(sondage: DonneesPublication['sondage'], debutEvenement: s
 	if (cloture <= maintenant.slice(0, 16)) throw new DonneeInvalide('Clôture déjà passée');
 	if (cloture > `${ajouterJours(ouverture.slice(0, 10), 365)}${ouverture.slice(10)}`) throw new DonneeInvalide('Clôture dans plus d’un an');
 	if (debutEvenement && cloture > debutEvenement.slice(0, 16)) throw new DonneeInvalide('Clôture après le début de l’événement');
-	return { sondageQuestion: question, sondageReponses: JSON.stringify(reponses), sondageOuverture: ouverture, sondageCloture: cloture, sondagePlusieurs: sondage.plusieurs === true ? 1 : 0 };
+	return { sondageQuestion: question, sondageReponses: JSON.stringify(reponses), sondageOuverture: ouverture, sondageCloture: cloture, sondagePlusieurs: sondage.plusieurs === true ? 1 : 0, sondageNominatif: sondage.nominatif === true ? 1 : 0 };
 }
 
 async function exigerEvenement(base: Base, mur: Mur, donnees: DonneesPublication, maintenant: string) {
@@ -553,6 +554,7 @@ async function vuesDe(
 							reponses: choix,
 							plusieurs: p.sondagePlusieurs === 1,
 							seul: p.sondageSeul,
+							nominatif: p.sondageNominatif === 1,
 							ouverture: p.sondageOuverture,
 							cloture: p.sondageCloture,
 							etat,

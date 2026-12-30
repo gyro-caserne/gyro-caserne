@@ -22,6 +22,8 @@ export const PHOTOS_COMMENTAIRE_MAX = 2;
 export type Suivi = {
 	priseDeConnaissance?: { faite: Personne[]; manquante: Personne[] };
 	evenement?: Record<ReponseEvenement | 'sans_reponse', Personne[]>;
+	// Un sondage nominatif : qui a choisi chaque réponse (dans l'ordre des réponses), et les attendus sans vote (convoqués, ou membres du mur).
+	sondage?: { reponses: string[]; parReponse: Personne[][]; sansReponse: Personne[] };
 	// La relance d'un événement : `ouverte` s'il n'est ni annulé, ni commencé, ni sur un mur en lecture seule ; `aRelancer` : les convoqués
 	// sans réponse, sans soi ; `par` : qui a déjà relancé aujourd'hui (une relance par jour), null sinon.
 	relance?: { ouverte: boolean; aRelancer: number; par: string | null };
@@ -158,7 +160,7 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 	if (!droits.suivre) throw refusMur(cle, 'moderer');
 	const convoques: Convocation | null = ligne.debut === null ? null : JSON.parse(ligne.convoques ?? '"tous"');
 
-	const [agents, affectations, tenues, prises, reponses, relances] = await base.batch([
+	const [agents, affectations, tenues, prises, reponses, relances, votes] = await base.batch([
 		...lecturesAgents(base, aujourdhui, true),
 		base
 			.select({ personneId: priseConnaissance.personneId, prenom: personne.prenom, nom: personne.nom })
@@ -170,7 +172,12 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 			.from(reponseEvenement)
 			.innerJoin(personne, eq(personne.id, reponseEvenement.personneId))
 			.where(eq(reponseEvenement.publicationId, id)),
-		relanceDuJour(base, id, aujourdhui)
+		relanceDuJour(base, id, aujourdhui),
+		base
+			.select({ personneId: voteSondage.personneId, reponse: voteSondage.reponse, prenom: personne.prenom, nom: personne.nom })
+			.from(voteSondage)
+			.innerJoin(personne, eq(personne.id, voteSondage.personneId))
+			.where(and(eq(voteSondage.publicationId, id), sql`${ligne.sondageNominatif} = 1`))
 	]);
 
 	const parAgent = agentsDuJour([agents, affectations, tenues], aujourdhui);
@@ -197,6 +204,21 @@ export async function suiviPublication(base: Base, acteur: Acteur, id: number, a
 		const r = relances[0];
 		suivi.relance = { ouverte: relanceOuverte(ligne, mur.lectureSeule, maintenant), aRelancer: suivi.evenement.sans_reponse.filter((x) => x.id !== moi).length, par: r ? `${r.prenom} ${r.nom}`.trim() : null };
 	}
+	if (ligne.sondageReponses !== null && ligne.sondageNominatif === 1) {
+		const choix: string[] = JSON.parse(ligne.sondageReponses);
+		const attendus = convoques === null ? membres : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
+		suivi.sondage = {
+			reponses: choix,
+			parReponse: choix.map((_, i) => votes.filter((v) => v.reponse === i).map(personneDe).sort(parNom)),
+			sansReponse: attendus.filter((x) => !votes.some((v) => v.personneId === x.id)).map(seule).sort(parNom)
+		};
+		// Hors événement, la relance porte sur le sondage : ceux qui n'ont pas voté.
+		if (convoques === null) {
+			const moi = acteur.type === 'personne' ? acteur.id : null;
+			const r = relances[0];
+			suivi.relance = { ouverte: sondageARelancer(ligne, mur.lectureSeule, maintenant), aRelancer: suivi.sondage.sansReponse.filter((x) => x.id !== moi).length, par: r ? `${r.prenom} ${r.nom}`.trim() : null };
+		}
+	}
 	return suivi;
 }
 
@@ -212,6 +234,10 @@ const relanceDuJour = (base: Base, id: number, jour: string) =>
 const relanceOuverte = (ligne: { annuleeLe: string | null; debut: string | null }, lectureSeule: boolean, maintenant: string) =>
 	ligne.debut !== null && ligne.annuleeLe === null && !lectureSeule && ligne.debut.slice(0, 16) > maintenant.slice(0, 16);
 
+// On relance un sondage nominatif ouvert (hors événement), sur un mur où l'on vote encore.
+const sondageARelancer = (ligne: { sondageOuverture: string | null; sondageCloture: string | null }, lectureSeule: boolean, maintenant: string) =>
+	!lectureSeule && etatSondage(ligne.sondageOuverture, ligne.sondageCloture, maintenant) === 'ouvert';
+
 // Relancer les convoqués qui n'ont pas répondu (« Incertain » est une réponse) : par qui suit la publication (droits.suivre),
 // une fois par événement et par jour (heure de Paris), toutes personnes confondues. Les lectures, puis un seul batch : la trace,
 // le fil de la cloche et la file des envois, qui ne s'écrivent que si la trace écrite est celle-ci (deux clics simultanés).
@@ -221,21 +247,27 @@ export async function relancer(base: Base, acteur: Acteur, id: number, maintenan
 	if (acteur.type !== 'personne') throw new DonneeInvalide('Réservé aux personnes ayant une fiche');
 	const { ligne, cle, mur, droits } = await cible(base, acteur, id, jour);
 	if (!droits.suivre) throw refusMur(cle, 'moderer');
-	if (ligne.debut === null) throw new DonneeInvalide('Pas un événement');
-	if (ligne.annuleeLe !== null) throw new DonneeInvalide('Cet événement est annulé');
-	if (!relanceOuverte(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Cet événement a commencé');
-	const convoques: Convocation = JSON.parse(ligne.convoques ?? '"tous"');
+	// Hors événement, seul un sondage nominatif se relance : ceux qui n'ont pas voté (un sondage anonyme ne dit pas qui).
+	const surSondage = ligne.debut === null;
+	if (surSondage && ligne.sondageReponses === null) throw new DonneeInvalide('Pas un événement');
+	if (surSondage && ligne.sondageNominatif !== 1) throw new DonneeInvalide('Sondage anonyme');
+	if (surSondage && !sondageARelancer(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Sondage fermé');
+	if (!surSondage && ligne.annuleeLe !== null) throw new DonneeInvalide('Cet événement est annulé');
+	if (!surSondage && !relanceOuverte(ligne, mur.lectureSeule, maintenant)) throw new DonneeInvalide(mur.lectureSeule ? 'Ce mur est en lecture seule' : 'Cet événement a commencé');
+	const convoques: Convocation | null = surSondage ? null : JSON.parse(ligne.convoques ?? '"tous"');
 
 	const [agents, affectations, tenues, reponses, relances, fiches] = await base.batch([
 		...lecturesAgents(base, jour, true),
-		base.select({ personneId: reponseEvenement.personneId }).from(reponseEvenement).where(eq(reponseEvenement.publicationId, id)),
+		surSondage
+			? base.select({ personneId: voteSondage.personneId }).from(voteSondage).where(eq(voteSondage.publicationId, id))
+			: base.select({ personneId: reponseEvenement.personneId }).from(reponseEvenement).where(eq(reponseEvenement.publicationId, id)),
 		relanceDuJour(base, id, jour),
 		base.select({ prenom: personne.prenom, nom: personne.nom }).from(personne).where(eq(personne.id, acteur.id))
 	]);
 	if (relances.length > 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
-	const sansReponse = agentsDuJour([agents, affectations, tenues], jour)
-		.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur) && !reponses.some((r) => r.personneId === x.id))
-		.map((x) => x.id);
+	const parAgent = agentsDuJour([agents, affectations, tenues], jour);
+	const attendus = convoques === null ? membresDe(parAgent, cle) : parAgent.filter((x) => estConvoque(x.a, cle, convoques, x.id, ligne.auteur));
+	const sansReponse = attendus.filter((x) => !reponses.some((r) => r.personneId === x.id)).map((x) => x.id);
 	const ids = sansReponse.filter((x) => x !== acteur.id);
 	if (ids.length === 0) throw new DonneeInvalide(sansReponse.length > 0 ? 'Personne d’autre à relancer' : 'Tout le monde a répondu');
 
@@ -244,7 +276,7 @@ export async function relancer(base: Base, acteur: Acteur, id: number, maintenan
 	const nom = `${fiches[0]?.prenom ?? ''} ${fiches[0]?.nom ?? ''}`.trim();
 	const [ecrite] = await base.batch([
 		base.insert(relanceEvenement).values({ publicationId: id, jour, parId: acteur.id, le: maintenant, jeton }).onConflictDoNothing().returning({ jour: relanceEvenement.jour }),
-		...ecrireRelance(base, ids, { id, mur: cle, auteur: ligne.auteur, texte: ligne.texte, debut: ligne.debut }, { id: acteur.id, nom }, maintenant, laSienne)
+		...ecrireRelance(base, ids, { id, mur: cle, auteur: ligne.auteur, texte: ligne.texte, debut: ligne.debut, question: ligne.sondageQuestion }, { id: acteur.id, nom }, maintenant, laSienne)
 	]);
 	if (ecrite.length === 0) throw new DonneeInvalide('Déjà relancé aujourd’hui');
 	return ids.length;

@@ -372,6 +372,13 @@
       "when": 1798633249044,
       "tag": "0052_sondages_plusieurs_reponses",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1798643815424,
+      "tag": "0053_sondages_nominatifs",
+      "breakpoints": true
     }
   ]
 }

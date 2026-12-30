@@ -45,8 +45,9 @@ type Manoeuvre = typeof manoeuvre.$inferSelect;
 export type SondagePetitDejeuner = Pick<ReglageManoeuvres, 'petitDejeuner' | 'petitDejeunerPlusieurs' | 'petitDejeunerSeul'>;
 
 // Les colonnes de la publication d'une manœuvre. `pdj` : le sondage petit-déjeuner. `ouverture` : celle du sondage déjà publié,
-// gardée lors d'un changement. `cloture` : celle du sondage, gardée si la date de la manœuvre ne change pas.
-export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme' | 'lieu' | 'convoques' | 'petitDejeuner'>, maintenant: string, pdj: SondagePetitDejeuner, ouverture?: string | null, cloture?: string | null) {
+// gardée lors d'un changement. `cloture` : celle du sondage, gardée si la date de la manœuvre ne change pas. `nominatif` : un nouveau sondage
+// l'est (la liste de commande) ; un sondage déjà publié garde le sien.
+export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme' | 'lieu' | 'convoques' | 'petitDejeuner'>, maintenant: string, pdj: SondagePetitDejeuner, ouverture?: string | null, cloture?: string | null, nominatif = true) {
 	const sondage = m.petitDejeuner === 1;
 	const choix = pdj.petitDejeuner;
 	const plusieurs = sondage && pdj.petitDejeunerPlusieurs;
@@ -62,6 +63,7 @@ export function colonnesPublication(m: Pick<Manoeuvre, 'debut' | 'fin' | 'theme'
 		sondageOuverture: sondage ? (ouverture ?? maintenant.slice(0, 16)) : null,
 		sondageCloture: sondage ? (cloture ?? clotureSondage(m.debut, maintenant)) : null,
 		sondagePlusieurs: plusieurs ? 1 : 0,
+		sondageNominatif: sondage && nominatif ? 1 : 0,
 		sondageSeul: seul >= 0 ? seul : null
 	};
 }

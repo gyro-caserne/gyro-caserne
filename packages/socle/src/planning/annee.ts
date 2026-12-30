@@ -331,8 +331,8 @@ export async function enregistrerManoeuvre(base: Base, acteur: Acteur, d: Donnee
 }
 
 // Ce qu'il faut savoir d'une manœuvre enregistrée pour la modifier.
-export const colonnesExistante = { annuleeLe: manoeuvre.annuleeLe, publicationId: manoeuvre.publicationId, debut: manoeuvre.debut, convoques: manoeuvre.convoques, ouverture: publication.sondageOuverture, cloture: publication.sondageCloture, reponses: publication.sondageReponses, plusieurs: publication.sondagePlusieurs, seul: publication.sondageSeul };
-type Existante = { annuleeLe: string | null; publicationId: number | null; debut: string; convoques: string; ouverture: string | null; cloture: string | null; reponses: string | null; plusieurs: number | null; seul: number | null };
+export const colonnesExistante = { annuleeLe: manoeuvre.annuleeLe, publicationId: manoeuvre.publicationId, debut: manoeuvre.debut, convoques: manoeuvre.convoques, ouverture: publication.sondageOuverture, cloture: publication.sondageCloture, reponses: publication.sondageReponses, plusieurs: publication.sondagePlusieurs, seul: publication.sondageSeul, nominatif: publication.sondageNominatif };
+type Existante = { annuleeLe: string | null; publicationId: number | null; debut: string; convoques: string; ouverture: string | null; cloture: string | null; reponses: string | null; plusieurs: number | null; seul: number | null; nominatif: number | null };
 type Valeurs = Awaited<ReturnType<typeof exigerManoeuvre>>;
 
 // Les écritures d'une modification (à la main ou par le fichier). Un sondage déjà publié garde ses choix.
@@ -347,7 +347,7 @@ export function ecrituresModification(base: Base, id: number, existante: Existan
 	const cloture = memeDate ? existante.cloture : null;
 	const publie = existante.reponses === null ? null : (JSON.parse(existante.reponses) as string[]);
 	const garde: SondagePetitDejeuner = publie ? { petitDejeuner: publie, petitDejeunerPlusieurs: existante.plusieurs === 1, petitDejeunerSeul: existante.seul === null ? null : (publie[existante.seul] ?? null) } : pdj;
-	const suivre = existante.publicationId === null ? [] : [base.update(publication).set({ ...colonnesPublication(v, maintenant, garde, existante.ouverture, cloture), modifieeLe: maintenant }).where(eq(publication.id, existante.publicationId))];
+	const suivre = existante.publicationId === null ? [] : [base.update(publication).set({ ...colonnesPublication(v, maintenant, garde, existante.ouverture, cloture, publie ? existante.nominatif === 1 : true), modifieeLe: maintenant }).where(eq(publication.id, existante.publicationId))];
 	// Petit-déjeuner retiré : ses votes partent avec le sondage (remis, il reprendrait peut-être d'autres choix).
 	const votes = existante.publicationId !== null && existante.reponses !== null && v.petitDejeuner === 0 ? [base.delete(voteSondage).where(eq(voteSondage.publicationId, existante.publicationId))] : [];
 	return [base.update(manoeuvre).set({ ...v, ...(memeDate ? {} : { relanceLe: null }) }).where(eq(manoeuvre.id, id)), ...suivre, ...votes];

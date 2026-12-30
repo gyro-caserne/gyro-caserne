@@ -269,15 +269,17 @@ export async function notifierConvoques(base: Base, id: number, maintenant: stri
 }
 
 // « Marc Petit vous demande de répondre à la manœuvre du dimanche 13 décembre. » (à l'événement, hors planning).
-export function phraseRelance(nom: string, auteur: string, debut: string): string {
+export function phraseRelance(nom: string, auteur: string, debut: string | null, question: string | null = null): string {
+	// Un sondage hors événement : on rappelle sa question.
+	if (debut === null) return `${nom} vous demande de répondre au sondage « ${question ?? ''} ».`;
 	const jour = formatDeDate({ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${debut.slice(0, 10)}T00:00Z`));
 	return `${nom} vous demande de répondre ${auteur === 'planning' ? 'à la manœuvre' : 'à l’événement'} du ${jour}.`;
 }
 
 // Les écritures d'une relance (à placer dans son batch, après la trace) : le fil de la cloche et la file des envois, de `ids`,
 // seulement si `si` est vrai au moment de l'écriture (la trace écrite est bien celle de cette relance).
-export function ecrireRelance(base: Base, ids: number[], p: { id: number; mur: string; auteur: string; texte: string; debut: string }, par: { id: number; nom: string }, maintenant: string, si: SQL) {
-	const donnees = { titre: extrait(p.texte), texte: phraseRelance(par.nom, p.auteur, p.debut), url: `/echanges/${p.mur}/${p.id}`, tag: `publication:${p.id}` };
+export function ecrireRelance(base: Base, ids: number[], p: { id: number; mur: string; auteur: string; texte: string; debut: string | null; question: string | null }, par: { id: number; nom: string }, maintenant: string, si: SQL) {
+	const donnees = { titre: extrait(p.texte), texte: phraseRelance(par.nom, p.auteur, p.debut, p.question), url: `/echanges/${p.mur}/${p.id}`, tag: `publication:${p.id}` };
 	// Comme les autres envois d'une manœuvre, elle se coupe aussi par le sujet « planning ».
 	const lieux = p.auteur === 'planning' ? [`mur:${p.mur}`, 'planning'] : `mur:${p.mur}`;
 	return [ecrireFil(base, ids, p.id, null, maintenant, par.id, si), mettreEnFile(base, ids, lieux, donnees, maintenant, si)] as const;
@@ -442,6 +444,7 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 				relance: sql<number>`${notification.relancePar} is not null`.as('relance'),
 				mention: notification.mention,
 				debut: publication.debut,
+				question: publication.sondageQuestion,
 				publicationAuteur: sql<string>`${publication.auteur}`.as('publication_auteur'),
 				auteur: auteur.as('auteur'),
 				texte: sql<string>`substr(coalesce(${commentaire.texte}, ${publication.texte}), 1, 400)`.as('texte')
@@ -500,7 +503,7 @@ export async function filDeNotifications(base: Base, acteur: Acteur, maintenant:
 }
 
 function deMurs(
-	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; relance: number; mention: number; debut: string | null; publicationAuteur: string; auteur: string; texte: string }[],
+	lignes: { id: number; publicationId: number; commentaireId: number | null; creeLe: string; lueLe: string | null; mur: string; comiteId: number | null; relance: number; mention: number; debut: string | null; question: string | null; publicationAuteur: string; auteur: string; texte: string }[],
 	personnes: { id: number; prenom: string; nom: string; couleur: string | null }[],
 	equipes: { id: number; nom: string }[],
 	comites: Pick<ComiteLu, 'id' | 'nom' | 'icone' | 'theme'>[]
@@ -513,7 +516,7 @@ function deMurs(
 			return {
 				id: l.id,
 				type: l.relance === 1 ? 'relance' : l.mention > 0 ? 'mention' : l.commentaireId === null ? 'publication' : 'commentaire',
-				...(l.relance === 1 && { phrase: phraseRelance(`${auteur.prenom} ${auteur.nom}`.trim(), l.publicationAuteur, l.debut ?? l.creeLe) }),
+				...(l.relance === 1 && { phrase: phraseRelance(`${auteur.prenom} ${auteur.nom}`.trim(), l.publicationAuteur, l.debut, l.question) }),
 				...(l.mention > 0 && { phrase: `${`${auteur.prenom} ${auteur.nom}`.trim()} ${l.mention === 1 ? 'vous a mentionné' : 'prévient tout le mur'} (${nomDuMur(l.mur, equipes, comites)})`, ...(l.commentaireId !== null && { commentaireId: l.commentaireId }) }),
 				cle: l.mur as CleMur,
 				nomMur: nomDuMur(l.mur, equipes, comites),

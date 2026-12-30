@@ -251,6 +251,8 @@ export const publication = sqliteTable(
 		// Plusieurs réponses possibles (1) ou une seule (0) ; `sondageSeul` : le rang de la réponse qui se prend seule (« Rien pour moi »).
 		sondagePlusieurs: integer('sondage_plusieurs').notNull().default(0),
 		sondageSeul: integer('sondage_seul'),
+		// Votes nominatifs (1) : l'auteur, les modérateurs et, pour une manœuvre, qui suit le planning voient qui a choisi quoi ; anonymes (0) sinon.
+		sondageNominatif: integer('sondage_nominatif').notNull().default(0),
 		// Manœuvre annulée (planning) : la publication reste, marquée « Annulée ».
 		annuleeLe: text('annulee_le'),
 		// Publiée par le rapporteur au nom de ce comité (Vie du centre seulement) ; l'auteur reste la personne.
