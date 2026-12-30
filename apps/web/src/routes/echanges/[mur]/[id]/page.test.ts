@@ -153,6 +153,18 @@ describe('page d’une publication', () => {
 		expect(deux.match(/action="\?\/relancer"/g)).toHaveLength(1);
 	});
 
+	it('plus de 5 noms : repliés derrière « Voir les N noms », le nombre et la relance en vue ; 5 ou moins, ouverts', () => {
+		const six = ['Alice', 'Bruno', 'Chloé', 'David', 'Emma', 'Farid'].map(personne);
+		const evenement = { present: six.slice(0, 2), absent: [], incertain: [], sans_reponse: six };
+		const page = html({ suivi: { evenement, relance: { ouverte: true, aRelancer: 6, par: null } } });
+		expect(page).toMatch(/Sans réponse \(6\)[\s\S]*?Relancer[\s\S]*?<details class="repli[^"]*"><summary[^>]*>Voir les 6 noms<\/summary>/);
+		expect(page).not.toContain('Voir les 2 noms');
+		// Deux présents : leurs noms tout de suite, sans dépliage.
+		expect(page).toMatch(/Présents \(2\)<\/dt>(<!--[^>]*-->|\s)*<dd[^>]*>(<!--[^>]*-->)*<ul class="noms/);
+		// La prise de connaissance, déjà repliée, ne se replie pas deux fois.
+		expect(html({ suivi: { priseDeConnaissance: { faite: six, manquante: [] } } })).not.toContain('Voir les 6 noms');
+	});
+
 	it('« Gérer la publication » en bas de la page, pour qui en a le droit : épingler, fermer les commentaires, modifier, supprimer', () => {
 		const page = html();
 		const debut = page.indexOf('id="gerer-publication"');

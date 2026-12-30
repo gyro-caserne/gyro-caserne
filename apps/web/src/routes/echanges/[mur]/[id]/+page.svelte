@@ -183,8 +183,17 @@
 	{/if}
 </section>
 
-{#snippet listeNoms(liste: Personne[])}
-	{#if liste.length === 0}<p>personne</p>{:else}<ul class="noms" role="list">{#each liste as x (x.id)}<li>{nom(x)}</li>{/each}</ul>{/if}
+{#snippet noms(liste: Personne[])}<ul class="noms" role="list">{#each liste as x (x.id)}<li>{nom(x)}</li>{/each}</ul>{/snippet}
+
+<!-- Plus de 5 noms : repliés, leur nombre en vue ; une liste courte reste ouverte. `replier` : faux dans un dépliage déjà replié. -->
+{#snippet listeNoms(liste: Personne[], replier = true)}
+	{#if liste.length === 0}<p>personne</p>
+	{:else if replier && liste.length > 5}
+		<details class="repli">
+			<summary>Voir les {liste.length} noms</summary>
+			{@render noms(liste)}
+		</details>
+	{:else}{@render noms(liste)}{/if}
 {/snippet}
 
 <!-- Les sans-réponse et leur relance : une par jour pour tous ceux qui peuvent relancer (événement, ou sondage nominatif hors événement). -->
@@ -212,13 +221,13 @@
 			{#if prise.faite.length > 0}
 				<details class="repli">
 					<summary>Qui a pris connaissance</summary>
-					{@render listeNoms(prise.faite)}
+					{@render listeNoms(prise.faite, false)}
 				</details>
 			{/if}
 			{#if prise.manquante.length > 0}
 				<details class="repli">
 					<summary>Qui n’a pas encore pris connaissance</summary>
-					{@render listeNoms(prise.manquante)}
+					{@render listeNoms(prise.manquante, false)}
 				</details>
 			{/if}
 		{/if}
