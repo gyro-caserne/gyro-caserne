@@ -77,6 +77,9 @@
 	);
 	// svelte-ignore state_referenced_locally
 	let nombreReponses = $state(Math.max(2, (valeurs.reponses ?? []).filter((r) => r.trim()).length));
+	// Les réponses tapées, gardées quand « + Ajouter une réponse » fait paraître un champ de plus.
+	// svelte-ignore state_referenced_locally
+	let reponses = $state(Array.from({ length: 10 }, (_, i) => valeurs.reponses?.[i] ?? ''));
 
 	const choix = $derived(murs.find((m) => m.cle === mur));
 	const unModere = $derived(murs.some((m) => m.peutModerer));
@@ -218,7 +221,7 @@
 				<span id="publier-reponses-titre" class="titre-reponses">Réponses (2 à 10)</span>
 				{#if !js}<p class="aide">Laissez vides les réponses en trop.</p>{/if}
 				{#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as i (i)}
-					<input class="saisie" name="reponse" aria-label="Réponse {i + 1}" maxlength="100" value={valeurs.reponses?.[i] ?? ''} hidden={js && i >= nombreReponses} />
+					<input class="saisie" name="reponse" aria-label="Réponse {i + 1}" maxlength="100" bind:value={reponses[i]} hidden={js && i >= nombreReponses} />
 				{/each}
 				{#if js && nombreReponses < 10}
 					<button type="button" class="ajouter" onclick={() => nombreReponses++}>+ Ajouter une réponse</button>
