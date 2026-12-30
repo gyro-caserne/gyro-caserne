@@ -120,9 +120,9 @@ test.describe('chef : préparer l’année', () => {
 			await expect(page.getByRole('heading', { level: 2, name: etape })).toBeVisible();
 			await sansViolation(page);
 		}
-		// Toucher une semaine à venir ouvre le choix d'équipe (une semaine commencée ne change plus).
+		// Toucher une semaine à venir ouvre le choix d'équipe (une semaine commencée ne change plus : fin décembre, c'est le cas de la dernière).
 		await page.locator('a.case').last().click();
-		await expect(page.getByRole('group', { name: 'Quelle équipe d’astreinte ?' })).toBeVisible();
+		await expect(page.getByRole('group', { name: 'Quelle équipe d’astreinte ?' }).or(page.getByText('Semaine commencée. Son équipe ne change plus.'))).toBeVisible();
 		await sansViolation(page);
 		await page.getByRole('link', { name: 'Fermer' }).click();
 		await expect(page.getByRole('group', { name: 'Quelle équipe d’astreinte ?' })).toHaveCount(0);
@@ -209,7 +209,8 @@ test.describe('agent : mon année et mon agenda', () => {
 		await fleche.scrollIntoViewIfNeeded();
 		const avant = await page.evaluate(() => window.scrollY);
 		await fleche.click();
-		await expect(page).toHaveURL(/semaine=/);
+		// Fin décembre, la semaine suivante est dans l'année d'après : l'adresse dit alors l'année.
+		await expect(page).toHaveURL(/[?&](semaine|annee)=/);
 		if (avant > 0) expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
 		await page.getByRole('navigation', { name: 'Vue du planning' }).getByRole('link', { name: 'Mois' }).click();
