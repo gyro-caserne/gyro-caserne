@@ -21,6 +21,8 @@
 	const pourcent = (n: number) => (base === 0 ? 0 : Math.round((n * 100) / base));
 	const ouvert = $derived(s.etat === 'ouvert');
 	const aVote = $derived(s.votes.length > 0);
+	// La consigne d'un sondage à plusieurs réponses, lue avec le groupe de cases.
+	const consigne = $derived(s.seul === null ? 'Plusieurs réponses possibles.' : `Plusieurs réponses possibles, sauf « ${s.reponses[s.seul]} », qui se choisit seul.`);
 
 	// La réponse qui se prend seule (« Rien pour moi ») : la cocher décoche les autres, en cocher une autre la décoche.
 	function exclure(e: Event) {
@@ -35,7 +37,8 @@
 	<form method="POST" action="?/voter" use:enhance={garderFocus}>
 		<input type="hidden" name="id" value={id} />
 		{#if s.plusieurs}
-			<div role="group" aria-labelledby="question-{id}" class="choix" onchange={exclure}>
+			<p class="doux" id="consigne-{id}-{changer ? 'changer' : 'voter'}">{consigne}</p>
+			<div role="group" aria-labelledby="question-{id}" aria-describedby="consigne-{id}-{changer ? 'changer' : 'voter'}" class="choix" onchange={exclure}>
 				{#each s.reponses as reponse, i (i)}
 					<label class="case-reponse"><input type="checkbox" name="reponse" value={i} checked={changer && s.votes.includes(i)} /> {reponse}</label>
 				{/each}
@@ -59,7 +62,6 @@
 	{#if s.ouverture && s.cloture}<p class="doux">{periodeSondage(s.ouverture, s.cloture)}</p>{/if}
 
 	{#if ouvert && agir && !aVote}
-		{#if s.plusieurs}<p class="doux">Plusieurs réponses possibles.</p>{/if}
 		{@render voter(false)}
 		{#if !s.resultats}<p class="doux">Résultats visibles après votre vote.</p>{/if}
 	{:else if s.resultats}
@@ -75,7 +77,8 @@
 		{#if ouvert && agir}
 			<details class="repli">
 				<summary>Changer mon vote</summary>
-				{@render voter(true)}
+				<!-- Refait à chaque vote enregistré : l'envoi vide le formulaire, et des cases inchangées ne seraient pas recochées. -->
+				{#key s.votes.join(',')}{@render voter(true)}{/key}
 			</details>
 		{/if}
 		{#if ouvert && nonConvoque}<p class="doux">Sondage réservé aux convoqués.</p>{/if}

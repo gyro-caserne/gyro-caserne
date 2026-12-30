@@ -107,6 +107,9 @@ describe('petit-déjeuner à plusieurs réponses', () => {
 		// Petit-déjeuner retiré : plus de sondage du tout.
 		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: false }, '2026-11-16T10:00', pdj);
 		expect((await base.select().from(publication))[0]).toMatchObject({ sondageReponses: null, sondagePlusieurs: 0, sondageSeul: null });
+		// Remis : le réglage actuel du centre, ici une seule réponse.
+		await enregistrerManoeuvre(base, chef, { id, debut: '2026-11-29T08:30', theme: 'Feux de forêt', lieu: 'Parking', convoques: [ids[0]!], petitDejeuner: true }, '2026-11-16T10:00');
+		expect((await base.select().from(publication))[0]).toMatchObject({ sondageReponses: '["Oui","Non"]', sondagePlusieurs: 0, sondageSeul: null });
 	});
 });
 

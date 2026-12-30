@@ -429,6 +429,12 @@ describe('Sondage', () => {
 		expect(page).toMatch(/value="0" checked=""/);
 		expect(page).not.toMatch(/value="1" checked=""/);
 	});
+	it('« Rien pour moi » se prend seul : la consigne le dit, reliée au groupe de cases, au vote comme au changement', () => {
+		const avec = { reponses: ['Croissant', 'Pain au chocolat', 'Rien pour moi'], plusieurs: true, seul: 2 };
+		const consigne = /<p class="doux[^"]*" id="(consigne-4-\w+)">Plusieurs réponses possibles, sauf « Rien pour moi », qui se choisit seul\.<\/p>\s*<div role="group"[^>]*aria-describedby="\1"/;
+		expect(sondage(avec)).toMatch(consigne);
+		expect(sondage({ ...avec, resultats: [1, 0, 0], votes: [0], votants: 1 })).toMatch(consigne);
+	});
 	it('une seule réponse : « 4 réponses » et une voix au singulier', () => {
 		const page = sondage({ resultats: [1, 3], votes: [1], votants: 4 });
 		expect(page).toContain('Oui : 1 voix, 25 %');

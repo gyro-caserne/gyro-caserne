@@ -67,6 +67,15 @@ describe('à ne pas manquer', () => {
 		expect(ids((await aNePasManquer(base, acteur(agent), aujourdhui, maintenant)).annonces)).toEqual([recente, limite]);
 	});
 
+	it('un sondage à plusieurs réponses : à traiter une fois, sans doublon ; voté, il sort de la liste', async () => {
+		const { base, chef, agent, autre } = await jeu();
+		const id = await publier(base, base.photos, acteur(chef), 'vie', { type: 'message', texte: 'Dates', sondage: { question: 'Quand ?', reponses: ['Lundi', 'Mardi', 'Jeudi'], plusieurs: true, ouverture: '2026-09-01T00:00', cloture: '2026-12-31T00:00' } }, maintenant);
+		await voter(base, acteur(autre), id, [0, 1, 2], maintenant);
+		expect(ids((await aNePasManquer(base, acteur(agent), aujourdhui, maintenant)).sondages)).toEqual([id]);
+		await voter(base, acteur(agent), id, [0, 2], maintenant);
+		expect((await aNePasManquer(base, acteur(agent), aujourdhui, maintenant)).sondages).toEqual([]);
+	});
+
 	it('bornes : sondage et épinglée à J−30 inclus, J−31 exclus ; nouveautés dès J−14 sans visite', async () => {
 		const { base, chef, agent } = await jeu();
 		const s30 = await publier(base, base.photos, acteur(chef), 'vie', sondage('J−30'), '2026-09-28T00:00');

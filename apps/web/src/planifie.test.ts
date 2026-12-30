@@ -148,7 +148,7 @@ describe('avecPlanifie', () => {
 		expect(planningDuMatin).toHaveBeenCalledOnce();
 		expect(vi.mocked(planningDuMatin).mock.calls[0]![1]).toBe('2026-11-15T08:00:00');
 		// Avec les choix du petit-déjeuner du centre.
-		expect(vi.mocked(planningDuMatin).mock.calls[0]![2]).toEqual(['Croissant', 'Rien pour moi']);
+		expect(vi.mocked(planningDuMatin).mock.calls[0]![2]).toEqual({ petitDejeuner: ['Croissant', 'Rien pour moi'], petitDejeunerPlusieurs: false, petitDejeunerSeul: null });
 		// Les rappels des vacances d'été partent avec.
 		expect(vi.mocked(rappelsEte).mock.calls[0]![1]).toBe('2026-11-15T08:00:00');
 		await lancer('*/10 * * * *', '2026-11-15T07:10:00Z');

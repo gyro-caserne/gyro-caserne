@@ -146,7 +146,7 @@ const DONNEES: Record<string, { champ?: string; texte: string }> = {
 	'2 photos au plus': { texte: '2 photos au plus.' },
 	'Réponse inconnue': { texte: 'Choisissez une réponse.' },
 	'Choisissez une réponse': { texte: 'Choisissez une réponse.' },
-	'Réponse en double': { texte: 'Choisissez une réponse.' },
+	'Réponse en double': { texte: 'Une réponse est en double.' },
 	'Une seule réponse': { texte: 'Ce sondage n’accepte qu’une réponse.' },
 	'Sondage pas encore ouvert': { texte: 'Ce sondage n’est pas encore ouvert.' },
 	'Sondage fermé': { texte: 'Ce sondage est fermé.' },
