@@ -38,7 +38,7 @@ test('créer, voter à plusieurs réponses, changer son vote', async ({ page }, 
 	// Nominatif : dit avant le vote.
 	await expect(page.getByText('L’auteur et les modérateurs voient qui a choisi quoi.')).toBeVisible();
 	const choix = page.getByRole('group', { name: 'Quelles dates ?' });
-	await expect(choix).toHaveAccessibleDescription('Plusieurs réponses possibles.');
+	await expect(choix).toHaveAccessibleDescription('Plusieurs réponses possibles. L’auteur et les modérateurs voient qui a choisi quoi.');
 	await choix.getByRole('checkbox', { name: 'Vendredi' }).check();
 	await choix.getByRole('checkbox', { name: 'Dimanche' }).check();
 	await sansViolation(page);
