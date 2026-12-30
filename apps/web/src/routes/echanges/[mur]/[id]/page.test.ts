@@ -140,6 +140,19 @@ describe('page d’une publication', () => {
 		expect(fermee).not.toContain('Relancé aujourd’hui');
 	});
 
+	it('suivi d’un sondage nominatif : chaque réponse avec ses noms ; hors événement, la relance à côté des sans-réponse', () => {
+		const sondage = { reponses: ['Jeudi', 'Vendredi'], parReponse: [[], [personne('Alice')]], sansReponse: [personne('Bruno'), personne('Chloé')] };
+		const page = html({ publication: { ...publication, priseDeConnaissance: null, sondage: { question: 'Quel soir ?', nominatif: true } }, suivi: { sondage, relance: { ouverte: true, aRelancer: 2, par: null } } });
+		expect(page).toMatch(/<h3[^>]*>Sondage<span class="masque[^"]*"> : Quel soir \?<\/span><\/h3>/);
+		expect(page).toMatch(/<dt>Jeudi \(0\)<\/dt>\s*<dd><p>personne<\/p><\/dd>/);
+		expect(page).toMatch(/<dt>Vendredi \(1\)<\/dt>\s*<dd><ul class="noms[^"]*" role="list"><li>Alice Test<\/li>/);
+		expect(page).toMatch(/Sans réponse \(2\)[\s\S]*?Relancer<span class="masque[^"]*"> les 2 personnes sans réponse/);
+		// Sur un événement, la relance reste celle de la présence : pas une seconde fois sous le sondage.
+		const evenement = { present: [], absent: [], incertain: [], sans_reponse: [personne('Bruno')] };
+		const deux = html({ publication: { ...publication, priseDeConnaissance: null, sondage: { question: 'Petit-déjeuner ?', nominatif: true } }, suivi: { evenement, sondage, relance: { ouverte: true, aRelancer: 1, par: null } } });
+		expect(deux.match(/action="\?\/relancer"/g)).toHaveLength(1);
+	});
+
 	it('« Gérer la publication » en bas de la page, pour qui en a le droit : épingler, fermer les commentaires, modifier, supprimer', () => {
 		const page = html();
 		const debut = page.indexOf('id="gerer-publication"');

@@ -197,7 +197,7 @@
 			{@render corps()}
 		{/if}
 
-		{#if p.sondage}<Sondage id={p.id} sondage={p.sondage} agir={agir && (p.evenement?.convoque ?? true)} nonConvoque={p.evenement?.convoque === false} {garderFocus} />{/if}
+		{#if p.sondage}<Sondage id={p.id} sondage={p.sondage} agir={agir && (p.evenement?.convoque ?? true)} nonConvoque={p.evenement?.convoque === false} planning={p.auteur.appli === true} {garderFocus} />{/if}
 
 		{#if prise}
 			{#if prise.attendues > 0}

@@ -16,8 +16,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		const lu = await lirePublication(locals.base, acteur, id, maintenant);
 		const p = lu.publication;
 		if (p.cle !== params.mur) error(404, 'Cette publication n’existe plus');
-		// Le suivi : pour l'auteur, les modérateurs et, pour le planning, qui a le droit de le suivre, s'il y a une annonce à prendre en compte ou un événement.
-		const suivi = p.droits.suivre && (p.priseDeConnaissance || p.evenement) ? await suiviPublication(locals.base, acteur, id, maintenant.slice(0, 10), maintenant) : null;
+		// Le suivi : pour l'auteur, les modérateurs et, pour le planning, qui a le droit de le suivre, s'il y a une annonce à prendre en compte,
+		// un événement ou un sondage nominatif.
+		const suivi = p.droits.suivre && (p.priseDeConnaissance || p.evenement || p.sondage?.nominatif) ? await suiviPublication(locals.base, acteur, id, maintenant.slice(0, 10), maintenant) : null;
 		// Les équipes, pour nommer les convoqués.
 		const equipes = Array.isArray(p.evenement?.convoques) ? await locals.base.select({ id: equipe.id, nom: equipe.nom }).from(equipe).orderBy(asc(equipe.ordreRotation)) : [];
 		return { ...lu, suivi, equipes };

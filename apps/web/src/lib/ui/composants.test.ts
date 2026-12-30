@@ -435,6 +435,11 @@ describe('Sondage', () => {
 		expect(sondage(avec)).toMatch(consigne);
 		expect(sondage({ ...avec, resultats: [1, 0, 0], votes: [0], votants: 1 })).toMatch(consigne);
 	});
+	it('nominatif : chacun sait, avant de voter, qui verra son nom ; rien de tel pour un sondage anonyme', () => {
+		expect(sondage({ nominatif: true })).toContain('L’auteur et les modérateurs voient qui a choisi quoi.');
+		expect(html(Sondage, { id: 4, sondage: { ...base, nominatif: true }, agir: true, planning: true })).toContain('Ceux qui suivent la manœuvre voient qui a choisi quoi.');
+		expect(sondage()).not.toContain('qui a choisi quoi');
+	});
 	it('une seule réponse : « 4 réponses » et une voix au singulier', () => {
 		const page = sondage({ resultats: [1, 3], votes: [1], votants: 4 });
 		expect(page).toContain('Oui : 1 voix, 25 %');

@@ -97,6 +97,8 @@ describe('page Publier', () => {
 		expect(page).toContain('Réponses (2 à 10)');
 		expect(page.match(/name="reponse"/g)).toHaveLength(10);
 		expect(page).toMatch(/<label class="case[^"]*"><input type="checkbox" name="plusieurs" value="oui"\s*\/> Plusieurs réponses possibles<\/label>/);
+		// Anonyme par défaut.
+		expect(page).toMatch(/<label class="case[^"]*"><input type="checkbox" name="nominatif" value="oui"\s*\/> Noms visibles par l’auteur et les modérateurs<\/label>/);
 		const refus = html({}, { cible: 'publier', erreurs: { sondage: 'Proposez de 2 à 10 réponses.' }, valeurs: { mur: 'vie', question: 'Quand ?', plusieurs: true } });
 		expect(refus).toMatch(/name="plusieurs" value="oui" checked=""/);
 	});

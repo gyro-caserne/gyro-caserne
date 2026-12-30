@@ -10,8 +10,9 @@
 		sondage,
 		agir = false,
 		nonConvoque = false,
+		planning = false,
 		garderFocus = () => {}
-	}: { id: number; sondage: NonNullable<PublicationVue['sondage']>; agir?: boolean; nonConvoque?: boolean; garderFocus?: SubmitFunction } = $props();
+	}: { id: number; sondage: NonNullable<PublicationVue['sondage']>; agir?: boolean; nonConvoque?: boolean; planning?: boolean; garderFocus?: SubmitFunction } = $props();
 
 	const s = $derived(sondage);
 	const etat = $derived(s.etat === 'ferme' ? 'Fermé' : s.etat === 'avenir' && s.ouverture ? `Ouvre le ${jourEtHeure(s.ouverture)}` : 'Ouvert');
@@ -60,6 +61,8 @@
 		<span class="etat {s.etat}">{etat}</span>
 	</p>
 	{#if s.ouverture && s.cloture}<p class="doux">{periodeSondage(s.ouverture, s.cloture)}</p>{/if}
+	<!-- Dit avant le vote : chacun sait qui verra son nom. -->
+	{#if s.nominatif}<p class="doux">{planning ? 'Ceux qui suivent la manœuvre voient qui a choisi quoi.' : 'L’auteur et les modérateurs voient qui a choisi quoi.'}</p>{/if}
 
 	{#if ouvert && agir && !aVote}
 		{@render voter(false)}
